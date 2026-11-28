@@ -123,7 +123,9 @@ def fetch() -> dict[str, str]:
         "basemaps_assets_commit": ASSETS_COMMIT,
         "files": digests,
     }
-    MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    MANIFEST.write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     return digests
 
 
