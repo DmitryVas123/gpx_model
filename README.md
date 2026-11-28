@@ -17,7 +17,8 @@ local language model.
     and page, terrain models, personal speeds, explanations, and an
     offline map.
 -   Phase 10, path type and surface from OpenStreetMap, works on the
-    command line; the map colouring is still to come.
+    command line and on the page (map colouring, per-climb shares);
+    plan vs activity is still to come.
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 

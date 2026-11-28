@@ -25,7 +25,7 @@ from alpha.domain.analysis import (
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.geometry import TrackGeometry
-from alpha.domain.paths import PathSummary
+from alpha.domain.paths import PathSummary, surface_group
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
 from alpha.domain.scenarios import DinAssumptions, ScenarioResult
@@ -46,7 +46,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "15"
+REPORT_FORMAT_VERSION = "16"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -788,6 +788,9 @@ def path_report(ref: dict[str, Any], view: PathView) -> dict[str, Any]:
                 "category": b.category,
                 "highway": b.highway,
                 "surface": b.surface,
+                "surface_group": (
+                    surface_group(b.surface) if b.status == "matched" else None
+                ),
                 "tracktype": b.tracktype,
             }
             for b in view.bins

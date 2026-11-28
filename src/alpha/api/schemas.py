@@ -689,6 +689,7 @@ class PathBin(Strict):
     category: str | None
     highway: str | None
     surface: str | None
+    surface_group: Literal["paved", "unpaved", "unknown"] | None
     tracktype: str | None
 
 

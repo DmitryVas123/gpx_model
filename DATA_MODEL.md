@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `15`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `16`, schema `4`.
 
 ## 1. Modelling principles
 
@@ -378,7 +378,8 @@ class PathParams:                 # not part of AnalysisParams or its hash
         `total_m`, `matched_m`, `unmatched_m`, `not_covered_m`,
         `by_category_m`, `by_surface_group_m`, `by_surface_m`;
     -   `bins[]`: `start_distance_m`, `end_distance_m`, `status`,
-        `category`, `highway`, `surface`, `tracktype`.
+        `category`, `highway`, `surface`, `surface_group` (null unless
+        matched), `tracktype`.
 
     No coordinates.
 
@@ -465,7 +466,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"15"`).
+(currently `"16"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -516,6 +517,7 @@ Format history:
 -   14 added `diagnostics.trends` to the baseline report and
     `personal.extrapolation` to scenario reports (§7.3, §7.6, ADR-024).
 -   15 added the path report (§5.9, ADR-025).
+-   16 added `surface_group` to the path report's bins (for the map).
 
 The report itself contains:
 

@@ -154,3 +154,15 @@ def test_glyph_url_tokens_stay_literal() -> None:
     text = (STATIC / "map.js").read_text(encoding="utf-8")
     assert '"{fontstack}/{range}.pbf"' in text
     assert not re.search(r"new URL\([^)]*\{fontstack\}", text)
+
+
+def test_path_colours_are_defined_in_both_themes() -> None:
+    """The map colours path type and surface with fixed page tokens (ADR-025)."""
+    text = (STATIC / "index.html").read_text(encoding="utf-8")
+    light, dark = text.split("@media (prefers-color-scheme: dark)", 1)
+    used = set(re.findall(r'"(--[ps]-[a-z]+)"', text))
+    assert {"--p-path", "--p-track", "--s-unpaved", "--p-none"} <= used
+    for token in used:
+        assert f"{token}:" in light and f"{token}:" in dark.split("</style>")[0], token
+    assert "colourTrack" in text
+    assert "export async function colourTrack" in (STATIC / "map.js").read_text("utf-8")

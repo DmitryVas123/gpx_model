@@ -224,6 +224,10 @@ def test_get_osm_and_paths(
     assert report["provenance"] == "as mapped"
     assert report["total"]["by_category_m"] == {"path": pytest.approx(1000, rel=1e-3)}
     assert report["source"]["regions"] == [{"id": "small", "name": "Small"}]
+    groups = {b["surface_group"] for b in report["bins"] if b["status"] == "matched"}
+    assert groups == {"unpaved"}  # the page colours the map by it
+    others = [b["surface_group"] for b in report["bins"] if b["status"] != "matched"]
+    assert all(g is None for g in others)
     assert f"{LAT0 + 0.0001:.4f}" not in text  # no coordinates in the report
 
     code, text = run(stored, "explain", "paths", "1")

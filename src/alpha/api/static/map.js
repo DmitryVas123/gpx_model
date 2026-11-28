@@ -57,8 +57,10 @@ function bandColor(gradient) {
   return css(BAND_LIMITS.find(([hi]) => Math.abs(gradient) < hi)[1]);
 }
 
-// One line feature per run of vertices whose profile bin has the same colour.
-function coloured(geometry, bins) {
+// One line feature per run of vertices whose bin has the same colour.
+// colorOf(bin) returns a colour; bins are profile bins or path bins (both
+// on the profile axis, ADR-022, ADR-025).
+function coloured(geometry, bins, colorOf) {
   const features = [];
   const binAt = (d) => {
     let lo = 0, hi = bins.length - 1;
@@ -69,7 +71,7 @@ function coloured(geometry, bins) {
     let run = null;
     for (let k = 1; k < part.lat_deg.length; k++) {
       const mid = (part.distance_m[k - 1] + part.distance_m[k]) / 2;
-      const color = bins.length ? bandColor(binAt(mid).gradient_percent) : css("--accent");
+      const color = bins.length ? colorOf(binAt(mid)) : css("--accent");
       const a = [part.lon_deg[k - 1], part.lat_deg[k - 1]], b = [part.lon_deg[k], part.lat_deg[k]];
       if (run && run.properties.color === color) run.geometry.coordinates.push(b);
       else { run = { type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates: [a, b] } }; features.push(run); }
@@ -136,7 +138,8 @@ function addLine(map, id, data, width) {
     paint: { "line-color": ["get", "color"], "line-width": width } });
 }
 
-let current = null; // { map, geometry, marker }
+let current = null; // { map, geometry, marker, note }
+const GRADIENT_NOTE = "Track coloured by gradient, as in the profile below.";
 
 // The track of the detail view, coloured like the profile strip. onHover(d)
 // is called with the distance under the pointer, or null.
@@ -148,16 +151,32 @@ export async function showTrack(container, note, trackId, bins, onHover) {
   const geometry = await response.json();
   if (!geometry.bbox_deg) { note.textContent = "Map: this track has no points."; return; }
   const map = await createMap(container, note, geometry);
-  addLine(map, "track", coloured(geometry, bins), 4);
+  addLine(map, "track", coloured(geometry, bins, (b) => bandColor(b.gradient_percent)), 4);
   const marker = new maplibregl.Marker({ color: css("--accent") });
-  current = { map, geometry, marker };
+  current = { map, geometry, marker, note, bins };
   map.on("mousemove", "track", (e) => onHover(nearestDistance(geometry, e.lngLat)));
   map.on("mouseleave", "track", () => onHover(null));
   map.on("mouseenter", "track", () => { map.getCanvas().style.cursor = "crosshair"; });
-  const i = await mapInfo();
-  note.textContent = i.basemap
-    ? "Track coloured by gradient, as in the profile below. Map: offline file."
-    : "Track coloured by gradient. No offline basemap yet: the background is plain (see 'alpha get-map').";
+  note.textContent = GRADIENT_NOTE + (await basemapNote());
+}
+
+async function basemapNote() {
+  return (await mapInfo()).basemap
+    ? " Map: offline file."
+    : " No offline basemap yet: the background is plain (see 'alpha get-map').";
+}
+
+// Recolour the current track. bins = null goes back to the gradient of the
+// profile bins; otherwise varOf(bin) names a CSS colour token of the page
+// (e.g. "--p-path"), and text replaces the note. Returns false without a map.
+export async function colourTrack(bins, varOf, text) {
+  if (!current) return false;
+  const data = bins
+    ? coloured(current.geometry, bins, (b) => css(varOf(b)))
+    : coloured(current.geometry, current.bins, (b) => bandColor(b.gradient_percent));
+  current.map.getSource("track").setData(data);
+  current.note.textContent = (bins ? text : GRADIENT_NOTE) + (await basemapNote());
+  return true;
 }
 
 // Marker at a distance along the current track (from the profile), or hidden.
