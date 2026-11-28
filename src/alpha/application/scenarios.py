@@ -29,7 +29,7 @@ from alpha.domain.scenarios import (
     scenario_inputs,
 )
 from alpha.domain.track import TrackKind
-from alpha.modelling import BaselineParams
+from alpha.modelling import BaselineParams, extrapolation
 from alpha.persistence import DemProfileRecord, TrackRecord
 
 
@@ -124,7 +124,8 @@ def estimate_personal(
     with the same analysis params (the same elevation series) as the estimate.
     Raises ``BaselineNotFittedError`` instead of falling back to a preset."""
     p = params or AnalysisParams()
-    personal = personal_assumptions(personal_baseline(ws, p, baseline_params))
+    fit = personal_baseline(ws, p, baseline_params)
+    personal = personal_assumptions(fit)
     assumptions = dataclasses.replace(
         personal.assumptions, break_s=break_s, delay_s=delay_s
     )
@@ -163,4 +164,30 @@ def estimate_personal(
         p,
         extra_notes=tuple(notes),
     )
+    # Unlike the fitted routes? Errors are largest there (ADR-024).
+    i = view.result.inputs
+    bp = baseline_params or BaselineParams()
+    check = extrapolation(i.distance_m, i.ascent_m, i.descent_m, fit.split, bp)
+    personal = dataclasses.replace(personal, extrapolation=check)
+    warnings = []
+    if check is not None and check.steeper_than_fitted:
+        warnings.append(
+            "This route is steeper than every route the speeds were fitted on "
+            f"(climbing share {check.route_ratio:.2f} against at most "
+            f"{check.max_fitted_ratio:.2f}): the estimate extrapolates, and "
+            "errors are largest there."
+        )
+    if check is not None and check.longer_than_fitted:
+        warnings.append(
+            "This route is more than "
+            f"{check.length_factor:g} times as long as the longest fitted route "
+            "(at the reference speeds): a slower pace late in long hikes is not "
+            "in the model."
+        )
+    if warnings:
+        result = dataclasses.replace(
+            view.result,
+            uncertainty_notes=(*view.result.uncertainty_notes, *warnings),
+        )
+        view = dataclasses.replace(view, result=result)
     return dataclasses.replace(view, personal=personal)

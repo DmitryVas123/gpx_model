@@ -1,6 +1,6 @@
 # ADR-024: Personal speed models under model misspecification
 
-**Status:** Accepted (findings; no change to the models yet)
+**Status:** Accepted; proposals 1 and 2 implemented (2026-11-28)
 **Date:** 2026-11-28
 **Code:** `scripts/simulate_misspecification.py`
 **Issue:** #2
@@ -120,16 +120,31 @@ identifiable" occurred in at most 2 %. The full table is printed by
 
 -   The models are not changed by this study. Its job was to locate the
     failure conditions. The gates (ADR-016, ADR-017) stay.
--   **Proposed, for the owner to decide:**
-    1.  Show the residual checks in the baseline report as a descriptive
-        diagnostic: "your implied factor trends with steepness (ρ = …)".
-        It costs nothing, and it is honest at 5 % false alarms.
-    2.  Add a caveat to scenarios when the route is steeper, or more
-        than 1.5× longer, than every fitted route, because extrapolation
-        is where the errors are.
-    3.  Consider a duration (fatigue) term only if real long hikes show a
-        length trend. It needs long normal-effort hikes, validated like
-        ADR-017.
+-   **Proposals:**
+    1.  **Implemented.** The residual trend checks are in the baseline
+        report as a descriptive diagnostic: `diagnostics.trends`, the
+        `alpha baseline` text, and an explanation caveat when flagged.
+        They cost nothing and run at about 5 % false alarms
+        (`BaselineParams.trend_z = 1.96`).
+    2.  **Implemented.** Personal scenarios flag a route that is steeper
+        than every fitted route, or more than 1.5× longer
+        (`extrapolation_length_factor`):
+        -   `personal.extrapolation` in the JSON;
+        -   an uncertainty note;
+        -   an explanation caveat.
+
+        Estimates themselves are unchanged.
+    3.  **Open.** Consider a duration (fatigue) term only if real long
+        hikes show a length trend. It needs long normal-effort hikes,
+        validated like ADR-017.
+-   **On the owner's data (2026-11-28):**
+    -   With 5 routes, the trend checks flag only above |ρ| = 0.98. The
+        observed ρ is +0.60 for both steepness and length, so there is no
+        clear trend yet. Five routes are too few to tell.
+    -   Activities A and B are steeper than every fitted route (climbing
+        share 1.22 and 2.22 against at most 1.19), so their personal
+        estimates now carry the extrapolation note. They are hard efforts
+        and not in the fit themselves.
 -   ADR-021's advice is confirmed and sharpened. Steep routes at normal
     effort are the most useful recordings, and long ones are the second
     most useful, because they are the only way to see fatigue.

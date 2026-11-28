@@ -19,6 +19,12 @@ from alpha.modelling.baseline import (
     fit_speed_multiplier,
     pace_vs_models,
 )
+from alpha.modelling.diagnostics import (
+    Extrapolation,
+    TrendCheck,
+    extrapolation,
+    trend_checks,
+)
 from alpha.modelling.split import SplitFit, SplitSampleResult, fit_split_speeds
 
 __all__ = [
@@ -26,15 +32,19 @@ __all__ = [
     "ActivitySample",
     "BaselineParams",
     "EffortGroup",
+    "Extrapolation",
     "FitStatus",
     "MultiplierFit",
     "PaceVsModel",
     "SampleResult",
     "SplitFit",
     "SplitSampleResult",
+    "TrendCheck",
     "Validation",
     "effort_groups",
+    "extrapolation",
     "fit_speed_multiplier",
     "fit_split_speeds",
     "pace_vs_models",
+    "trend_checks",
 ]

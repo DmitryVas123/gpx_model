@@ -340,6 +340,18 @@ class PersonalInfo(Strict):
     range_multipliers: list[float]
     range_meaning: str
     synthetic_data: bool
+    extrapolation: "PersonalExtrapolation | None"
+
+
+class PersonalExtrapolation(Strict):
+    provenance: Literal["calculated"]
+    route_vertical_horizontal_ratio: float
+    max_fitted_vertical_horizontal_ratio: float
+    route_reference_moving_s: float
+    max_fitted_reference_moving_s: float
+    length_factor: float
+    steeper_than_fitted: bool
+    longer_than_fitted: bool
 
 
 class Scenarios(Strict):
@@ -494,6 +506,19 @@ class SplitModel(Strict):
     validation: BaselineValidation | None
 
 
+class BaselineTrend(Strict):
+    against: Literal["steepness", "length"]
+    provenance: Literal["calculated"]
+    spearman_rho: float
+    threshold: float
+    n_routes: int
+    flagged: bool
+
+
+class BaselineDiagnostics(Strict):
+    trends: list[BaselineTrend]
+
+
 class BaselineModels(Strict):
     multiplier: MultiplierModel
     split: SplitModel
@@ -568,6 +593,7 @@ class Baseline(Strict):
     synthetic_data: bool
     synthetic_track_ids: list[int]
     models: BaselineModels
+    diagnostics: "BaselineDiagnostics"
     effort: BaselineEffort
     activities: list[BaselineActivity]
     excluded: list[BaselineExcluded]

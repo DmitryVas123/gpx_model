@@ -700,6 +700,21 @@ def baseline(v: BaselineView, out: TextIO) -> None:
     for e in v.excluded:
         print(f"  #{e.track_id} not used: {e.reason}", file=out)
     print(file=out)
+    for t in v.trends:
+        verdict = (
+            "trends with it: DIN may not describe how you"
+            + (" climb" if t.against == "steepness" else " pace long hikes")
+            if t.flagged
+            else "no clear trend"
+        )
+        print(
+            f"  Your factor against route {t.against}: Spearman rho "
+            f"{t.spearman_rho:+.2f} on {t.n_routes} routes (flagged above "
+            f"{t.threshold:.2f}): {verdict}.",
+            file=out,
+        )
+    if v.trends:
+        print(file=out)
     print(
         "  V/H = vertical / horizontal time at the reference speeds; x OBS. = DIN "
         "standard moving time / your moving time (observed).",

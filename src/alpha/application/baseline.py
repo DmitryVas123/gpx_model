@@ -21,13 +21,16 @@ from alpha.modelling import (
     ActivitySample,
     BaselineParams,
     EffortGroup,
+    Extrapolation,
     MultiplierFit,
     PaceVsModel,
     SplitFit,
+    TrendCheck,
     effort_groups,
     fit_speed_multiplier,
     fit_split_speeds,
     pace_vs_models,
+    trend_checks,
 )
 from alpha.modelling.baseline import t975
 from alpha.persistence import Repository, TrackRecord
@@ -54,6 +57,8 @@ class BaselineView:
     # Generated activities among the fitted ones (synthetic profiles only,
     # ADR-021). Any of them makes every output from the fit synthetic.
     synthetic_track_ids: tuple[int, ...] = ()
+    # Does the per-route factor trend with steepness or length? (ADR-024)
+    trends: tuple[TrendCheck, ...] = ()
 
     @property
     def synthetic_data(self) -> bool:
@@ -105,6 +110,7 @@ def personal_baseline(
         effort_groups(samples + other_effort, bp.reference),
         pace_vs_models(other_effort, one.assumptions, two.assumptions),
         tuple(sorted(synthetic)),
+        trend_checks(one, two, bp),
     )
 
 
@@ -165,6 +171,8 @@ class PersonalAssumptions:
     range_multipliers: tuple[float, float, float]
     fitted_track_ids: tuple[int, ...]
     synthetic_data: bool = False  # fitted on generated hikes (ADR-021)
+    # Set by estimate_personal for the route being estimated (ADR-024).
+    extrapolation: Extrapolation | None = None
 
 
 def personal_assumptions(view: BaselineView) -> PersonalAssumptions:

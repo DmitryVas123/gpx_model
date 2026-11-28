@@ -426,7 +426,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"13"`).
+(currently `"14"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -474,6 +474,8 @@ Format history:
     report and `synthetic_data` to the scenario `personal` section
     (§7.8, ADR-021).
 -   13 added the geometry report (§6.2, ADR-022).
+-   14 added `diagnostics.trends` to the baseline report and
+    `personal.extrapolation` to scenario reports (§7.3, §7.6, ADR-024).
 
 The report itself contains:
 
@@ -697,6 +699,8 @@ class BaselineParams:
     split_min_groups: int = 8               # model 2 (§7.4)
     split_min_ratio_range: float = 1.5      # model 2 (§7.4)
     effort: str = "normal"                  # normal | hard | easy | all (§7.5)
+    trend_z: float = 1.96                   # trend checks (ADR-024)
+    extrapolation_length_factor: float = 1.5  # "much longer" (ADR-024)
 ```
 
 These are not analysis parameters: they do not change any analysis and
@@ -723,6 +727,17 @@ are not part of `params_hash`. The baseline is fitted with the same
     stored.
 -   JSON: `alpha.report.baseline_report` (`alpha baseline --json`,
     `GET /baseline`), under `models.multiplier`.
+-   **Trend checks** (`modelling.diagnostics.trend_checks`, ADR-024),
+    once model 1 is fitted:
+    -   per route group, the mean of `ln k_i` against the mean `ln` of the
+        DIN vertical/horizontal time ratio ("steepness") and of the DIN
+        reference moving time ("length");
+    -   Spearman ρ, with ties at their mean rank;
+    -   `flagged` when |ρ| > `trend_z / √(n_routes − 1)`.
+
+    JSON `diagnostics.trends[]`: `against`, `provenance` (`calculated`),
+    `spearman_rho`, `threshold`, `n_routes`, `flagged`. Descriptive: no
+    fit or estimate changes.
 
 ### 7.4 Flat and vertical factors (ADR-017)
 
@@ -790,9 +805,24 @@ are not part of `params_hash`. The baseline is fitted with the same
     estimate, adds the user's breaks and delay, and adds notes for what
     the fit rests on, what the range means, and whether the track is part
     of the fit.
+-   **Extrapolation** (`modelling.diagnostics.extrapolation`, ADR-024):
+    the route against the fitted routes of model 2's samples (the same
+    routes as model 1's):
+    -   `steeper_than_fitted`: its vertical/horizontal ratio is above every
+        fitted route's;
+    -   `longer_than_fitted`: its DIN reference moving time is above
+        `extrapolation_length_factor` × the longest fitted route's.
+
+    Either flag adds an uncertainty note to the scenario and a caveat to
+    its explanation.
 -   JSON `personal`: `provenance` = `fitted`, `model`, `n_activities`,
     `n_routes`, `effort`, `loo_median_abs_error`, `range_multipliers`,
-    `range_meaning`, `synthetic_data` (§7.8).
+    `range_meaning`, `synthetic_data` (§7.8), and `extrapolation`
+    (`provenance` `calculated`, `route_vertical_horizontal_ratio`,
+    `max_fitted_vertical_horizontal_ratio`, `route_reference_moving_s`,
+    `max_fitted_reference_moving_s`, `length_factor`,
+    `steeper_than_fitted`, `longer_than_fitted`; null without fitted
+    routes).
 
 ### 7.7 Explanations (ADR-020)
 

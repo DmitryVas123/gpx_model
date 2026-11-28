@@ -114,7 +114,11 @@ alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 -   separate flat and climbing speeds once you have 8 routes that differ
     in steepness.
 
-Until then it says "not enough data" instead of guessing.
+Until then it says "not enough data" instead of guessing. It also shows
+whether your speed factor trends with how steep or how long your routes
+are, which DIN 33466 does not expect. A personal estimate says when the
+route is steeper, or much longer, than everything the speeds rest on,
+because that is where such estimates are least reliable (ADR-024).
 `--personal` fails rather than silently falling back to the standard
 speeds.
 
