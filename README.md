@@ -13,9 +13,9 @@ It explains its results in plain language, optionally reworded by a
 local language model.
 
 **Status:** Phases 0–8 done (analysis, storage, comparison, scenarios,
-API and page, terrain models, personal speeds, explanations). Only
-Phase 9 (map UI, deployment) remains, and it waits for a real need;
-see [MVP_ROADMAP.md](MVP_ROADMAP.md).
+API and page, terrain models, personal speeds, explanations). Next: an
+offline map view (Phase 9) and path type and surface from OpenStreetMap
+(Phase 10); see [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).

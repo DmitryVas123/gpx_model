@@ -857,6 +857,9 @@ are not part of `params_hash`. The baseline is fitted with the same
         `personal.synthetic_data` is true with an uncertainty note;
     -   explanations add a caveat that the speeds describe no real
         person (never sent to a model).
+    -   in explanations, the activity and route counts are labels, not
+        observed values, so model text calling them "recorded" is
+        rejected. In personal fits they are observed.
 -   `GET /health` reports `profile` and `synthetic_data`;
     `GET /profiles` lists names and flags (no folder paths);
     `PUT /profile {"name"}` switches the active profile of the running

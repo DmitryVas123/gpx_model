@@ -21,7 +21,8 @@
 | 6 Terrain enrichment | ✅ | Copernicus GLO-30 and Bavaria DGM1, analysis on DEM elevation, elevation check, drift warning, terrain slope | 012–015 |
 | 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios | 016–019 |
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
-| 9 Platform | not started | Map UI, background work, deployment: only when use justifies it | — |
+| 9 Offline map view | planned | Map with tracks, climb sections, plan vs activity; offline basemap file | — |
+| 10 Route section details | planned | Path type and surface per climb section from a local OSM extract | — |
 
 Versions: algorithm `0.3.0`, report format `12`, database schema `4`.
 The test suite has about 870 tests, including architecture rules and
@@ -200,8 +201,8 @@ percent.
 
 ### Phase 8 --- AI explanation layer ✅
 
--   Templates turn each report (scenarios, elevation check, baseline)
-    into facts and statements. They are the default: exact, instant,
+-   Templates turn each report (scenarios, elevation check, baseline,
+    comparison) into facts and statements. They are the default: exact, instant,
     free.
 -   `--llm`: a local Ollama model rewords the draft. It is accepted only
     if:
@@ -221,6 +222,12 @@ percent.
         user's reports).
     -   The language is an allow-list, closing a prompt-injection path
         (ADR-020).
+-   **Comparisons and German (2026-11-27):**
+    -   41 attacks, including 11 on comparisons (swapped tracks, reversed
+        differences, "safer", "easier");
+    -   0 of 552 attacks accepted on the user's reports;
+    -   live on the GPU: comparisons 12/12 accepted in English and 10/10
+        in German, about 27 s each.
 
 Exit criteria met:
 -   explains, never calculates;
@@ -228,7 +235,85 @@ Exit criteria met:
 -   structured output referencing metric names;
 -   validated against the report.
 
-### Phase 9 --- Platform
+### Phase 9 --- Offline map view (planned, 2026-11-28)
 
-Map UI, background processing, PostGIS, and deployment, each only
-when justified by use and measurement. Nothing is planned yet.
+**Owner's choices:** a map view, used on this laptop only; an offline
+map file, no tile server and no account; the map covers the area around
+the stored tracks.
+
+-   **Basemap file.** `alpha get-map --for-tracks [--yes]` cuts a
+    PMTiles extract (OpenStreetMap data, Protomaps basemap) around the
+    stored tracks plus a margin, like `get-tiles --for-tracks`:
+    -   it plans first: area, size, and what the server learns (the box,
+        never the tracks);
+    -   it stores the file in `data/local/map/`;
+    -   ODbL attribution goes on the map.
+-   **Map library, vendored.** MapLibre GL JS, the PMTiles reader, and
+    the label fonts are committed under `api/static/vendor/`. The page
+    still loads nothing from the internet. Licences: BSD-3-Clause and
+    OFL.
+-   **Track geometry for the page, and only for the page.**
+    -   `GET /tracks/{id}/geometry` returns simplified coordinates with
+        distance along the track.
+    -   Coordinates stay out of the JSON reports, logs, explanations,
+        and the model prompt. This changes the "no coordinates" contract
+        only for this endpoint (new ADR).
+-   **Map ↔ profile.**
+    -   Hovering the elevation profile moves a marker on the map, and
+        hovering the map moves the profile cursor.
+    -   Climb sections are coloured by gradient band.
+    -   A comparison shows plan and activity together.
+-   **Optional:** hillshade from the stored DGM1 / COP30 tiles.
+-   **Exit criteria:**
+    -   tracks, climb sections, and plan-vs-activity are visible on an
+        offline map;
+    -   no network request while the page is used;
+    -   no coordinates outside the geometry endpoint (a test checks it);
+    -   the map works without a basemap file (track on a blank
+        background).
+
+### Phase 10 --- Route section details from OpenStreetMap (planned)
+
+**Owner's choices:** path type and surface only, with no trail grade;
+data from a local OSM extract, not a public API.
+
+-   **OSM extract.** `alpha get-osm --for-tracks [--yes]` downloads the
+    Geofabrik region files that cover the tracks once (for example,
+    Bavaria is about 800 MB). It plans first, then verifies the files.
+    Reading uses pyosmium, in a new adapter `alpha.osm`.
+-   **Matching.** Per profile bin, the nearest mapped way within a
+    distance threshold (a parameter, in metres):
+    -   `highway` (path, footway, track, road), `surface`, and
+        `tracktype`;
+    -   "unmatched" where nothing is close: off-trail, or missing from
+        OSM.
+-   **Output** (labelled "as mapped by OpenStreetMap contributors"):
+    -   per climb section and for the whole track, distance by path type
+        and by surface;
+    -   in comparisons, the same for plan and activity;
+    -   on the map, the track coloured by path type.
+-   **Boundary:**
+    -   `sac_scale`, `trail_visibility`, and other difficulty tags are
+        not read;
+    -   path type and surface are descriptive, never a rating;
+    -   they do not change duration estimates unless a later phase fits
+        and validates that (ADR-005);
+    -   explanations get a template and attacks for the new facts.
+-   **Exit criteria:**
+    -   each track has path-type and surface distances with an
+        "unmatched" share;
+    -   everything is read from local files, with no network access
+        after the download;
+    -   synthetic fixtures (a small OSM file) cover the matching.
+
+### Later (only when a real need appears)
+
+-   An explanation of a single track's analysis (ADR-020 pattern).
+-   Use from a phone or a server: needs login, HTTPS, and backups.
+    Deliberately not planned while ALPHA is used on one laptop.
+-   Automatic import (Strava API or a watched folder): not wanted for
+    now; manual GPX stays.
+-   Path type as a fitted scenario factor: only with enough routes on
+    varied surfaces, validated like ADR-017.
+-   Background processing or PostGIS: only if measured imports or
+    queries become slow.

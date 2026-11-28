@@ -242,3 +242,31 @@ def test_api_starts_in_the_requested_profile(tmp_path: Path) -> None:
     create_profile(tmp_path, "dev", synthetic=True)
     with TestClient(create_app(tmp_path, profile="dev")) as client:
         assert client.get("/health").json()["profile"] == "dev"
+
+
+def test_recorded_is_true_only_for_real_activities(tmp_path: Path) -> None:
+    """'34 recorded activities' is right in a personal fit and wrong in a
+    synthetic one (live finding on the page)."""
+    for synthetic, accepted in ((False, True), (True, False)):
+        ws = Workspace(tmp_path / str(synthetic), synthetic=synthetic)
+        try:
+            kind = SYNTHETIC_ACTIVITY_TYPE if synthetic else "hiking"
+            for name, speed in (("a", 1.0), ("b", 1.1), ("c", 1.2)):
+                add(ws, name, speed, type_=kind)
+            report = baseline_report(personal_baseline(ws, baseline_params=LOOSE))
+        finally:
+            ws.close()
+        draft = explain("baseline", report)
+        answer = [(s.text, list(s.facts)) for s in draft.statements if not s.caveat]
+        answer[0] = (
+            answer[0][0].replace(" activities", " recorded activities"),
+            answer[0][1],
+        )
+        assert "recorded activities" in answer[0][0]
+        body = json.dumps({"statements": [{"text": t, "facts": k} for t, k in answer]})
+
+        def rewrite(system: str, user: str, b: str = body) -> str:
+            return b
+
+        result = explain("baseline", report, rewrite)
+        assert (result.source == "model") is accepted, result.fallback_reasons

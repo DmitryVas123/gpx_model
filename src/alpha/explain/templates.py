@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from alpha.explain.facts import FactSet, Unit
+from alpha.explain.facts import FactSet, Provenance, Unit
 
 
 @dataclass(frozen=True)
@@ -449,10 +449,14 @@ def baseline(report: dict[str, Any]) -> Draft:
     out: list[Statement] = []
     one, two = report["models"]["multiplier"], report["models"]["split"]
     eff = report["effort"]
+    # Counts of recorded activities are observed. Generated hikes were never
+    # recorded, so a synthetic fit keeps them as labels: "recorded" is then
+    # rejected by the provenance guard (ADR-021).
+    counted: Provenance = "label" if report.get("synthetic_data") else "observed"
     na = f.add(
-        "activities", "activities used", report["n_activities"], "count", "label"
+        "activities", "activities used", report["n_activities"], "count", counted
     )
-    nr = f.add("routes", "distinct routes", report["n_routes"], "count", "label")
+    nr = f.add("routes", "distinct routes", report["n_routes"], "count", counted)
     f.add("effort.fitted_on", "efforts fitted", eff["fitted_on"], "text", "label")
     assert na is not None and nr is not None
     out.append(
