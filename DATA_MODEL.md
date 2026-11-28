@@ -426,7 +426,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"12"`).
+(currently `"13"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -473,6 +473,7 @@ Format history:
 -   12 added `synthetic_data` and `synthetic_track_ids` to the baseline
     report and `synthetic_data` to the scenario `personal` section
     (§7.8, ADR-021).
+-   13 added the geometry report (§6.2, ADR-022).
 
 The report itself contains:
 
@@ -494,6 +495,23 @@ The report itself contains:
 -   Floats are rounded only here (0.1 m, 0.1 s, 0.01 %). The output is
     byte-identical for the same input and params.
 -   No coordinates are included.
+
+### 6.2 Track geometry (ADR-022)
+
+The only output with coordinates. It is served to the local page as
+`GET /tracks/{id}/geometry`; no CLI command prints it, and no other
+report, log, or prompt contains coordinates.
+
+-   `track_geometry(track, tolerance_m=2.0, min_step_m=0.0)`:
+    -   Douglas-Peucker per source segment, in local metres;
+    -   a point is kept if dropping it would move the line by more than
+        `tolerance_m`.
+-   Each kept point has `distance_m` on the profile axis (§5.3), so pass
+    the analysis's `distance_min_step_m`.
+-   JSON: `format_version`, `track`, `tolerance_m`, `point_count_raw`,
+    `point_count`, `bbox_deg` (west, south, east, north), and `parts[]`
+    with `lat_deg`, `lon_deg`, `distance_m`. Coordinates are rounded to
+    6 decimals (about 0.1 m).
 
 ## 7. Comparison and scenario contracts
 
@@ -857,6 +875,9 @@ are not part of `params_hash`. The baseline is fitted with the same
         `personal.synthetic_data` is true with an uncertainty note;
     -   explanations add a caveat that the speeds describe no real
         person (never sent to a model).
+    -   in explanations, the activity and route counts are labels, not
+        observed values, so model text calling them "recorded" is
+        rejected. In personal fits they are observed.
 -   `GET /health` reports `profile` and `synthetic_data`;
     `GET /profiles` lists names and flags (no folder paths);
     `PUT /profile {"name"}` switches the active profile of the running

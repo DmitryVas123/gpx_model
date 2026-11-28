@@ -13,9 +13,9 @@ It explains its results in plain language, optionally reworded by a
 local language model.
 
 **Status:** Phases 0–8 done (analysis, storage, comparison, scenarios,
-API and page, terrain models, personal speeds, explanations). Only
-Phase 9 (map UI, deployment) remains, and it waits for a real need;
-see [MVP_ROADMAP.md](MVP_ROADMAP.md).
+API and page, terrain models, personal speeds, explanations). Next: an
+offline map view (Phase 9) and path type and surface from OpenStreetMap
+(Phase 10); see [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -198,15 +198,29 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 
 The page can:
 -   import files, list and edit tracks, and link a hike to its plan;
--   draw the elevation and gradient profile;
+-   draw the elevation and gradient profile, and the track on a map (the
+    two follow each other's pointer);
 -   compare two tracks;
 -   estimate durations with standard or personal speeds;
 -   show the terrain-model check, adding terrain data after a
     confirmation;
 -   explain results, including a comparison.
 
-It loads nothing from the internet. The API has no authentication, so
-keep it on `127.0.0.1`.
+It loads nothing from the internet: the map library and fonts are part
+of ALPHA (`scripts/vendor_map_assets.py` recreates them from pinned
+versions). For the map itself, download an offline file once:
+
+``` bash
+alpha get-map          # plan: areas, zooms, what the server learns (nothing contacted)
+alpha get-map --yes    # download; about 14 MB for tracks in two areas
+```
+
+It covers about 3 km around every stored track (`--margin-km`), cut from
+a Protomaps build of OpenStreetMap data (© OpenStreetMap contributors,
+ODbL). The server learns which 10 × 7 km areas are requested, never the
+tracks. Run it again after adding tracks elsewhere. Without the file the
+map shows the track on a plain background. The API has no authentication, so keep it on
+`127.0.0.1`.
 
 ## Development
 

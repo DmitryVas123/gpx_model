@@ -5,10 +5,12 @@ import io
 import os
 import sys
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
+from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.elevation import (
     elevation_check,
     enrich_all,
@@ -36,6 +38,8 @@ from alpha.application.tracks import (
     list_tracks,
     show_track,
 )
+from alpha.basemap import ExtractError, latest_build
+from alpha.basemap import ranges as build_ranges
 from alpha.cli import render
 from alpha.cli.config import opentopography_api_key
 from alpha.dem import (
@@ -302,6 +306,28 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="only tiles under stored tracks (smaller; tells the server which "
         "1 km squares your tracks cross)",
+    )
+    sub.add_argument("--yes", action="store_true", help="really download")
+
+    sub = command(
+        "get-map",
+        "download an offline map around the stored tracks (asks first)",
+        _get_map,
+    )
+    sub.add_argument(
+        "--margin-km",
+        type=float,
+        default=3.0,
+        help="map around each track (default %(default)s km)",
+    )
+    sub.add_argument(
+        "--max-zoom", type=int, default=15, help="most detailed zoom (default 15)"
+    )
+    sub.add_argument(
+        "--max-mb",
+        type=float,
+        default=500.0,
+        help="refuse larger downloads (default %(default)s MB)",
     )
     sub.add_argument("--yes", action="store_true", help="really download")
 
@@ -816,6 +842,51 @@ def _get_tiles(args: argparse.Namespace, out: TextIO) -> int:
         return EXIT_OK
 
     return _with_workspace(args, out, action)
+
+
+def _get_map(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        offline = offline_plan(args.base_dir, args.margin_km * 1000, args.max_zoom)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+    render.map_plan(offline, out)
+    if not offline.boxes:
+        print("No stored tracks: import some first.", file=out)
+        return EXIT_OK
+    if not args.yes:
+        print("Nothing contacted or downloaded yet. Repeat with --yes.", file=out)
+        return EXIT_OK
+
+    def on_plan(p: BasemapResult) -> None:
+        render.map_download(p, args.max_mb, out)
+
+    def progress(done: int, total: int) -> None:
+        print(f"  {done / 1e6:6.1f} / {total / 1e6:.1f} MB", file=out, flush=True)
+
+    try:
+        result = fetch_basemap(
+            args.base_dir,
+            offline,
+            date.today(),
+            latest_build,
+            build_ranges,
+            int(args.max_mb * 1e6),
+            on_plan,
+            progress,
+        )
+    except ExtractError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_UNAVAILABLE
+    if result.path is None:
+        print(
+            f"Not downloaded: larger than --max-mb {args.max_mb:g}. Use a smaller "
+            "--margin-km or --max-zoom, or a higher --max-mb.",
+            file=out,
+        )
+        return EXIT_INVALID
+    print(f"Wrote {result.path}. Reload the page to see the map.", file=out)
+    return EXIT_OK
 
 
 def _explain(args: argparse.Namespace, out: TextIO) -> int:

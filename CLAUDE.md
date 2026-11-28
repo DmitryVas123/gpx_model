@@ -67,13 +67,20 @@ in MVP_ROADMAP.md.
     `cli/render.py` only formats. FastAPI, Pydantic, Starlette, and
     uvicorn are imported only in `alpha.api`. JSON is built only in
     `alpha.report`; API schemas mirror it with `extra="forbid"`.
--   The web page (`api/static/index.html`) inserts server data with
-    `textContent` only and loads no external resources.
--   rasterio only in `alpha.dem`. Network access only in `alpha.dem`
-    and `alpha.llm`, and only on explicit user request:
+-   The web page (`api/static/index.html`, `map.js`) inserts server data
+    with `textContent` only and loads no external resources: map
+    libraries and fonts are vendored in `api/static/vendor/` through
+    `scripts/vendor_map_assets.py` (pinned, hash-checked).
+-   Coordinates leave the backend only through `GET /tracks/{id}/geometry`
+    for the local map (ADR-022). Never add them to another report, CLI
+    output, log, explanation, or prompt.
+-   rasterio only in `alpha.dem`; pmtiles only in `alpha.basemap`.
+    Network access only in `alpha.dem`, `alpha.llm`, and `alpha.basemap`,
+    and only on explicit user request:
     -   `alpha enrich`, or `POST /tracks/{id}/dem` after a confirmation on
         the page;
     -   `alpha get-tiles --yes`;
+    -   `alpha get-map --yes` (plans offline without `--yes`);
     -   `alpha explain --llm`, or "Reword" on the page.
 -   `alpha.llm` talks only to an Ollama server on a loopback address.
     Model text is shown only after `alpha.explain` validated it against

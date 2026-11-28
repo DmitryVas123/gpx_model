@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from typing import TextIO
 
 from alpha.application.baseline import BaselineView
+from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.scenarios import ScenarioView
 from alpha.application.tracks import TrackComparison, TrackListItem
@@ -847,3 +848,28 @@ def explanation(e: Explanation, notes: Sequence[str], out: TextIO) -> None:
     for note in notes:
         print(f"  Note: {note}", file=out)
     print(textwrap.fill(e.boundary, width=88), file=out)
+
+
+def map_plan(p: OfflinePlan, out: TextIO) -> None:
+    print("Offline map (OpenStreetMap data, Protomaps basemap; ODbL)", file=out)
+    print(
+        f"  {p.track_count} track(s) in all profiles, {p.margin_m / 1000:g} km "
+        f"around each: {len(p.boxes)} area(s) after joining overlaps",
+        file=out,
+    )
+    print(f"  zoom 0-{p.max_zoom}: at most {p.tile_count} tiles", file=out)
+    print(
+        "  What the server learns: which map tiles are read, i.e. areas of "
+        "about 10 x 7 km around your tracks. Never the tracks themselves.",
+        file=out,
+    )
+
+
+def map_download(p: BasemapResult, max_mb: float, out: TextIO) -> None:
+    e = p.extract
+    print(
+        f"Build {p.build} (basemap {p.version}): {len(e.tiles)} tiles, "
+        f"{e.tile_bytes / 1e6:.1f} MB in {e.requests} request(s) "
+        f"(index read: {e.directory_bytes / 1e6:.1f} MB; limit {max_mb:g} MB)",
+        file=out,
+    )

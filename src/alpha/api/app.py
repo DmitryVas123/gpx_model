@@ -6,17 +6,20 @@ HTTP to use cases; JSON is built by ``alpha.report`` and validated against
 ``alpha.api.schemas``.
 """
 
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from alpha import __version__
 from alpha.api.context import ApiContext
 from alpha.api.errors import install_error_handlers
 from alpha.api.request_log import install_request_log
 from alpha.api.routers import ROUTERS
+from alpha.api.routers.meta import STATIC
 from alpha.application.profiles import DEFAULT_PROFILE
 from alpha.llm import DEFAULT_MODEL
 
@@ -56,4 +59,8 @@ def create_app(
     install_request_log(app)
     for router in ROUTERS:
         app.include_router(router)
+    # The page's own files and the vendored map libraries (ADR-022). Module
+    # scripts need a JavaScript type, which Windows may not know for .mjs.
+    mimetypes.add_type("text/javascript", ".mjs")
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
