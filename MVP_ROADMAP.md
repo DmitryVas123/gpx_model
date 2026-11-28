@@ -22,7 +22,7 @@
 | 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios | 016–019 |
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | in progress | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`) | 022, 023 |
-| 10 Route section details | in progress | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`); next: explanation template, map colouring | 025 |
+| 10 Route section details | in progress | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); next: map colouring | 025 |
 
 Versions: algorithm `0.3.0`, report format `12`, database schema `4`.
 The test suite has about 870 tests, including architecture rules and

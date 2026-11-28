@@ -1017,7 +1017,13 @@ def _get_map(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _explain(args: argparse.Namespace, out: TextIO) -> int:
-    needed = {"scenarios": 1, "elevation": 1, "comparison": 2, "baseline": 0}
+    needed = {
+        "scenarios": 1,
+        "elevation": 1,
+        "paths": 1,
+        "comparison": 2,
+        "baseline": 0,
+    }
     if len(args.track_ids) != needed[args.topic]:
         what = {0: "no track ID", 1: "one track ID", 2: "two track IDs (A B)"}
         print(
@@ -1039,6 +1045,9 @@ def _explain(args: argparse.Namespace, out: TextIO) -> int:
         except (ScenarioInputError, BaselineNotFittedError) as exc:
             print(f"error: {exc}", file=out)
             return EXIT_INVALID
+        except OsmDataMissingError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
         rewriter = OllamaRewriter(args.model) if args.llm else None
         explanation = explain(
             args.topic, report, rewriter, model=args.model, language=args.language
@@ -1064,6 +1073,13 @@ def _report_for(
         return baseline_report(personal_baseline(ws, params, baseline_params))
     if args.topic == "comparison":
         return _comparison_json(ws, args.track_ids[0], args.track_ids[1], params)
+    if args.topic == "paths":
+        paths_view = path_view(ws, args.base_dir, args.track_id, params)
+        pr = paths_view.record
+        return path_report(
+            stored_track_ref(pr.id, pr.source_filename, pr.planned_track_id),
+            paths_view,
+        )
     if args.topic == "elevation":
         view = elevation_check(ws, args.track_id, args.dataset, params)
         r = view.record

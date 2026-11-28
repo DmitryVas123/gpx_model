@@ -226,7 +226,15 @@ def test_get_osm_and_paths(
     assert report["source"]["regions"] == [{"id": "small", "name": "Small"}]
     assert f"{LAT0 + 0.0001:.4f}" not in text  # no coordinates in the report
 
+    code, text = run(stored, "explain", "paths", "1")
+    assert code == EXIT_OK, text
+    assert "follow ways mapped in OpenStreetMap" in text and "footpaths" in text
+    assert "OpenStreetMap contributors have mapped" in text  # the caveat
+
     with TestClient(create_app(stored)) as client:
+        e = client.get("/tracks/1/explanation", params={"topic": "paths"})
+        assert e.status_code == 200, e.text
+        assert e.json()["topic"] == "paths" and e.json()["source"] == "template"
         r = client.get("/tracks/1/paths", params={"max_distance_m": 5})
         assert r.status_code == 200, r.text
         assert r.json()["params"] == {"max_distance_m": 5.0}

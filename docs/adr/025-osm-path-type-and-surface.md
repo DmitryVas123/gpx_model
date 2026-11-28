@@ -119,7 +119,12 @@ parallel ways.
 -   Path type and surface are not used in duration estimates (ADR-005).
     They could become a fitted factor only with enough routes on varied
     surfaces, validated like ADR-017.
--   **Still open in Phase 10:**
-    -   an explanation template for the path report, with attacks
-        (ADR-020);
-    -   colouring the map by path type (the page, ADR-022).
+-   **Explanation (2026-11-28):** `alpha explain paths ID` and
+    `GET /tracks/{id}/explanation?topic=paths`.
+    -   It states the mapped and unmatched distance, by type and surface,
+        and the longest climb's main way type.
+    -   A fixed caveat says that it is what OSM contributors mapped, not a
+        rating.
+    -   There are ten attacks; see ADR-020.
+-   **Still open in Phase 10:** colouring the map by path type (the page,
+    ADR-022).

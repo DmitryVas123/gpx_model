@@ -182,6 +182,7 @@ alpha explain scenarios 1 --personal   # templates: instant, exact, no model nee
 alpha explain elevation 3 --dataset BY_DGM1
 alpha explain baseline
 alpha explain comparison 1 3           # track 3 against track 1
+alpha explain paths 3                  # path type and surface (after alpha get-osm)
 alpha explain baseline --llm           # reworded by a local model; every number checked
 ```
 

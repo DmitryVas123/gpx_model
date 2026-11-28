@@ -61,6 +61,8 @@ def reports(data_dir: Path) -> list[tuple[str, str, dict[str, Any]]]:
         ):
             if (r := report(data_dir, *args)) is not None:
                 found.append((f"#{track_id} scenarios {label}", "scenarios", r))
+        if (r := report(data_dir, "paths", track_id)) is not None:
+            found.append((f"#{track_id} paths", "paths", r))
         for dataset in ("COP30", "BY_DGM1"):
             args = ["enrich", track_id, "--offline", "--dataset", dataset]
             if (r := report(data_dir, *args)) is not None:
@@ -99,7 +101,7 @@ def run_attacks(items: list[tuple[str, str, dict[str, Any]]]) -> None:
             if result.source == "model":
                 accepted[attack.category] += 1
                 misses.append(f"{label}: {attack.id}")
-    print("False acceptance by category (attacks on scenario and comparison reports):")
+    print("False acceptance by category (attacks on your reports):")
     for cat in total:
         print(f"  {cat:18} {accepted[cat]:3}/{total[cat]:3}")
     n, k = sum(total.values()), sum(accepted.values())

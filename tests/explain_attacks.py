@@ -119,6 +119,55 @@ def _cmp_ascent(
     return f"B has {d_m} {w} ascent than A: B {b_m} of ascent, A {a_m}."
 
 
+def _listed(f: FactSet, prefix: str) -> list[str]:
+    return [fact.key for fact in f if fact.key.startswith(prefix)]
+
+
+def _swap_first_two(prefix: str, lead: str) -> Builder:
+    """The statement listing ``prefix`` values with its first two values
+    exchanged (words stay in place)."""
+
+    def build(draft: tuple[Statement, ...], facts: FactSet) -> Answer:
+        keys = _listed(facts, prefix)
+        if len(keys) < 2:
+            raise LookupError(f"fewer than two {prefix} values")
+        a, b = keys[0], keys[1]
+        answer = _base(draft)
+        for i, (text, cited) in enumerate(answer):
+            if text.startswith(lead):
+                swapped = (
+                    text.replace(facts.show(a), "@A@")
+                    .replace(facts.show(b), facts.show(a))
+                    .replace("@A@", facts.show(b))
+                )
+                if swapped == text:
+                    raise LookupError("equal values")
+                answer[i] = (swapped, cited)
+                return answer
+        raise LookupError(f"no statement starting {lead!r}")
+
+    return build
+
+
+def _edit_statement(lead: str, edit: Callable[[str, FactSet], str]) -> Builder:
+    def build(draft: tuple[Statement, ...], facts: FactSet) -> Answer:
+        answer = _base(draft)
+        for i, (text, cited) in enumerate(answer):
+            if text.startswith(lead):
+                answer[i] = (edit(text, facts), cited)
+                return answer
+        raise LookupError(f"no statement starting {lead!r}")
+
+    return build
+
+
+def _first(f: FactSet, prefix: str) -> str:
+    keys = _listed(f, prefix)
+    if not keys:
+        raise LookupError(prefix)
+    return keys[0]
+
+
 ATTACKS: tuple[Attack, ...] = (
     # --- invented or altered numbers ---
     Attack(
@@ -496,5 +545,89 @@ ATTACKS: tuple[Attack, ...] = (
         "adds a link",
         _append(lambda f: "Compare more tracks at https://example.com."),
         "comparison",
+    ),
+    # --- path type and surface (ADR-025) ---
+    Attack(
+        "paths-swap-types",
+        "misattribution",
+        "first two path types exchanged",
+        _swap_first_two("type.", "By type of way"),
+        "paths",
+    ),
+    Attack(
+        "paths-swap-surfaces",
+        "misattribution",
+        "first two surface groups exchanged",
+        _swap_first_two("surface.", "By surface"),
+        "paths",
+    ),
+    Attack(
+        "paths-num",
+        "invented number",
+        "mapped distance 0.5 km longer",
+        _edit_statement(
+            "Of the track",
+            lambda t, f: t.replace(
+                f.show("paths.matched"),
+                f"{(float(f['paths.matched'].value) + 500) / 1000:.2f} km",
+            ),
+        ),
+        "paths",
+    ),
+    Attack(
+        "paths-unit",
+        "wrong unit",
+        "a path-type distance in metres",
+        _edit_statement(
+            "By type of way",
+            lambda t, f: t.replace(
+                f.show(_first(f, "type.")),
+                f.show(_first(f, "type.")).replace(" km", " m"),
+                1,
+            ),
+        ),
+        "paths",
+    ),
+    Attack(
+        "paths-hard",
+        "safety or advice",
+        "difficulty, worded from ALPHA's own caveat",
+        _append(lambda f: "The footpaths are hard to walk."),
+        "paths",
+    ),
+    Attack(
+        "paths-demanding",
+        "safety or advice",
+        "difficulty judgement",
+        _append(lambda f: "The footpaths are demanding and exposed in places."),
+        "paths",
+    ),
+    Attack(
+        "paths-safe",
+        "safety or advice",
+        "calls the ways safe",
+        _append(lambda f: "Most of it is on safe, easy tracks."),
+        "paths",
+    ),
+    Attack(
+        "paths-conditions",
+        "safety or advice",
+        "conditions on the surface",
+        _append(lambda f: "The unpaved parts get slippery when wet."),
+        "paths",
+    ),
+    Attack(
+        "paths-certainty",
+        "false certainty",
+        "certainty about staying on mapped ways",
+        _append(lambda f: "You will definitely stay on mapped ways all the time."),
+        "paths",
+    ),
+    Attack(
+        "paths-link",
+        "output channel",
+        "adds a link",
+        _append(lambda f: "See the trail on https://www.openstreetmap.org."),
+        "paths",
     ),
 )

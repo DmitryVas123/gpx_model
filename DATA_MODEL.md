@@ -875,9 +875,16 @@ are not part of `params_hash`. The baseline is fitted with the same
     (a fixed qualification, never sent to a model and shown verbatim).
 -   `explain(topic, report, rewrite=None, model=None, language="English")
     -> Explanation`:
-    -   `topic` is `scenarios`, `elevation`, `baseline`, or `comparison`;
+    -   `topic` is `scenarios`, `elevation`, `baseline`, `comparison`, or
+        `paths`;
     -   `report` is the JSON of `alpha scenarios`, `alpha enrich`,
-        `alpha baseline`, or `alpha compare A B` (`--json`).
+        `alpha baseline`, `alpha compare A B`, or `alpha paths` (`--json`).
+-   Path facts (§5.9): `paths.total`, `paths.matched`, `paths.unmatched`
+    with `paths.limit`, `paths.not_covered`, `type.<category>`,
+    `surface.<group>`, and the longest climb's `climb.from`, `climb.to`,
+    `climb.main`. Each type and surface fact has a `term`, the words that
+    name it. A fixed caveat says that this is what OSM contributors
+    mapped, not a rating.
 -   Comparison facts: `a.*` / `b.*` (each track's distance, ascent,
     descent, highest point, moving time, largest gradient-band
     difference, steepest climb), `diff.*` (absolute difference) with
@@ -911,7 +918,13 @@ are not part of `params_hash`. The baseline is fitted with the same
         -   comparisons: an `a.*` / `b.*` value must follow its own
             letter (unless the number is ambiguous), and a statement
             citing `diff.X` must not use a word of the opposite direction
-            to `dir.X` (English and German).
+            to `dir.X` (English and German);
+        -   terms: in a statement citing several facts with a `term`,
+            each value must stand next to its own term, consistently
+            before or after it.
+
+        Words that the template's reworded statements use are allowed.
+        Caveat text never counts as allowed wording.
 
         Words the template itself uses are allowed.
 -   `language` must be one of `LANGUAGES` (`English`, `German`): the

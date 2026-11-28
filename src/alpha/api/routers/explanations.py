@@ -22,11 +22,12 @@ from alpha.api.reports import (
     scenarios_json,
     stored_elevation_json,
 )
+from alpha.application.paths import path_view
 from alpha.dem import DEFAULT_DATASET
 from alpha.domain.scenarios import din_assumptions
 from alpha.explain import explain
 from alpha.llm import OllamaRewriter
-from alpha.report import explanation_report
+from alpha.report import explanation_report, path_report, stored_track_ref
 
 router = APIRouter(tags=["explanations"])
 
@@ -51,7 +52,7 @@ def _explained(
     "/tracks/{track_id}/explanation",
     response_model=schemas.Explanation,
     responses=ERROR_RESPONSES,
-    summary="Plain-language explanation of scenarios or the elevation check",
+    summary="Plain-language explanation of scenarios, elevation check, or paths",
     description=(
         "Template text by default. llm=true asks the local Ollama model to "
         "reword it; its text is used only if every number matches the "
@@ -63,7 +64,7 @@ def track_explanation(
     context: ContextDep,
     ws: WorkspaceDep,
     params: ParamsDep,
-    topic: Literal["scenarios", "elevation"],
+    topic: Literal["scenarios", "elevation", "paths"],
     llm: bool = False,
     language: str = "English",
     personal: bool = False,
@@ -73,6 +74,12 @@ def track_explanation(
 ) -> dict[str, Any]:
     if topic == "elevation":
         report = stored_elevation_json(ws, track_id, require_dataset(dataset), params)
+    elif topic == "paths":
+        view = path_view(ws, context.base_dir, track_id, params)
+        r = view.record
+        report = path_report(
+            stored_track_ref(r.id, r.source_filename, r.planned_track_id), view
+        )
     else:
         if break_min < 0:
             raise invalid_params("break_min must be >= 0")
