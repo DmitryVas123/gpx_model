@@ -21,7 +21,7 @@
 | 6 Terrain enrichment | ✅ | Copernicus GLO-30 and Bavaria DGM1, analysis on DEM elevation, elevation check, drift warning, terrain slope | 012–015 |
 | 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios | 016–019 |
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
-| 9 Offline map view | in progress | Map with tracks coloured by gradient, linked to the profile, plan vs activity; next: `get-map` basemap file | 022 |
+| 9 Offline map view | in progress | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`) | 022, 023 |
 | 10 Route section details | planned | Path type and surface per climb section from a local OSM extract | — |
 
 Versions: algorithm `0.3.0`, report format `12`, database schema `4`.
@@ -241,7 +241,7 @@ Exit criteria met:
 map file, no tile server and no account; the map covers the area around
 the stored tracks.
 
--   **Basemap file.** `alpha get-map --for-tracks [--yes]` cuts a
+-   **Basemap file** ✅ (ADR-023). `alpha get-map [--yes]` cuts a
     PMTiles extract (OpenStreetMap data, Protomaps basemap) around the
     stored tracks plus a margin, like `get-tiles --for-tracks`:
     -   it plans first: area, size, and what the server learns (the box,

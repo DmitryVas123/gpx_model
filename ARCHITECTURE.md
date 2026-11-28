@@ -20,11 +20,13 @@ when a phase needs them, never ahead of time.
 | `report` | The only place JSON reports are built | `application` and below, `explain` | — |
 | `explain` | Facts, template explanations, validation of model text | stdlib only | ✅ |
 | `llm` | Local language model (Ollama on a loopback address) | network (stdlib `urllib`) | ✅ |
+| `basemap` | Offline map extract: tile math, PMTiles range-request extract, Protomaps builds | pmtiles (only here), network | ✅ |
 | `cli` | Argument parsing and plain-text rendering; reads `.env` | everything | — |
 | `api` | FastAPI routes and Pydantic schemas mirroring `report` | FastAPI, Pydantic, Starlette, uvicorn (only here) | ✅ |
 
 "Enforced" means `tests/test_architecture.py` fails when the rule is
-broken. Network libraries are allowed only in `dem` and `llm`. Neither
+broken. Network libraries are allowed only in `dem`, `llm`, and
+`basemap`. Neither
 `gpx` nor `persistence` imports `application`, `cli`, or `report`.
 
 Entry points contain no calculations or SQL: `cli/render.py` only
@@ -93,6 +95,7 @@ gpx_model/
 │   │   ├── local.py               # local GeoTIFF tiles, footprint index
 │   │   ├── metalink.py            # metalink parsing and tile download
 │   │   └── sampling.py            # bilinear sampling
+│   ├── basemap/                   # tiles.py, extract.py (PMTiles), protomaps.py (ADR-023)
 │   ├── modelling/
 │   │   ├── baseline.py            # model 1: speed multiplier; effort helpers
 │   │   └── split.py               # model 2: flat and vertical factors
@@ -101,7 +104,8 @@ gpx_model/
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
 │   │   ├── elevation.py           # enrich_track, elevation_check, get_tiles
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
-│   │   └── profiles.py            # local profiles: folders, synthetic flag (ADR-021)
+│   │   ├── profiles.py            # local profiles: folders, synthetic flag (ADR-021)
+│   │   └── basemap.py             # offline_plan, fetch_basemap (ADR-023)
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
 │   │   ├── facts.py               # Fact, FactSet
@@ -142,7 +146,8 @@ gpx_model/
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml
 ├── data/
 │   └── local/                     # git-ignored: all real GPX, alpha.db, files/, dem/, golden/,
-│                                  #   profiles/<name>/ (other profiles), synthetic/ (generated GPX)
+│                                  #   profiles/<name>/ (other profiles), synthetic/ (generated GPX),
+│                                  #   map/ (offline basemap, shared)
 └── docs/adr/                      # decision records (index: docs/adr/README.md)
 ```
 
@@ -316,7 +321,10 @@ says so. Personal profiles never fit on generated hikes.
     never logged. Coordinates appear only in `GET /tracks/{id}/geometry`
     for the local map; never in other reports, CLI output, logs, or
     prompts (ADR-022, checked by a test).
--   **Network access is opt-in and limited to two adapters:**
+-   **Network access is opt-in and limited to three adapters:**
+    -   `basemap` (`alpha get-map --yes`): byte ranges of a Protomaps
+        build covering areas of about 10 × 7 km around the tracks; the
+        tracks are never sent (ADR-023).
     -   `dem`, COP30 (`alpha enrich`, or the page after a confirmation):
         fixed 0.25° tiles; the track itself is never sent (ADR-012).
     -   `dem`, DGM1 (`alpha get-tiles --yes`): the region the user chose,

@@ -624,3 +624,4 @@ class TrackGeometry(Strict):
 class MapInfo(Strict):
     basemap: bool = Field(description="an offline basemap file is present")
     attribution: str
+    build: str | None = Field(description="Protomaps build the file was cut from")

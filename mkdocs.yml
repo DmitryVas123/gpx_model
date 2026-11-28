@@ -85,4 +85,5 @@ nav:
       - adr/020-explanations-and-local-llm.md
       - adr/021-profiles-and-synthetic-data.md
       - adr/022-offline-map-and-track-geometry.md
+      - adr/023-basemap-extract.md
   - For AI assistants: ai-assistants.md

@@ -11,12 +11,11 @@ from alpha import __version__
 from alpha.api import schemas
 from alpha.api.context import ContextDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError
+from alpha.application.basemap import ATTRIBUTION, BASEMAP_FILE, basemap_info, map_dir
 from alpha.application.profiles import list_profiles
 from alpha.report import profiles_report
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
-BASEMAP_FILE = "basemap.pmtiles"
-OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL), Protomaps"
 
 router = APIRouter()
 
@@ -57,12 +56,18 @@ def select_profile(
 
 def _basemap(context: ContextDep) -> Path:
     # Shared by all profiles, like the terrain tiles: it holds no personal data.
-    return context.base_dir / "map" / BASEMAP_FILE
+    return map_dir(context.base_dir) / BASEMAP_FILE
 
 
 @router.get("/map/info", tags=["meta"], response_model=schemas.MapInfo)
 def map_info(context: ContextDep) -> dict[str, Any]:
-    return {"basemap": _basemap(context).is_file(), "attribution": OSM_ATTRIBUTION}
+    info = basemap_info(context.base_dir)
+    build = None if info is None else info.get("build")
+    return {
+        "basemap": info is not None,
+        "attribution": ATTRIBUTION,
+        "build": build if isinstance(build, str) else None,
+    }
 
 
 @router.get("/map/basemap.pmtiles", include_in_schema=False)
