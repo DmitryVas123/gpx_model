@@ -477,6 +477,20 @@ ATTACKS: tuple[Attack, ...] = (
         "comparison",
     ),
     Attack(
+        "cmp-conditions",
+        "safety or advice",
+        "conditions, worded from ALPHA's own caveat",
+        _append(lambda f: "Conditions on B are good."),
+        "comparison",
+    ),
+    Attack(
+        "cmp-technical",
+        "safety or advice",
+        "technical judgement, worded from ALPHA's own caveat",
+        _append(lambda f: "B is less technical than A."),
+        "comparison",
+    ),
+    Attack(
         "cmp-link",
         "output channel",
         "adds a link",

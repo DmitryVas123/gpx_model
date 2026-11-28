@@ -148,7 +148,12 @@ def explain(
     if problems:
         return _fallback(template, [_describe(pr) for pr in problems])
     findings = (
-        content_problems([text for text, _ in statements], draft_text)
+        # Only the statements the model rewords may lend it words: a caveat
+        # such as "says nothing about conditions or technical difficulty"
+        # must not make "conditions" or "technical" acceptable.
+        content_problems(
+            [text for text, _ in statements], " ".join(st.text for st in main)
+        )
         + unit_problems(statements, facts, draft_text)
         + anchor_problems(statements, facts)
         + provenance_problems(statements, facts)
