@@ -13,7 +13,7 @@ from typing import Any
 
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.elevation import ElevationView
-from alpha.application.paths import PathView
+from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.profiles import Profile
 from alpha.application.scenarios import ObservedTime
 from alpha.domain.analysis import (
@@ -25,7 +25,7 @@ from alpha.domain.analysis import (
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.geometry import TrackGeometry
-from alpha.domain.paths import PathSummary, surface_group
+from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
 from alpha.domain.scenarios import DinAssumptions, ScenarioResult
@@ -46,7 +46,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "16"
+REPORT_FORMAT_VERSION = "17"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -753,21 +753,24 @@ def _path_summary(s: PathSummary) -> dict[str, Any]:
     }
 
 
+def _path_source(view: PathView) -> dict[str, Any]:
+    return {
+        "data": "OpenStreetMap",
+        "attribution": view.source.get("attribution"),
+        "regions": [
+            {"id": r["id"], "name": r["name"]} for r in view.source.get("regions", [])
+        ],
+        "created_utc": view.source.get("created_utc"),
+    }
+
+
 def path_report(ref: dict[str, Any], view: PathView) -> dict[str, Any]:
     """Path type and surface along a track (ADR-025). No coordinates."""
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "track": ref,
         "provenance": "as mapped",
-        "source": {
-            "data": "OpenStreetMap",
-            "attribution": view.source.get("attribution"),
-            "regions": [
-                {"id": r["id"], "name": r["name"]}
-                for r in view.source.get("regions", [])
-            ],
-            "created_utc": view.source.get("created_utc"),
-        },
+        "source": _path_source(view),
         "params": {"max_distance_m": view.params.max_distance_m},
         "note": PATH_NOTE,
         "total": _path_summary(view.total),
@@ -795,4 +798,55 @@ def path_report(ref: dict[str, Any], view: PathView) -> dict[str, Any]:
             }
             for b in view.bins
         ],
+    }
+
+
+def _share(m: float, total_m: float) -> float | None:
+    return round(m / total_m, 3) if total_m > 0 else None
+
+
+def _path_differences(
+    rows: tuple[PathDifference, ...], total_a: float, total_b: float
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "key": r.key,
+            "a_m": round(r.a_m, 1),
+            "b_m": round(r.b_m, 1),
+            "delta_m": round(r.delta_m, 1),
+            "a_share": _share(r.a_m, total_a),
+            "b_share": _share(r.b_m, total_b),
+        }
+        for r in rows
+    ]
+
+
+def path_comparison_report(
+    ref_a: dict[str, Any], ref_b: dict[str, Any], view: PathComparisonView
+) -> dict[str, Any]:
+    """Path type and surface of B against A (ADR-025). Shares are of each
+    track's whole length, so unmatched parts are visible. No coordinates."""
+    c = view.comparison
+
+    def coverage(s: PathSummary) -> dict[str, float]:
+        return {
+            "total_m": round(s.total_m, 1),
+            "matched_m": round(s.matched_m, 1),
+            "unmatched_m": round(s.unmatched_m, 1),
+            "not_covered_m": round(s.not_covered_m, 1),
+        }
+
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "a": ref_a,
+        "b": ref_b,
+        "provenance": "as mapped",
+        "source": _path_source(view.a),
+        "params": {"max_distance_m": view.a.params.max_distance_m},
+        "note": PATH_NOTE,
+        "coverage": {"a": coverage(c.a), "b": coverage(c.b)},
+        "by_category": _path_differences(c.by_category, c.a.total_m, c.b.total_m),
+        "by_surface_group": _path_differences(
+            c.by_surface_group, c.a.total_m, c.b.total_m
+        ),
     }

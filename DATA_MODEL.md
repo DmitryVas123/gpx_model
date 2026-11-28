@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `16`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `17`, schema `4`.
 
 ## 1. Modelling principles
 
@@ -382,6 +382,17 @@ class PathParams:                 # not part of AnalysisParams or its hash
         matched), `tracktype`.
 
     No coordinates.
+-   Comparison, B against A (`alpha paths A B --json`,
+    `GET /comparisons/paths?a=&b=`), both matched against the same data:
+    -   `format_version`, `a`, `b`, `provenance`, `source`, `params`,
+        `note`;
+    -   `coverage.a` / `coverage.b`: `total_m`, `matched_m`,
+        `unmatched_m`, `not_covered_m`;
+    -   `by_category[]` and `by_surface_group[]`, largest first: `key`,
+        `a_m`, `b_m`, `delta_m` (B − A), `a_share`, `b_share` (of each
+        track's whole length; null for an empty track).
+    -   A type missing on one track counts 0 m there; `coverage` shows
+        when that only means "not covered".
 
 ## 6. Analysis contract
 
@@ -466,7 +477,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"16"`).
+(currently `"17"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -518,6 +529,7 @@ Format history:
     `personal.extrapolation` to scenario reports (§7.3, §7.6, ADR-024).
 -   15 added the path report (§5.9, ADR-025).
 -   16 added `surface_group` to the path report's bins (for the map).
+-   17 added the path comparison report (§5.9).
 
 The report itself contains:
 

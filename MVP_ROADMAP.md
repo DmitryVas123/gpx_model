@@ -22,7 +22,7 @@
 | 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios; later: simulation studies, trend checks, extrapolation flags | 016–019, 021, 024 |
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ (browser check of the basemap pending) | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
-| 10 Route section details | in progress | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares (browser check pending); next: plan vs activity | 025 |
+| 10 Route section details | ✅ (browser check of the comparison pending) | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 
 Versions: algorithm `0.3.0`, report format `16`, database schema `4`.
 The test suite has about 1,180 tests, including architecture rules,
@@ -80,8 +80,6 @@ Work in progress is on three branches, to be merged in this order:
     question, "how does this differ from that?".
 -   Map: hillshade from the stored terrain tiles (Phase 9, optional).
     Needs a browser check.
--   Paths: the same shares for plan and activity in a comparison
-    (Phase 10).
 -   Ollama's GPU backend fails now and then with a CUDA error. ALPHA then
     runs on the CPU, slower (45 s instead of 25 s per explanation), and
     says so. Restarting Ollama usually helps. If it keeps coming back,
@@ -297,7 +295,7 @@ the stored tracks.
     All met. The owner checked the map on a plain background in the
     browser. The view with the downloaded basemap file still needs a look.
 
-### Phase 10 --- Route section details from OpenStreetMap (in progress)
+### Phase 10 --- Route section details from OpenStreetMap ✅ (2026-11-28)
 
 **Done (2026-11-28, ADR-025):** `alpha get-osm`, `alpha paths`,
 `GET /tracks/{id}/paths`. Tested with one regional file: 98-99 % of
@@ -307,8 +305,12 @@ Activities A-E matched, median 1.8 m from the mapped way.
 gradient, path type, or surface; the climb table shows the two largest
 path types and surfaces per section; a "Path type and surface" block
 shows the shares, the source, and an "Explain" button. The path report's
-bins gained `surface_group` (report format 16). Needs a check in the
-browser.
+bins gained `surface_group` (report format 16). Checked in the browser.
+
+**Step 3 (2026-11-28):** plan vs activity: `alpha paths A B` and
+`GET /comparisons/paths` (report format 17), shown in the page's
+comparison. Shares are of each track's whole length, so unmatched parts
+stay visible.
 
 **Owner's choices:** path type and surface only, with no trail grade;
 data from a local OSM extract, not a public API.

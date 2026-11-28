@@ -23,6 +23,7 @@ from alpha.application.paths import (
     OsmResult,
     fetch_osm,
     offline_osm_plan,
+    path_comparison,
     path_view,
 )
 from alpha.application.profiles import (
@@ -82,6 +83,7 @@ from alpha.report import (
     elevation_check_report,
     explanation_report,
     file_report,
+    path_comparison_report,
     path_report,
     scenario_report,
     stored_track_ref,
@@ -365,10 +367,17 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "paths",
-        "path type and surface along a stored track (OpenStreetMap, as mapped)",
+        "path type and surface along a stored track (OpenStreetMap, as mapped); "
+        "with two IDs, B against A",
         _paths,
     )
-    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "track_ids",
+        type=int,
+        nargs="+",
+        metavar="ID",
+        help="one track, or A B (e.g. plan and activity)",
+    )
     sub.add_argument(
         "--max-distance-m",
         type=float,
@@ -941,16 +950,21 @@ def _get_osm(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _paths(args: argparse.Namespace, out: TextIO) -> int:
+    if len(args.track_ids) > 2:
+        print("error: 'paths' takes one track ID, or two (A B)", file=out)
+        return EXIT_BAD_PARAMS
     try:
         params = _params(args)
         path_params = PathParams(max_distance_m=args.max_distance_m)
     except ValueError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
+    if len(args.track_ids) == 2:
+        return _paths_comparison(args, params, path_params, out)
 
     def action(ws: Workspace) -> int:
         try:
-            view = path_view(ws, args.base_dir, args.track_id, params, path_params)
+            view = path_view(ws, args.base_dir, args.track_ids[0], params, path_params)
         except OsmDataMissingError as exc:
             print(f"error: {exc}", file=out)
             return EXIT_UNAVAILABLE
@@ -966,6 +980,42 @@ def _paths(args: argparse.Namespace, out: TextIO) -> int:
             )
         else:
             render.paths(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _paths_comparison(
+    args: argparse.Namespace,
+    params: AnalysisParams,
+    path_params: PathParams,
+    out: TextIO,
+) -> int:
+    a, b = args.track_ids
+
+    def action(ws: Workspace) -> int:
+        try:
+            view = path_comparison(ws, args.base_dir, a, b, params, path_params)
+        except OsmDataMissingError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
+        if args.json:
+            ra, rb = view.a.record, view.b.record
+            out.write(
+                to_json(
+                    path_comparison_report(
+                        stored_track_ref(
+                            ra.id, ra.source_filename, ra.planned_track_id
+                        ),
+                        stored_track_ref(
+                            rb.id, rb.source_filename, rb.planned_track_id
+                        ),
+                        view,
+                    )
+                )
+            )
+        else:
+            render.path_comparison(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALPHA</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/vendor/maplibre-gl/maplibre-gl.css">
 <script src="/static/vendor/pmtiles/pmtiles.js"></script>
 <script src="/static/vendor/basemaps/basemaps.js"></script>
@@ -567,6 +568,8 @@ $("cmp-run").addEventListener("click", async () => {
     out.replaceChildren(el("h3", {}, `B ${c.b.id} against A ${c.a.id}`), table,
       el("p", { class: "muted" }, "“Large difference” is a display hint, not a verdict."),
       el("h3", {}, "Gradient distribution"), bands,
+      el("h3", {}, "Path type and surface ", el("span", { class: "tag" }, "as mapped")),
+      el("div", { id: "cmp-paths" }, el("p", { class: "muted" }, "Loading…")),
       el("h3", {}, "Notes"), el("ul", { class: "notes" }, ...c.notes.map((n) => el("li", {}, n))),
       seriesNote(c.elevation_series.a),
       el("h3", {}, "Map"), el("div", { class: "map", id: "cmp-map" }), el("p", { class: "muted", id: "cmp-map-note" }),
@@ -575,8 +578,40 @@ $("cmp-run").addEventListener("click", async () => {
         "Explain this comparison"));
     mapModule.then((m) => m.showComparison($("cmp-map"), $("cmp-map-note"), c.a.id, c.b.id))
       .catch((e) => mapFailed($("cmp-map-note"), e));
+    renderPathComparison($("cmp-paths"), c.a.id, c.b.id);
   } catch (e) { showError(out, e); }
 });
+
+// Path type and surface of B against A (ADR-025): shares are of each track's
+// whole length, so unmatched parts stay visible.
+async function renderPathComparison(box, a, b) {
+  let r;
+  try {
+    r = await api(`/comparisons/paths?a=${a}&b=${b}&${elevationQuery()}`);
+  } catch (e) {
+    if (String(e.message).startsWith("OSM_DATA_MISSING:")) {
+      box.replaceChildren(el("p", { class: "muted" }, "No OpenStreetMap data yet: see 'alpha get-osm' in a terminal."));
+    } else showError(box, e);
+    return;
+  }
+  const share = (v) => v == null ? "" : ` (${Math.round(100 * v)} %)`;
+  const table = (title, rows, names) => el("table", {},
+    el("tr", {}, el("th", {}, title), el("th", { class: "num" }, "A"), el("th", { class: "num" }, "B"),
+      el("th", { class: "num" }, "B − A")),
+    ...rows.map((x) => el("tr", {}, el("td", {}, entry(names, x.key)[0]),
+      el("td", { class: "num" }, km(x.a_m) + share(x.a_share)),
+      el("td", { class: "num" }, km(x.b_m) + share(x.b_share)),
+      el("td", { class: "num" }, signed(x.delta_m, km)))));
+  const coverage = (label, c) => el("li", {}, `${label}: matched ${km(c.matched_m)} of ${km(c.total_m)} `
+    + `(${pct(c.matched_m, c.total_m)}); no mapped way near ${km(c.unmatched_m)}; `
+    + `outside the OpenStreetMap data ${km(c.not_covered_m)}`);
+  box.replaceChildren(
+    table("Path type", r.by_category, PATH_TYPES),
+    table("Surface", r.by_surface_group, SURFACES),
+    el("ul", { class: "notes" }, coverage(`A (#${r.a.id})`, r.coverage.a), coverage(`B (#${r.b.id})`, r.coverage.b)),
+    el("p", { class: "muted" }, "Shares are of each track's whole length. " + r.note),
+    el("p", { class: "muted" }, r.source.attribution || "© OpenStreetMap contributors (ODbL)"));
+}
 
 // --- scenarios ------------------------------------------------------------------------
 $("sc-run").addEventListener("click", async () => {

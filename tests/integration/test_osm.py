@@ -16,7 +16,7 @@ from osmium.osm.mutable import Node, Way
 from alpha.api import create_app
 from alpha.application.tracks import Workspace, edit_track, import_file
 from alpha.basemap import Box
-from alpha.cli import EXIT_OK, EXIT_UNAVAILABLE, main
+from alpha.cli import EXIT_BAD_PARAMS, EXIT_OK, EXIT_UNAVAILABLE, main
 from alpha.domain.track import TrackKind
 from alpha.osm import (
     OsmDownloadError,
@@ -246,9 +246,49 @@ def test_get_osm_and_paths(
         assert bad.status_code == 422
 
 
+def test_paths_of_plan_and_activity(
+    stored: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ws = Workspace(stored)
+    import_file(ws, "h2.gpx", hike("h2", 1.25))  # the same 1 km route
+    ws.close()
+    _fake_geofabrik(monkeypatch, tmp_path_factory.mktemp("src") / "s.osm.pbf")
+    assert run(stored, "get-osm", "--yes")[0] == EXIT_OK
+
+    code, text = run(stored, "paths", "1", "2")
+    assert code == EXIT_OK, text
+    assert "B #2 against A #1" in text and "path" in text and "unpaved" in text
+    assert "Not a difficulty or safety rating" in text
+    code, text = run(stored, "paths", "1", "2", "3")
+    assert code == EXIT_BAD_PARAMS and "two (A B)" in text
+
+    code, text = run(stored, "paths", "1", "2", "--json")
+    report = json.loads(text)
+    assert (report["a"]["id"], report["b"]["id"]) == (1, 2)
+    assert report["provenance"] == "as mapped"
+    (row,) = report["by_category"]
+    assert row["key"] == "path"
+    assert row["a_m"] == pytest.approx(1000, rel=1e-3)
+    assert row["delta_m"] == pytest.approx(0, abs=5)
+    assert row["a_share"] == pytest.approx(1, abs=0.01)
+    assert report["coverage"]["b"]["matched_m"] == pytest.approx(1000, rel=1e-3)
+    assert f"{LAT0 + 0.0001:.4f}" not in text  # no coordinates in the report
+
+    with TestClient(create_app(stored)) as client:
+        r = client.get("/comparisons/paths", params={"a": 1, "b": 2})
+        assert r.status_code == 200, r.text
+        assert r.json()["by_surface_group"][0]["key"] == "unpaved"
+        missing = client.get("/comparisons/paths", params={"a": 1, "b": 9})
+        assert missing.status_code == 404
+
+
 def test_api_without_osm_data(stored: Path) -> None:
     with TestClient(create_app(stored)) as client:
         r = client.get("/tracks/1/paths")
+        assert (r.status_code, r.json()["error"]["code"]) == (409, "OSM_DATA_MISSING")
+        r = client.get("/comparisons/paths", params={"a": 1, "b": 1})
         assert (r.status_code, r.json()["error"]["code"]) == (409, "OSM_DATA_MISSING")
 
 

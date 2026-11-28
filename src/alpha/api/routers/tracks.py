@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from alpha.api import schemas
 from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
-from alpha.application.paths import path_view
+from alpha.application.paths import path_comparison, path_view
 from alpha.application.tracks import (
     delete_source_of_track,
     edit_track,
@@ -22,6 +22,7 @@ from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
     geometry_report,
     list_item_report,
+    path_comparison_report,
     path_report,
     record_report,
     stored_track_ref,
@@ -133,6 +134,33 @@ def paths(
     r = view.record
     return path_report(
         stored_track_ref(r.id, r.source_filename, r.planned_track_id), view
+    )
+
+
+@router.get(
+    "/comparisons/paths",
+    response_model=schemas.PathComparison,
+    responses=ERROR_RESPONSES,
+    summary="Path type and surface of track b against track a (ADR-025)",
+)
+def compare_paths(
+    a: int,
+    b: int,
+    context: ContextDep,
+    ws: WorkspaceDep,
+    params: ParamsDep,
+    max_distance_m: float = PathParams().max_distance_m,
+) -> dict[str, Any]:
+    try:
+        path_params = PathParams(max_distance_m=max_distance_m)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    view = path_comparison(ws, context.base_dir, a, b, params, path_params)
+    ra, rb = view.a.record, view.b.record
+    return path_comparison_report(
+        stored_track_ref(ra.id, ra.source_filename, ra.planned_track_id),
+        stored_track_ref(rb.id, rb.source_filename, rb.planned_track_id),
+        view,
     )
 
 
