@@ -1,4 +1,5 @@
-"""The local page, the health check, and the local profiles (ADR-021)."""
+"""The local page, the health check, local profiles (ADR-021), and the
+offline basemap (ADR-022)."""
 
 from pathlib import Path
 from typing import Any
@@ -9,11 +10,13 @@ from fastapi.responses import FileResponse
 from alpha import __version__
 from alpha.api import schemas
 from alpha.api.context import ContextDep
-from alpha.api.errors import ERROR_RESPONSES
+from alpha.api.errors import ERROR_RESPONSES, ApiError
 from alpha.application.profiles import list_profiles
 from alpha.report import profiles_report
 
 STATIC = Path(__file__).resolve().parents[1] / "static"
+BASEMAP_FILE = "basemap.pmtiles"
+OSM_ATTRIBUTION = "© OpenStreetMap contributors (ODbL), Protomaps"
 
 router = APIRouter()
 
@@ -50,3 +53,24 @@ def select_profile(
 ) -> dict[str, Any]:
     context.switch_profile(selection.name)
     return profiles_report(list_profiles(context.base_dir), context.profile)
+
+
+def _basemap(context: ContextDep) -> Path:
+    # Shared by all profiles, like the terrain tiles: it holds no personal data.
+    return context.base_dir / "map" / BASEMAP_FILE
+
+
+@router.get("/map/info", tags=["meta"], response_model=schemas.MapInfo)
+def map_info(context: ContextDep) -> dict[str, Any]:
+    return {"basemap": _basemap(context).is_file(), "attribution": OSM_ATTRIBUTION}
+
+
+@router.get("/map/basemap.pmtiles", include_in_schema=False)
+def basemap(context: ContextDep) -> FileResponse:
+    """The offline basemap, read by the page with HTTP range requests."""
+    path = _basemap(context)
+    if not path.is_file():
+        raise ApiError(
+            404, "BASEMAP_MISSING", "no offline basemap; see 'alpha get-map'"
+        )
+    return FileResponse(path, media_type="application/octet-stream")

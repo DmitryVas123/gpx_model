@@ -601,3 +601,26 @@ class Explanation(Strict):
     )
     notes: list[str]
     facts: list[ExplanationFact]
+
+
+class GeometryPart(Strict):
+    lat_deg: list[float]
+    lon_deg: list[float]
+    distance_m: list[float] = Field(description="along the profile axis")
+
+
+class TrackGeometry(Strict):
+    """Simplified track coordinates for the local map (ADR-022)."""
+
+    format_version: str
+    track: StoredRef
+    tolerance_m: float
+    point_count_raw: int
+    point_count: int
+    bbox_deg: list[float] | None = Field(description="west, south, east, north")
+    parts: list[GeometryPart] = Field(description="one per source segment")
+
+
+class MapInfo(Strict):
+    basemap: bool = Field(description="an offline basemap file is present")
+    attribution: str

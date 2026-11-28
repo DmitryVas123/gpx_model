@@ -1,0 +1,177 @@
+// Offline map for the local page (Phase 9, ADR-022).
+//
+// Everything is served by ALPHA itself: MapLibre, the PMTiles reader, the
+// basemap style, fonts and icons (vendor/), the basemap file (/map/...),
+// and the track coordinates (/tracks/{id}/geometry). Nothing is loaded from
+// the internet. Server data reaches the page only as numbers and as text
+// through textContent; no HTML is built from it.
+
+import * as maplibregl from "./vendor/maplibre-gl/maplibre-gl.mjs";
+
+const { pmtiles, basemaps } = window; // classic scripts loaded before this module
+
+const GLYPHS = new URL("./vendor/basemaps-assets/fonts/{fontstack}/{range}.pbf", import.meta.url).href;
+const SPRITE = new URL("./vendor/basemaps-assets/sprites/v4/light", import.meta.url).href;
+const BASEMAP = new URL("/map/basemap.pmtiles", location.href).href;
+
+let info = null; // GET /map/info
+let protocolAdded = false;
+
+async function mapInfo() {
+  if (info === null) {
+    const response = await fetch("/map/info");
+    info = response.ok ? await response.json() : { basemap: false, attribution: "" };
+  }
+  return info;
+}
+
+async function style() {
+  const i = await mapInfo();
+  const background = getComputedStyle(document.body).getPropertyValue("--bg").trim() || "#f7f7f5";
+  if (!i.basemap) {
+    return { version: 8, glyphs: GLYPHS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": background } }] };
+  }
+  if (!protocolAdded) {
+    maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+    protocolAdded = true;
+  }
+  return {
+    version: 8,
+    glyphs: GLYPHS,
+    sprite: SPRITE,
+    sources: {
+      protomaps: { type: "vector", url: `pmtiles://${BASEMAP}`, attribution: i.attribution },
+    },
+    layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "de" }),
+  };
+}
+
+const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+
+// Gradient bands exactly as in the profile strip (index.html BANDS).
+const BAND_LIMITS = [[5, "--g0"], [15, "--g1"], [25, "--g2"], [40, "--g3"], [60, "--g4"], [Infinity, "--g5"]];
+function bandColor(gradient) {
+  if (gradient == null) return css("--line");
+  return css(BAND_LIMITS.find(([hi]) => Math.abs(gradient) < hi)[1]);
+}
+
+// One line feature per run of vertices whose profile bin has the same colour.
+function coloured(geometry, bins) {
+  const features = [];
+  const binAt = (d) => {
+    let lo = 0, hi = bins.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (bins[mid].start_distance_m <= d) lo = mid; else hi = mid - 1; }
+    return bins[lo];
+  };
+  for (const part of geometry.parts) {
+    let run = null;
+    for (let k = 1; k < part.lat_deg.length; k++) {
+      const mid = (part.distance_m[k - 1] + part.distance_m[k]) / 2;
+      const color = bins.length ? bandColor(binAt(mid).gradient_percent) : css("--accent");
+      const a = [part.lon_deg[k - 1], part.lat_deg[k - 1]], b = [part.lon_deg[k], part.lat_deg[k]];
+      if (run && run.properties.color === color) run.geometry.coordinates.push(b);
+      else { run = { type: "Feature", properties: { color }, geometry: { type: "LineString", coordinates: [a, b] } }; features.push(run); }
+    }
+  }
+  return { type: "FeatureCollection", features };
+}
+
+function lineOf(geometry, color) {
+  return {
+    type: "FeatureCollection",
+    features: geometry.parts.map((p) => ({
+      type: "Feature", properties: { color },
+      geometry: { type: "LineString", coordinates: p.lon_deg.map((lon, i) => [lon, p.lat_deg[i]]) },
+    })),
+  };
+}
+
+// Position at a distance along the track (linear between kept vertices).
+function positionAt(geometry, d) {
+  for (const p of geometry.parts) {
+    const ds = p.distance_m;
+    if (!ds.length || d < ds[0] || d > ds[ds.length - 1]) continue;
+    let k = 1;
+    while (k < ds.length - 1 && ds[k] < d) k++;
+    const span = ds[k] - ds[k - 1], f = span > 0 ? (d - ds[k - 1]) / span : 0;
+    return [p.lon_deg[k - 1] + f * (p.lon_deg[k] - p.lon_deg[k - 1]), p.lat_deg[k - 1] + f * (p.lat_deg[k] - p.lat_deg[k - 1])];
+  }
+  return null;
+}
+
+function nearestDistance(geometry, lngLat) {
+  let best = null, bestD = Infinity;
+  const cos = Math.cos((lngLat.lat * Math.PI) / 180);
+  for (const p of geometry.parts) {
+    for (let i = 0; i < p.lat_deg.length; i++) {
+      const dx = (p.lon_deg[i] - lngLat.lng) * cos, dy = p.lat_deg[i] - lngLat.lat;
+      const dd = dx * dx + dy * dy;
+      if (dd < bestD) { bestD = dd; best = p.distance_m[i]; }
+    }
+  }
+  return best;
+}
+
+async function createMap(container, geometry) {
+  container.replaceChildren();
+  const map = new maplibregl.Map({
+    container, style: await style(), attributionControl: { compact: true },
+    bounds: geometry.bbox_deg, fitBoundsOptions: { padding: 30 },
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+  map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
+  await new Promise((resolve) => map.on("load", resolve));
+  return map;
+}
+
+function addLine(map, id, data, width) {
+  map.addSource(id, { type: "geojson", data });
+  map.addLayer({ id, type: "line", source: id, layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": ["get", "color"], "line-width": width } });
+}
+
+let current = null; // { map, geometry, marker }
+
+// The track of the detail view, coloured like the profile strip. onHover(d)
+// is called with the distance under the pointer, or null.
+export async function showTrack(container, note, trackId, bins, onHover) {
+  current?.map.remove();
+  current = null;
+  const response = await fetch(`/tracks/${trackId}/geometry`);
+  if (!response.ok) { note.textContent = "Map: the track geometry could not be loaded."; return; }
+  const geometry = await response.json();
+  if (!geometry.bbox_deg) { note.textContent = "Map: this track has no points."; return; }
+  const map = await createMap(container, geometry);
+  addLine(map, "track", coloured(geometry, bins), 4);
+  const marker = new maplibregl.Marker({ color: css("--accent") });
+  current = { map, geometry, marker };
+  map.on("mousemove", "track", (e) => onHover(nearestDistance(geometry, e.lngLat)));
+  map.on("mouseleave", "track", () => onHover(null));
+  map.on("mouseenter", "track", () => { map.getCanvas().style.cursor = "crosshair"; });
+  const i = await mapInfo();
+  note.textContent = i.basemap
+    ? "Track coloured by gradient, as in the profile below. Map: offline file."
+    : "Track coloured by gradient. No offline basemap yet: the background is plain (see 'alpha get-map').";
+}
+
+// Marker at a distance along the current track (from the profile), or hidden.
+export function setMarker(d) {
+  if (!current) return;
+  const at = d == null ? null : positionAt(current.geometry, d);
+  if (at) current.marker.setLngLat(at).addTo(current.map); else current.marker.remove();
+}
+
+// A comparison: plan (A) and activity (B) together.
+export async function showComparison(container, note, a, b) {
+  const [ga, gb] = await Promise.all([a, b].map(async (id) => {
+    const r = await fetch(`/tracks/${id}/geometry`);
+    return r.ok ? r.json() : null;
+  }));
+  if (!ga?.bbox_deg || !gb?.bbox_deg) { note.textContent = "Map: a track geometry could not be loaded."; return; }
+  const bbox = [Math.min(ga.bbox_deg[0], gb.bbox_deg[0]), Math.min(ga.bbox_deg[1], gb.bbox_deg[1]),
+    Math.max(ga.bbox_deg[2], gb.bbox_deg[2]), Math.max(ga.bbox_deg[3], gb.bbox_deg[3])];
+  const map = await createMap(container, { bbox_deg: bbox });
+  addLine(map, "a", lineOf(ga, css("--muted")), 6);
+  addLine(map, "b", lineOf(gb, css("--accent")), 3);
+  note.textContent = `Grey: A (#${a}); blue: B (#${b}).`;
+}

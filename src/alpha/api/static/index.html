@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ALPHA</title>
+<link rel="stylesheet" href="/static/vendor/maplibre-gl/maplibre-gl.css">
+<script src="/static/vendor/pmtiles/pmtiles.js"></script>
+<script src="/static/vendor/basemaps/basemaps.js"></script>
 <style>
   :root {
     --bg: #f7f7f5; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66;
@@ -60,6 +63,7 @@
   .scroll { overflow-x: auto; }
   label { color: var(--muted); font-size: 13px; }
   label input { width: 80px; margin-left: 4px; }
+  .map { height: 380px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 </style>
 </head>
 <body>
@@ -102,6 +106,9 @@
     <div class="row" id="detail-edit" style="margin-top:8px"></div>
     <h3>Summary <span class="tag">calculated</span></h3>
     <div class="metrics" id="detail-metrics"></div>
+    <h3>Map</h3>
+    <div class="map" id="map"></div>
+    <p class="muted" id="map-note"></p>
     <h3>Elevation profile and gradient</h3>
     <div id="profile"></div>
     <div class="legend" id="legend"></div>
@@ -163,6 +170,11 @@ function seriesNote(series) {
     `Elevation: DEM ${series.dataset_name} (${series.resolution_m} m ${series.surface} model, ${series.vertical_datum}), `
     + `sampled every ${series.sample_spacing_m} m. ${series.attribution}`);
 }
+// The map is an ES module (map.js); without it (e.g. no WebGL) the page works.
+const mapModule = import("/static/map.js");
+let profileCursor = null; // (distance or null) -> moves the profile's cursor line
+const mapFailed = (note, e) => { note.textContent = `Map not available: ${e.message || e}`; };
+
 let tracks = [];
 let selected = null;
 let demInfo = { datasets: [], downloads_available: false };
@@ -295,6 +307,8 @@ async function showTrack(id) {
     metric("Moving time", hm(s.moving_time_s.value), s.moving_time_s.value == null),
     metric("Stopped time", hm(s.stopped_time_s.value), s.stopped_time_s.value == null));
   renderProfile(t);
+  mapModule.then((m) => m.showTrack($("map"), $("map-note"), id, t.profile, (d) => profileCursor?.(d)))
+    .catch((e) => mapFailed($("map-note"), e));
   renderClimbs(t.climb_sections);
   const warnings = [...record.read_warnings, ...t.warnings];
   $("warnings").replaceChildren(...(warnings.length
@@ -370,6 +384,19 @@ function renderProfile(t) {
   for (let d = 0; d <= total; d += step) {
     const label = svgEl("text", { x: x(d), y: H - 6, "text-anchor": "middle" }); label.textContent = (d / 1000) + " km"; svg.append(label);
   }
+  const cursor = svgEl("line", { y1: T, y2: base, stroke: "var(--text)", "stroke-width": "1", visibility: "hidden" });
+  svg.append(cursor);
+  profileCursor = (d) => {
+    if (d == null) { cursor.setAttribute("visibility", "hidden"); return; }
+    cursor.setAttribute("x1", x(d)); cursor.setAttribute("x2", x(d)); cursor.setAttribute("visibility", "visible");
+  };
+  svg.addEventListener("mousemove", (e) => {
+    const r = svg.getBoundingClientRect();
+    const d = Math.min(total, Math.max(0, (((e.clientX - r.left) / r.width) * W - L) / (W - L - R) * total));
+    profileCursor(d);
+    mapModule.then((m) => m.setMarker(d)).catch(() => {});
+  });
+  svg.addEventListener("mouseleave", () => { profileCursor(null); mapModule.then((m) => m.setMarker(null)).catch(() => {}); });
   box.replaceChildren(svg);
   $("legend").replaceChildren(el("span", {}, "Gradient per 50 m bin (absolute):"), ...BANDS.map(([label, , color]) =>
     el("span", {}, el("span", { class: "swatch", style: `background: var(${color})` }), label)));
@@ -422,9 +449,12 @@ $("cmp-run").addEventListener("click", async () => {
       el("h3", {}, "Gradient distribution"), bands,
       el("h3", {}, "Notes"), el("ul", { class: "notes" }, ...c.notes.map((n) => el("li", {}, n))),
       seriesNote(c.elevation_series.a),
+      el("h3", {}, "Map"), el("div", { class: "map", id: "cmp-map" }), el("p", { class: "muted", id: "cmp-map-note" }),
       explainBlock("/comparisons/explanation",
         new URLSearchParams({ a: String(c.a.id), b: String(c.b.id), elevation: $("elevation").value }),
         "Explain this comparison"));
+    mapModule.then((m) => m.showComparison($("cmp-map"), $("cmp-map-note"), c.a.id, c.b.id))
+      .catch((e) => mapFailed($("cmp-map-note"), e));
   } catch (e) { showError(out, e); }
 });
 

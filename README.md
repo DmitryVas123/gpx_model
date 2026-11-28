@@ -198,15 +198,19 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 
 The page can:
 -   import files, list and edit tracks, and link a hike to its plan;
--   draw the elevation and gradient profile;
+-   draw the elevation and gradient profile, and the track on a map (the
+    two follow each other's pointer);
 -   compare two tracks;
 -   estimate durations with standard or personal speeds;
 -   show the terrain-model check, adding terrain data after a
     confirmation;
 -   explain results, including a comparison.
 
-It loads nothing from the internet. The API has no authentication, so
-keep it on `127.0.0.1`.
+It loads nothing from the internet: the map library and fonts are part
+of ALPHA (`scripts/vendor_map_assets.py` recreates them from pinned
+versions). Without an offline basemap file the map shows the track on a
+plain background. The API has no authentication, so keep it on
+`127.0.0.1`.
 
 ## Development
 

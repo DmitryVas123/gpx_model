@@ -18,6 +18,7 @@ from alpha.domain.analysis import (
     params_hash,
 )
 from alpha.domain.comparison import ComparisonResult, compare
+from alpha.domain.geometry import TrackGeometry, track_geometry
 from alpha.domain.reference_elevation import with_elevation
 from alpha.domain.track import Effort, ElevationSource, Track, TrackKind
 from alpha.gpx.reader import PARSER_NAME, PARSER_VERSION, read_gpx
@@ -226,6 +227,25 @@ def show_track(
         track, analysis = analysis_for(repo, track_id, p)
         dem = dem_profile_for(repo, track_id, p)
     return TrackView(record, track, analysis, dem)
+
+
+@dataclass(frozen=True)
+class GeometryView:
+    record: TrackRecord
+    geometry: TrackGeometry
+
+
+def geometry_of(
+    ws: Workspace, track_id: int, params: AnalysisParams, tolerance_m: float
+) -> GeometryView:
+    """Simplified coordinates for the map (ADR-022). Distances use the
+    params' jitter filter, so they match the track's profile."""
+    with ws.db.transaction() as repo:
+        record = require_track(repo, track_id)
+        track = repo.load_track(track_id)
+    return GeometryView(
+        record, track_geometry(track, tolerance_m, params.distance_min_step_m)
+    )
 
 
 @dataclass(frozen=True)

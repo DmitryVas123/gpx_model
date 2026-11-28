@@ -7,16 +7,23 @@ from starlette.concurrency import run_in_threadpool
 
 from alpha.api import schemas
 from alpha.api.context import ParamsDep, WorkspaceDep
-from alpha.api.errors import ERROR_RESPONSES, ApiError
+from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
 from alpha.application.tracks import (
     delete_source_of_track,
     edit_track,
+    geometry_of,
     import_file,
     list_tracks,
     show_track,
 )
 from alpha.gpx.reader import DEFAULT_MAX_BYTES
-from alpha.report import list_item_report, record_report, stored_track_ref, track_report
+from alpha.report import (
+    geometry_report,
+    list_item_report,
+    record_report,
+    stored_track_ref,
+    track_report,
+)
 
 router = APIRouter(tags=["tracks"])
 
@@ -75,6 +82,31 @@ def track(track_id: int, ws: WorkspaceDep, params: ParamsDep) -> dict[str, Any]:
         "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
         **track_report(view.track, view.analysis, view.dem),
     }
+
+
+@router.get(
+    "/tracks/{track_id}/geometry",
+    response_model=schemas.TrackGeometry,
+    responses=ERROR_RESPONSES,
+    summary="Simplified coordinates for the local map (ADR-022)",
+    description=(
+        "The only response with coordinates. For the page on this computer; "
+        "never logged. tolerance_m: how far the drawn line may deviate."
+    ),
+)
+def geometry(
+    track_id: int,
+    ws: WorkspaceDep,
+    params: ParamsDep,
+    tolerance_m: float = 2.0,
+) -> dict[str, Any]:
+    if not 0 <= tolerance_m <= 100:
+        raise invalid_params("tolerance_m must be between 0 and 100")
+    view = geometry_of(ws, track_id, params, tolerance_m)
+    r = view.record
+    return geometry_report(
+        stored_track_ref(r.id, r.source_filename, r.planned_track_id), view.geometry
+    )
 
 
 @router.patch(

@@ -122,7 +122,10 @@ gpx_model/
 │       ├── routers/               # meta, tracks, analysis, elevation, explanations
 │       ├── schemas.py             # Pydantic models (extra="forbid")
 │       ├── server.py              # uvicorn runner (alpha serve)
-│       └── static/index.html      # local page: plain JS + inline SVG
+│       └── static/
+│           ├── index.html         # local page: plain JS + inline SVG
+│           ├── map.js             # map module (MapLibre), ADR-022
+│           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
 │   ├── unit/                      # domain and modelling, no database
@@ -134,6 +137,7 @@ gpx_model/
 │   ├── eval_explain.py            # validator and local-model evaluation (ADR-020)
 │   ├── simulate_baseline.py       # simulation study of the speed models (ADR-021)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
+│   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml
 ├── data/
@@ -252,6 +256,9 @@ if transparent models stop being enough), PostGIS, and a map UI
 | `GET /tracks/{id}/explanation?topic=scenarios\|elevation` | Plain-language explanation; `llm=true` rewords locally |
 | `GET /baseline/explanation` | The same for the personal speeds |
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
+| `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
+| `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `/static/...` | The page's map module and the vendored map libraries |
 
 -   **Analysis options:** `profile_bin_m`, `ascent_threshold_m`,
     `distance_min_step_m`, `moving_min_speed_m_s`, `moving_window_s`,
@@ -306,7 +313,9 @@ says so. Personal profiles never fit on generated hikes.
     (`data/local/synthetic/`). No real GPX file is committed,
     including planned routes; only synthetic test fixtures are.
 -   Start and end points can reveal home or accommodation: they are
-    never logged, and coordinates never appear in reports or logs.
+    never logged. Coordinates appear only in `GET /tracks/{id}/geometry`
+    for the local map; never in other reports, CLI output, logs, or
+    prompts (ADR-022, checked by a test).
 -   **Network access is opt-in and limited to two adapters:**
     -   `dem`, COP30 (`alpha enrich`, or the page after a confirmation):
         fixed 0.25° tiles; the track itself is never sent (ADR-012).

@@ -23,6 +23,7 @@ from alpha.domain.analysis import (
 )
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import ComparisonResult
+from alpha.domain.geometry import TrackGeometry
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
 from alpha.domain.scenarios import DinAssumptions, ScenarioResult
@@ -43,7 +44,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "12"
+REPORT_FORMAT_VERSION = "13"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -668,4 +669,29 @@ def profiles_report(profiles: Sequence[Profile], active: Profile) -> dict[str, A
             {"name": p.name, "synthetic_data": p.synthetic, "active": p == active}
             for p in profiles
         ],
+    }
+
+
+def geometry_report(ref: dict[str, Any], geometry: TrackGeometry) -> dict[str, Any]:
+    """Coordinates for the local map (ADR-022). The only output of ALPHA
+    with coordinates: served to the page, never printed by the CLI, logged,
+    put into another report, or sent to a language model."""
+    parts = [
+        {
+            "lat_deg": [round(float(v), 6) for v in part.lat_deg],
+            "lon_deg": [round(float(v), 6) for v in part.lon_deg],
+            "distance_m": [round(float(v), 1) for v in part.distance_m],
+        }
+        for part in geometry.parts
+    ]
+    lats = [v for p in parts for v in p["lat_deg"]]
+    lons = [v for p in parts for v in p["lon_deg"]]
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": ref,
+        "tolerance_m": geometry.tolerance_m,
+        "point_count_raw": geometry.point_count_raw,
+        "point_count": geometry.point_count,
+        "bbox_deg": [min(lons), min(lats), max(lons), max(lats)] if lats else None,
+        "parts": parts,
     }
