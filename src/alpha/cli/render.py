@@ -7,6 +7,7 @@ from typing import TextIO
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
+from alpha.application.paths import OfflineOsmPlan, OsmResult, PathView
 from alpha.application.scenarios import ScenarioView
 from alpha.application.tracks import TrackComparison, TrackListItem
 from alpha.dem import DATASETS
@@ -886,5 +887,68 @@ def map_download(p: BasemapResult, max_mb: float, out: TextIO) -> None:
         f"Build {p.build} (basemap {p.version}): {len(e.tiles)} tiles, "
         f"{e.tile_bytes / 1e6:.1f} MB in {e.requests} request(s) "
         f"(index read: {e.directory_bytes / 1e6:.1f} MB; limit {max_mb:g} MB)",
+        file=out,
+    )
+
+
+def osm_plan(p: OfflineOsmPlan, out: TextIO) -> None:
+    print("OpenStreetMap path data (Geofabrik regional files; ODbL)", file=out)
+    print(
+        f"  {p.track_count} track(s) in all profiles: {len(p.boxes)} area(s) "
+        "after joining overlaps",
+        file=out,
+    )
+    print(
+        "  With --yes: reads Geofabrik's region list, picks the smallest regions "
+        "covering the areas, and downloads them whole. Geofabrik learns which "
+        "regions, never the tracks.",
+        file=out,
+    )
+
+
+def osm_download(r: OsmResult, max_mb: float, out: TextIO) -> None:
+    for region, size in zip(r.regions, r.sizes, strict=True):
+        print(f"  {region.id:<24} {size / 1e6:8.1f} MB  ({region.name})", file=out)
+    print(f"  total {sum(r.sizes) / 1e6:.1f} MB (limit {max_mb:g} MB)", file=out)
+
+
+def _metres_line(label: str, d: dict[str, float], total: float) -> str:
+    parts = (
+        [f"{k} {v / 1000:.2f} km ({v / total:.0%})" for k, v in d.items()]
+        if total
+        else []
+    )
+    return f"  {label:<10}" + (", ".join(parts) if parts else "-")
+
+
+def paths(v: PathView, out: TextIO) -> None:
+    t = v.total
+    regions = ", ".join(r["id"] for r in v.source.get("regions", []))
+    print(
+        f"Path type and surface as mapped in OpenStreetMap ({regions}; "
+        f"match within {v.params.max_distance_m:g} m)",
+        file=out,
+    )
+    print(
+        f"  matched {t.matched_m / 1000:.2f} km, "
+        f"unmatched {t.unmatched_m / 1000:.2f} km, "
+        f"not covered {t.not_covered_m / 1000:.2f} km of {t.total_m / 1000:.2f} km",
+        file=out,
+    )
+    print(_metres_line("type", t.by_category_m, t.matched_m), file=out)
+    print(_metres_line("surface", t.by_surface_group_m, t.matched_m), file=out)
+    if v.sections:
+        print("  Climb sections:", file=out)
+    for c, s in v.sections:
+        top = next(iter(s.by_category_m), "-")
+        group = next(iter(s.by_surface_group_m), "-")
+        print(
+            f"    {c.direction:<4} km {c.start_distance_m / 1000:5.2f}-"
+            f"{c.end_distance_m / 1000:5.2f}: mostly {top}, {group}; "
+            f"unmatched {s.unmatched_m / 1000:.2f} km",
+            file=out,
+        )
+    print(
+        "  As mapped by OpenStreetMap contributors. Not a difficulty or safety rating.",
         file=out,
     )

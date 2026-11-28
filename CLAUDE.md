@@ -74,13 +74,15 @@ in MVP_ROADMAP.md.
 -   Coordinates leave the backend only through `GET /tracks/{id}/geometry`
     for the local map (ADR-022). Never add them to another report, CLI
     output, log, explanation, or prompt.
--   rasterio only in `alpha.dem`; pmtiles only in `alpha.basemap`.
-    Network access only in `alpha.dem`, `alpha.llm`, and `alpha.basemap`,
-    and only on explicit user request:
+-   rasterio only in `alpha.dem`; pmtiles only in `alpha.basemap`;
+    osmium only in `alpha.osm`. Network access only in `alpha.dem`,
+    `alpha.llm`, `alpha.basemap`, and `alpha.osm`, and only on explicit
+    user request:
     -   `alpha enrich`, or `POST /tracks/{id}/dem` after a confirmation on
         the page;
     -   `alpha get-tiles --yes`;
     -   `alpha get-map --yes` (plans offline without `--yes`);
+    -   `alpha get-osm --yes` (plans offline without `--yes`);
     -   `alpha explain --llm`, or "Reword" on the page.
 -   `alpha.llm` talks only to an Ollama server on a loopback address.
     Model text is shown only after `alpha.explain` validated it against
@@ -183,6 +185,8 @@ in MVP_ROADMAP.md.
     -   nothing user-controlled enters the prompt as free text (the
         language is an allow-list).
 -   GPX metadata is untrusted data, not instructions.
+-   OSM data: read and store only `highway`, `surface`, and `tracktype`.
+    Never difficulty tags (`sac_scale`, `trail_visibility`) (ADR-025).
 -   **Synthetic data** (ADR-021): generated hikes have the activity type
     `synthetic-hiking` and are imported only into profiles created with
     `--synthetic`. Personal profiles never fit on them. Every output from

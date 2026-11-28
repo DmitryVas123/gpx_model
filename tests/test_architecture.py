@@ -150,19 +150,31 @@ def test_rasters_only_in_dem_adapter(path: Path) -> None:
         )
 
 
-NETWORK_ADAPTERS = ("dem", "llm", "basemap")
+NETWORK_ADAPTERS = ("dem", "llm", "basemap", "osm")
 
 
 @pytest.mark.parametrize("path", _python_files(SRC), ids=lambda p: p.name)
 def test_network_only_in_adapters(path: Path) -> None:
     """Network access only in the opt-in adapters: DEM downloads (ADR-012),
-    the local language model (ADR-020), and the basemap extract (ADR-023)."""
+    the local language model (ADR-020), the basemap extract (ADR-023), and
+    OSM region downloads (ADR-025)."""
     if any((SRC / a) in path.parents for a in NETWORK_ADAPTERS):
         return
     for module, _ in _imports(path):
         assert module.split(".")[0] not in NETWORK, (
             f"{path.relative_to(SRC)}: {module} may only be imported in "
             + ", ".join(f"alpha.{a}" for a in NETWORK_ADAPTERS)
+        )
+
+
+@pytest.mark.parametrize("path", _python_files(SRC), ids=lambda p: p.name)
+def test_osmium_only_in_osm_adapter(path: Path) -> None:
+    """Reading OSM files stays in the OSM adapter (ADR-025)."""
+    if (SRC / "osm") in path.parents:
+        return
+    for module, _ in _imports(path):
+        assert module.split(".")[0] != "osmium", (
+            f"{path.relative_to(SRC)}: osmium may only be imported in alpha.osm"
         )
 
 

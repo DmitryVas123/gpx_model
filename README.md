@@ -159,6 +159,22 @@ Attribution is printed with every result. For Copernicus: © DLR e.V. and
 ESA. For DGM1: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de,
 CC BY 4.0.
 
+### Path type and surface (OpenStreetMap)
+
+What the path is made of, as mapped by OpenStreetMap contributors: footpath,
+track, road, steps, and paved or unpaved surface, for the whole track and
+each climb section. It is descriptive, not a difficulty or safety rating.
+
+``` bash
+alpha get-osm                        # plan: areas around your tracks (nothing contacted)
+alpha get-osm --yes                  # smallest Geofabrik regions covering them, MD5-verified
+alpha get-osm --regions ID --yes     # or name Geofabrik regions yourself
+alpha paths 3 [--json]               # path type and surface along track 3
+```
+
+Geofabrik learns which regions are downloaded, never your tracks. Parts of
+a track outside the downloaded regions are reported as "not covered".
+
 ### Explanations in plain language
 
 ``` bash

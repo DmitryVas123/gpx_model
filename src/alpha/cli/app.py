@@ -18,6 +18,13 @@ from alpha.application.elevation import (
     get_tiles,
     plan_tiles,
 )
+from alpha.application.paths import (
+    OsmDataMissingError,
+    OsmResult,
+    fetch_osm,
+    offline_osm_plan,
+    path_view,
+)
 from alpha.application.profiles import (
     DEFAULT_PROFILE,
     ProfileError,
@@ -51,6 +58,7 @@ from alpha.dem import (
     open_dem,
 )
 from alpha.domain.analysis import AnalysisParams, analyse
+from alpha.domain.paths import PathParams
 from alpha.domain.scenarios import (
     DEFAULT_SPEED_MULTIPLIERS,
     DIN_33466_STANDARD,
@@ -63,6 +71,10 @@ from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter
 from alpha.modelling import EFFORT_SELECTIONS, BaselineParams
+from alpha.osm import OsmDownloadError
+from alpha.osm import download as osm_download
+from alpha.osm import fetch_index as osm_index
+from alpha.osm import file_size as osm_file_size
 from alpha.persistence import SchemaMismatchError
 from alpha.report import (
     baseline_report,
@@ -70,6 +82,7 @@ from alpha.report import (
     elevation_check_report,
     explanation_report,
     file_report,
+    path_report,
     scenario_report,
     stored_track_ref,
     to_json,
@@ -330,6 +343,39 @@ def _parser() -> argparse.ArgumentParser:
         help="refuse larger downloads (default %(default)s MB)",
     )
     sub.add_argument("--yes", action="store_true", help="really download")
+
+    sub = command(
+        "get-osm",
+        "download OpenStreetMap path data around the stored tracks (asks first)",
+        _get_osm,
+    )
+    sub.add_argument(
+        "--regions",
+        default="",
+        help="Geofabrik region ids, comma-separated (default: the smallest "
+        "regions covering the tracks), as listed by Geofabrik",
+    )
+    sub.add_argument(
+        "--max-mb",
+        type=float,
+        default=1000.0,
+        help="refuse larger downloads (default %(default)s MB)",
+    )
+    sub.add_argument("--yes", action="store_true", help="really download")
+
+    sub = command(
+        "paths",
+        "path type and surface along a stored track (OpenStreetMap, as mapped)",
+        _paths,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "--max-distance-m",
+        type=float,
+        default=PathParams().max_distance_m,
+        help="match a way only this close (default %(default)s m)",
+    )
+    _add_analysis_options(sub)
 
     sub = command(
         "explain",
@@ -839,6 +885,87 @@ def _get_tiles(args: argparse.Namespace, out: TextIO) -> int:
             f"Next: alpha enrich --all --dataset {plan.dataset.id}",
             file=out,
         )
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _get_osm(args: argparse.Namespace, out: TextIO) -> int:
+    plan = offline_osm_plan(args.base_dir)
+    render.osm_plan(plan, out)
+    if not plan.boxes:
+        print("No stored tracks: import some first.", file=out)
+        return EXIT_OK
+    if not args.yes:
+        print("Nothing contacted or downloaded yet. Repeat with --yes.", file=out)
+        return EXIT_OK
+
+    def on_plan(result: OsmResult) -> None:
+        render.osm_download(result, args.max_mb, out)
+
+    def download(url: str, directory: Path) -> tuple[Path, str]:
+        name = url.rsplit("/", 1)[-1]
+        print(f"  downloading {name} ...", file=out, flush=True)
+        return osm_download(url, directory)
+
+    try:
+        result = fetch_osm(
+            args.base_dir,
+            plan,
+            osm_index,
+            osm_file_size,
+            download,
+            int(args.max_mb * 1e6),
+            tuple(r for r in args.regions.split(",") if r),
+            on_plan,
+        )
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+    except OsmDownloadError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_UNAVAILABLE
+    if not result.downloaded:
+        print(
+            f"Not downloaded: larger than --max-mb {args.max_mb:g}. Name smaller "
+            "regions with --regions, or raise --max-mb.",
+            file=out,
+        )
+        return EXIT_INVALID
+    print(
+        f"Kept {result.ways} mapped ways ({result.segments} segments) near your "
+        "tracks. Next: alpha paths ID",
+        file=out,
+    )
+    return EXIT_OK
+
+
+def _paths(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+        path_params = PathParams(max_distance_m=args.max_distance_m)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        try:
+            view = path_view(ws, args.base_dir, args.track_id, params, path_params)
+        except OsmDataMissingError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
+        if args.json:
+            r = view.record
+            out.write(
+                to_json(
+                    path_report(
+                        stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+                        view,
+                    )
+                )
+            )
+        else:
+            render.paths(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

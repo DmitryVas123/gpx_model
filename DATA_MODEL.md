@@ -343,6 +343,45 @@ band plus `unknown`, so tracks are comparable:
     -   `unknown_m`;
     -   `median_deg`, `p90_deg`, `max_deg`, `max_at_m`.
 
+### 5.9 Path type and surface (ADR-025)
+
+As mapped in OpenStreetMap; descriptive, not a rating. Computed on demand
+from the local cache (`alpha get-osm`), not stored.
+
+``` python
+@dataclass(frozen=True)
+class PathParams:                 # not part of AnalysisParams or its hash
+    max_distance_m: float = 15.0  # (0, 200]
+```
+
+-   Each profile bin's midpoint (on the profile axis, §5.3) is matched to
+    the nearest mapped way segment within `max_distance_m`, in local
+    metres. Status:
+    -   `matched`: `highway`, `surface`, `tracktype` as mapped;
+    -   `unmatched`: covered, no way near (off-trail or missing in OSM);
+    -   `not_covered`: outside the regions read.
+-   Categories from `highway`:
+    -   `path` (path, footway, bridleway), `steps`, `track`, `cycleway`;
+    -   `road` (pedestrian, living_street, residential, service,
+        unclassified, tertiary, secondary, primary, trunk, road, links);
+    -   `other`.
+-   Surface groups: `paved` (asphalt, concrete, paving_stones, sett, …),
+    `unpaved` (gravel, compacted, ground, dirt, grass, rock, scree, …),
+    `unknown` (no tag or other values).
+-   Difficulty tags (`sac_scale`, `trail_visibility`) are never read or
+    stored.
+-   JSON (`alpha paths ID --json`, `GET /tracks/{id}/paths`):
+    -   `format_version`, `track`, `provenance` = `as mapped`;
+    -   `source` (`data`, `attribution`, `regions[{id, name}]`,
+        `created_utc`), `params`, `note`;
+    -   `total`, and `climb_sections[]` with `paths`: each has
+        `total_m`, `matched_m`, `unmatched_m`, `not_covered_m`,
+        `by_category_m`, `by_surface_group_m`, `by_surface_m`;
+    -   `bins[]`: `start_distance_m`, `end_distance_m`, `status`,
+        `category`, `highway`, `surface`, `tracktype`.
+
+    No coordinates.
+
 ## 6. Analysis contract
 
 Implemented in `alpha.domain.analysis`; `analyse(track, params) ->
@@ -426,7 +465,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"14"`).
+(currently `"15"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -476,6 +515,7 @@ Format history:
 -   13 added the geometry report (§6.2, ADR-022).
 -   14 added `diagnostics.trends` to the baseline report and
     `personal.extrapolation` to scenario reports (§7.3, §7.6, ADR-024).
+-   15 added the path report (§5.9, ADR-025).
 
 The report itself contains:
 

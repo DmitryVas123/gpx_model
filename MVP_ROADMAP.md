@@ -22,7 +22,7 @@
 | 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios | 016–019 |
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | in progress | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`) | 022, 023 |
-| 10 Route section details | planned | Path type and surface per climb section from a local OSM extract | — |
+| 10 Route section details | in progress | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`); next: explanation template, map colouring | 025 |
 
 Versions: algorithm `0.3.0`, report format `12`, database schema `4`.
 The test suite has about 870 tests, including architecture rules and
@@ -277,7 +277,11 @@ the stored tracks.
     -   the map works without a basemap file (track on a blank
         background).
 
-### Phase 10 --- Route section details from OpenStreetMap (planned)
+### Phase 10 --- Route section details from OpenStreetMap (in progress)
+
+**Done (2026-11-28, ADR-025):** `alpha get-osm`, `alpha paths`,
+`GET /tracks/{id}/paths`. Tested with one regional file: 98-99 % of
+Activities A-E matched, median 1.8 m from the mapped way.
 
 **Owner's choices:** path type and surface only, with no trail grade;
 data from a local OSM extract, not a public API.

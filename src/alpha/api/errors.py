@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from alpha.api import schemas
 from alpha.application.baseline import BaselineNotFittedError
+from alpha.application.paths import OsmDataMissingError
 from alpha.application.profiles import ProfileError
 from alpha.application.tracks import (
     DemProfileMissingError,
@@ -29,7 +30,8 @@ ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     409: {
         "model": schemas.ErrorResponse,
         "description": "INVALID_EDIT, DEM_PROFILE_MISSING (run enrichment first), "
-        "or BASELINE_NOT_FITTED (not enough activities for personal speeds)",
+        "BASELINE_NOT_FITTED (not enough activities for personal speeds), "
+        "or OSM_DATA_MISSING (run 'alpha get-osm')",
     },
     413: {"model": schemas.ErrorResponse, "description": "FILE_TOO_LARGE"},
     502: {
@@ -76,6 +78,7 @@ _MAPPED: tuple[tuple[type[Exception], int, str], ...] = (
     (InvalidEditError, 409, "INVALID_EDIT"),
     (DemProfileMissingError, 409, "DEM_PROFILE_MISSING"),
     (BaselineNotFittedError, 409, "BASELINE_NOT_FITTED"),
+    (OsmDataMissingError, 409, "OSM_DATA_MISSING"),
     (ScenarioInputError, 422, "SCENARIO_INPUT"),
     (DemDownloadError, 502, "DEM_DOWNLOAD_FAILED"),  # the API key is already redacted
     (DemUnavailableError, 503, "DEM_UNAVAILABLE"),

@@ -72,12 +72,12 @@ def basemap_info(base: Path) -> dict[str, object] | None:
     return data if isinstance(data, dict) else {}
 
 
-def offline_plan(
-    base: Path, margin_m: float = 3000.0, max_zoom: int = 15
-) -> OfflinePlan:
-    """Merged, snapped boxes around every track of every profile."""
-    if not 0 <= margin_m <= 50_000 or not 0 <= max_zoom <= 15:
-        raise ValueError("margin must be 0-50 km and max zoom 0-15")
+def track_boxes(
+    base: Path, margin_m: float, snap_zoom: int | None = SNAP_ZOOM
+) -> tuple[list[Box], int]:
+    """Merged boxes around every track of every profile (shared data such as
+    the basemap and OSM paths covers all of them), and the track count.
+    With ``snap_zoom`` the boxes grow to whole tiles of that zoom first."""
     boxes: list[Box] = []
     for profile in list_profiles(base):
         if not (profile.data_dir / "alpha.db").is_file():
@@ -89,19 +89,32 @@ def offline_plan(
                     t = repo.load_track(record.id)
                     if t.point_count == 0:
                         continue
-                    box = Box(
-                        float(np.min(t.lon_deg)),
-                        float(np.min(t.lat_deg)),
-                        float(np.max(t.lon_deg)),
-                        float(np.max(t.lat_deg)),
+                    box = expand(
+                        Box(
+                            float(np.min(t.lon_deg)),
+                            float(np.min(t.lat_deg)),
+                            float(np.max(t.lon_deg)),
+                            float(np.max(t.lat_deg)),
+                        ),
+                        margin_m,
                     )
-                    boxes.append(snap(expand(box, margin_m), SNAP_ZOOM))
+                    boxes.append(box if snap_zoom is None else snap(box, snap_zoom))
         finally:
             ws.close()
-    merged = tuple(merge(boxes))
+    return merge(boxes), len(boxes)
+
+
+def offline_plan(
+    base: Path, margin_m: float = 3000.0, max_zoom: int = 15
+) -> OfflinePlan:
+    """Merged, snapped boxes around every track of every profile."""
+    if not 0 <= margin_m <= 50_000 or not 0 <= max_zoom <= 15:
+        raise ValueError("margin must be 0-50 km and max zoom 0-15")
+    boxes, count = track_boxes(base, margin_m)
+    merged = tuple(boxes)
     return OfflinePlan(
         merged,
-        len(boxes),
+        count,
         margin_m,
         max_zoom,
         len(wanted_tiles(merged, 0, max_zoom)) if merged else 0,

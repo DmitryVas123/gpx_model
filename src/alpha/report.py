@@ -13,6 +13,7 @@ from typing import Any
 
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.elevation import ElevationView
+from alpha.application.paths import PathView
 from alpha.application.profiles import Profile
 from alpha.application.scenarios import ObservedTime
 from alpha.domain.analysis import (
@@ -24,6 +25,7 @@ from alpha.domain.analysis import (
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.geometry import TrackGeometry
+from alpha.domain.paths import PathSummary
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
 from alpha.domain.scenarios import DinAssumptions, ScenarioResult
@@ -44,7 +46,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "14"
+REPORT_FORMAT_VERSION = "15"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -725,4 +727,69 @@ def geometry_report(ref: dict[str, Any], geometry: TrackGeometry) -> dict[str, A
         "point_count": geometry.point_count,
         "bbox_deg": [min(lons), min(lats), max(lons), max(lats)] if lats else None,
         "parts": parts,
+    }
+
+
+PATH_NOTE = (
+    "What OpenStreetMap contributors have mapped near the track: path type and "
+    "surface, as mapped. Not a difficulty or safety rating. 'unmatched': no "
+    "mapped way within max_distance_m (off-trail, or missing in OSM); "
+    "'not_covered': outside the OSM regions that were read."
+)
+
+
+def _path_summary(s: PathSummary) -> dict[str, Any]:
+    def metres(d: dict[str, float]) -> dict[str, float]:
+        return {k: round(v, 1) for k, v in d.items()}
+
+    return {
+        "total_m": round(s.total_m, 1),
+        "matched_m": round(s.matched_m, 1),
+        "unmatched_m": round(s.unmatched_m, 1),
+        "not_covered_m": round(s.not_covered_m, 1),
+        "by_category_m": metres(s.by_category_m),
+        "by_surface_group_m": metres(s.by_surface_group_m),
+        "by_surface_m": metres(s.by_surface_m),
+    }
+
+
+def path_report(ref: dict[str, Any], view: PathView) -> dict[str, Any]:
+    """Path type and surface along a track (ADR-025). No coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": ref,
+        "provenance": "as mapped",
+        "source": {
+            "data": "OpenStreetMap",
+            "attribution": view.source.get("attribution"),
+            "regions": [
+                {"id": r["id"], "name": r["name"]}
+                for r in view.source.get("regions", [])
+            ],
+            "created_utc": view.source.get("created_utc"),
+        },
+        "params": {"max_distance_m": view.params.max_distance_m},
+        "note": PATH_NOTE,
+        "total": _path_summary(view.total),
+        "climb_sections": [
+            {
+                "direction": str(c.direction),
+                "start_distance_m": round(c.start_distance_m, 1),
+                "end_distance_m": round(c.end_distance_m, 1),
+                "paths": _path_summary(summary),
+            }
+            for c, summary in view.sections
+        ],
+        "bins": [
+            {
+                "start_distance_m": round(b.start_distance_m, 1),
+                "end_distance_m": round(b.end_distance_m, 1),
+                "status": b.status,
+                "category": b.category,
+                "highway": b.highway,
+                "surface": b.surface,
+                "tracktype": b.tracktype,
+            }
+            for b in view.bins
+        ],
     }
