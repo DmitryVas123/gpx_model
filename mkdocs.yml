@@ -86,4 +86,5 @@ nav:
       - adr/021-profiles-and-synthetic-data.md
       - adr/022-offline-map-and-track-geometry.md
       - adr/023-basemap-extract.md
+      - adr/024-misspecification-study.md
   - For AI assistants: ai-assistants.md

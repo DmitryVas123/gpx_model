@@ -69,7 +69,9 @@ alpha profile list
 files and `manifest.json` (the true speeds) go to `data/local/synthetic/`.
 Variants of your hikes contain your real coordinates, so they are never
 committed. `python scripts/simulate_baseline.py` runs the simulation study
-behind ADR-021.
+behind ADR-021; `python scripts/simulate_misspecification.py` tests the
+personal speed models against hikers who do not follow DIN 33466
+(ADR-024).
 
 ## Using ALPHA
 

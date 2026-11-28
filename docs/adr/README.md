@@ -27,6 +27,7 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [021](021-profiles-and-synthetic-data.md) | Local profiles; labelled synthetic hikes; simulation study of the speed models | 7–8 | Accepted |
 | [022](022-offline-map-and-track-geometry.md) | Offline map: vendored MapLibre, local basemap file, coordinates for the page only | 9 | Accepted |
 | [023](023-basemap-extract.md) | Basemap cut from a Protomaps build with range requests, around the tracks | 9 | Accepted |
+| [024](024-misspecification-study.md) | Speed models under misspecification: where they fail (steep extrapolation, fatigue) | 7 | Accepted (findings) |
 
 Numbers not in the table were reserved during planning and never
 written:
