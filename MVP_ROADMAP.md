@@ -46,7 +46,12 @@ models (ADR-021).
 -   **More normal-effort routes.** Three more activate the flat/vertical
     model (8 routes, ADR-017). Steep normal-effort hikes help most: in
     the simulation two steep routes among 8 did as much for steep
-    predictions as 12 more similar routes (ADR-021).
+    predictions as 12 more similar routes (ADR-021). If real hiking does
+    not follow DIN, steep routes absent from the fit are mispredicted by
+    11–19 %; long ones are the only way to see fatigue (ADR-024).
+-   **Fatigue term (ADR-024, proposal 3):** only if long normal-effort
+    hikes show a length trend in `alpha baseline`. The trend checks and
+    extrapolation flags are in place.
 -   **Moving threshold for speed fits: checked, unchanged.** On real
     hikes, only 0–5 min of climbing per hike is at 0.15–0.3 m/s; that
     band is mostly rests. Recheck if very steep normal-effort hikes are

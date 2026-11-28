@@ -31,7 +31,7 @@ from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
-from alpha.modelling import SampleResult, Validation
+from alpha.modelling import Extrapolation, SampleResult, Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
 
 # 2: summary gained distance_raw_m; distance_in_stops_m -> distance_while_stopped_m
@@ -44,7 +44,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "13"
+REPORT_FORMAT_VERSION = "14"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -586,6 +586,20 @@ def baseline_report(view: BaselineView) -> dict[str, Any]:
         "synthetic_data": view.synthetic_data,
         "synthetic_track_ids": list(view.synthetic_track_ids),
         "models": {"multiplier": multiplier, "split": split},
+        # Does the per-route factor trend with the route? (ADR-024)
+        "diagnostics": {
+            "trends": [
+                {
+                    "against": t.against,
+                    "provenance": "calculated",
+                    "spearman_rho": round(t.spearman_rho, 3),
+                    "threshold": round(t.threshold, 3),
+                    "n_routes": t.n_routes,
+                    "flagged": t.flagged,
+                }
+                for t in view.trends
+            ],
+        },
         "effort": {
             "fitted_on": bp.effort,
             "included": [str(e) if e else "not stated" for e in bp.efforts],
@@ -631,6 +645,23 @@ def _personal_report(p: PersonalAssumptions | None) -> dict[str, Any] | None:
         "range_multipliers": [round(k, 4) for k in p.range_multipliers],
         "range_meaning": "95 % range for a single new hike (own variation)",
         "synthetic_data": p.synthetic_data,
+        "extrapolation": _extrapolation_report(p.extrapolation),
+    }
+
+
+def _extrapolation_report(e: Extrapolation | None) -> dict[str, Any] | None:
+    """The route against the fitted routes (ADR-024); calculated."""
+    if e is None:
+        return None
+    return {
+        "provenance": "calculated",
+        "route_vertical_horizontal_ratio": round(e.route_ratio, 3),
+        "max_fitted_vertical_horizontal_ratio": round(e.max_fitted_ratio, 3),
+        "route_reference_moving_s": round(e.route_reference_s, 0),
+        "max_fitted_reference_moving_s": round(e.max_fitted_reference_s, 0),
+        "length_factor": e.length_factor,
+        "steeper_than_fitted": e.steeper_than_fitted,
+        "longer_than_fitted": e.longer_than_fitted,
     }
 
 

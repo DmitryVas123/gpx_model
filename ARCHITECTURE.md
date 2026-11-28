@@ -140,6 +140,7 @@ gpx_model/
 │   ├── explore.py                 # old exploration sandbox; pandas/plotly allowed here
 │   ├── eval_explain.py            # validator and local-model evaluation (ADR-020)
 │   ├── simulate_baseline.py       # simulation study of the speed models (ADR-021)
+│   ├── simulate_misspecification.py # the models under other time models (ADR-024)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)

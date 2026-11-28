@@ -41,6 +41,30 @@ def _caveat(text: str) -> Statement:
     return Statement(text, (), caveat=True)
 
 
+# ADR-024: where the personal speeds are least reliable. Fixed text, no
+# numbers (the numbers are in the report), never sent to a model.
+STEEPER_CAVEAT = (
+    "This route is steeper than every route your speeds were fitted on, so "
+    "the estimate extrapolates; if steep ground costs you time differently "
+    "than DIN 33466 assumes, the error is largest here."
+)
+LONGER_CAVEAT = (
+    "This route is much longer than every route your speeds were fitted on; "
+    "a slower pace late in a long hike is not part of the model."
+)
+TREND_CAVEATS = {
+    "steepness": (
+        "Across your routes, your speed factor changes with how steep the "
+        "route is, so DIN 33466's way of combining distance and climbing may "
+        "not describe you; estimates for routes unlike yours are less certain."
+    ),
+    "length": (
+        "Across your routes, your speed factor changes with how long the route "
+        "is, which a constant pace cannot describe; estimates for much shorter "
+        "or longer routes are less certain."
+    ),
+}
+
 SYNTHETIC_CAVEAT = (
     "These speeds are fitted on generated test hikes, not on real recorded "
     "activities, so they describe no real person."
@@ -135,6 +159,11 @@ def scenarios(report: dict[str, Any]) -> Draft:
         )
         if personal.get("synthetic_data"):
             out.append(_caveat(SYNTHETIC_CAVEAT))
+        extrapolation = personal.get("extrapolation") or {}
+        if extrapolation.get("steeper_than_fitted"):
+            out.append(_caveat(STEEPER_CAVEAT))
+        if extrapolation.get("longer_than_fitted"):
+            out.append(_caveat(LONGER_CAVEAT))
 
     d = f.add("route.distance", "distance", inputs["distance_m"], "km", "calculated")
     asc = f.add("route.ascent", "ascent", inputs["ascent_m"], "m", "calculated")
@@ -470,6 +499,9 @@ def baseline(report: dict[str, Any]) -> Draft:
     )
     if report.get("synthetic_data"):
         out.append(_caveat(SYNTHETIC_CAVEAT))
+    for trend in (report.get("diagnostics") or {}).get("trends", []):
+        if trend["flagged"]:
+            out.append(_caveat(TREND_CAVEATS[trend["against"]]))
     need1 = f.add(
         "model1.min_routes", "routes model 1 needs", one["min_routes"], "count", "label"
     )

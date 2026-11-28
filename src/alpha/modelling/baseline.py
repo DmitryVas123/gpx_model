@@ -90,6 +90,11 @@ class BaselineParams:
     # Which annotated efforts the models are fitted on (ADR-018): a planning
     # baseline describes ordinary hikes, so hard and easy ones stay out.
     effort: str = "normal"
+    # Diagnostics (ADR-024): trend checks flag |Spearman rho| above
+    # trend_z / sqrt(routes - 1); a route is "much longer" than the fitted
+    # ones above this factor times the longest (DIN reference time).
+    trend_z: float = 1.96
+    extrapolation_length_factor: float = 1.5
 
     @property
     def efforts(self) -> tuple[Effort | None, ...]:
@@ -107,6 +112,8 @@ class BaselineParams:
             raise ValueError("split_min_ratio_range must be >= 1")
         if self.min_moving_s < 0:
             raise ValueError("min_moving_s must be >= 0")
+        if self.trend_z <= 0 or self.extrapolation_length_factor < 1:
+            raise ValueError("trend_z must be > 0 and the length factor >= 1")
 
 
 class FitStatus(StrEnum):
