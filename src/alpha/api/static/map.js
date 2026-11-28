@@ -10,7 +10,9 @@ import * as maplibregl from "./vendor/maplibre-gl/maplibre-gl.mjs";
 
 const { pmtiles, basemaps } = window; // classic scripts loaded before this module
 
-const GLYPHS = new URL("./vendor/basemaps-assets/fonts/{fontstack}/{range}.pbf", import.meta.url).href;
+// The {fontstack} and {range} tokens must stay literal: new URL() would
+// percent-encode the braces, so only the folder goes through it.
+const GLYPHS = new URL("./vendor/basemaps-assets/fonts/", import.meta.url).href + "{fontstack}/{range}.pbf";
 const SPRITE = new URL("./vendor/basemaps-assets/sprites/v4/light", import.meta.url).href;
 const BASEMAP = new URL("/map/basemap.pmtiles", location.href).href;
 
@@ -112,7 +114,7 @@ function nearestDistance(geometry, lngLat) {
   return best;
 }
 
-async function createMap(container, geometry) {
+async function createMap(container, note, geometry) {
   container.replaceChildren();
   const map = new maplibregl.Map({
     container, style: await style(), attributionControl: { compact: true },
@@ -120,7 +122,11 @@ async function createMap(container, geometry) {
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
   map.addControl(new maplibregl.ScaleControl({ unit: "metric" }));
-  await new Promise((resolve) => map.on("load", resolve));
+  // An invalid style never fires "load": report it instead of waiting forever.
+  await new Promise((resolve, reject) => {
+    map.once("load", resolve);
+    map.once("error", (e) => { if (!map.loaded()) reject(e.error || e); });
+  }).catch((e) => { note.textContent = `Map error: ${e.message || e}`; throw e; });
   return map;
 }
 
@@ -141,7 +147,7 @@ export async function showTrack(container, note, trackId, bins, onHover) {
   if (!response.ok) { note.textContent = "Map: the track geometry could not be loaded."; return; }
   const geometry = await response.json();
   if (!geometry.bbox_deg) { note.textContent = "Map: this track has no points."; return; }
-  const map = await createMap(container, geometry);
+  const map = await createMap(container, note, geometry);
   addLine(map, "track", coloured(geometry, bins), 4);
   const marker = new maplibregl.Marker({ color: css("--accent") });
   current = { map, geometry, marker };
@@ -170,7 +176,7 @@ export async function showComparison(container, note, a, b) {
   if (!ga?.bbox_deg || !gb?.bbox_deg) { note.textContent = "Map: a track geometry could not be loaded."; return; }
   const bbox = [Math.min(ga.bbox_deg[0], gb.bbox_deg[0]), Math.min(ga.bbox_deg[1], gb.bbox_deg[1]),
     Math.max(ga.bbox_deg[2], gb.bbox_deg[2]), Math.max(ga.bbox_deg[3], gb.bbox_deg[3])];
-  const map = await createMap(container, { bbox_deg: bbox });
+  const map = await createMap(container, note, { bbox_deg: bbox });
   addLine(map, "a", lineOf(ga, css("--muted")), 6);
   addLine(map, "b", lineOf(gb, css("--accent")), 3);
   note.textContent = `Grey: A (#${a}); blue: B (#${b}).`;

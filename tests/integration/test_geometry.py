@@ -147,3 +147,10 @@ def test_basemap_is_optional_and_served_with_ranges(
     assert info["basemap"] is True and "OpenStreetMap" in info["attribution"]
     part = client.get("/map/basemap.pmtiles", headers={"Range": "bytes=10-19"})
     assert part.status_code == 206 and part.content == bytes(range(10, 20))
+
+
+def test_glyph_url_tokens_stay_literal() -> None:
+    """new URL() percent-encodes braces, which MapLibre rejects (live finding)."""
+    text = (STATIC / "map.js").read_text(encoding="utf-8")
+    assert '"{fontstack}/{range}.pbf"' in text
+    assert not re.search(r"new URL\([^)]*\{fontstack\}", text)
