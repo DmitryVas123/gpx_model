@@ -45,7 +45,10 @@ in MVP_ROADMAP.md.
 -   NumPy for domain calculations; pyproj for geodesic distance.
 -   pandas, plotly, seaborn: allowed only in `scripts/` for exploration.
 -   SQLAlchemy 2.x + SQLite (persistence); FastAPI + Pydantic v2 +
-    uvicorn at the API boundary only; rasterio for elevation tiles.
+    uvicorn at the API boundary only; rasterio for elevation tiles;
+    pmtiles for the basemap extract; osmium for OpenStreetMap files.
+-   Map page: MapLibre GL JS and the Protomaps basemap style, vendored and
+    pinned in `api/static/vendor/` (no CDN).
 -   pytest, Ruff, mypy (strict).
 -   Language models: only a **local** Ollama server through `alpha.llm`
     (stdlib HTTP, no SDK). No LangChain, LlamaIndex, agent frameworks,

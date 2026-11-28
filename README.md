@@ -12,10 +12,14 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** Phases 0–8 done (analysis, storage, comparison, scenarios,
-API and page, terrain models, personal speeds, explanations). Next: an
-offline map view (Phase 9) and path type and surface from OpenStreetMap
-(Phase 10); see [MVP_ROADMAP.md](MVP_ROADMAP.md).
+**Status:**
+-   Phases 0–9 are done: analysis, storage, comparison, scenarios, API
+    and page, terrain models, personal speeds, explanations, and an
+    offline map.
+-   Phase 10, path type and surface from OpenStreetMap, works on the
+    command line; the map colouring is still to come.
+
+See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -292,9 +296,15 @@ through `data/local/references.json` (git-ignored; format in
 
 ## Data
 
--   **No real GPX file is shared.** Planned routes and activities, the
-    database, terrain tiles, and the golden outputs derived from them all
-    live in `data/local/`, which is git-ignored.
+-   **No real GPX file is shared.** These all live in `data/local/`,
+    which is git-ignored:
+    -   planned routes and activities, and the database;
+    -   terrain tiles, the offline map (`map/`), and OpenStreetMap files
+        (`osm/`);
+    -   the golden outputs derived from them.
+
+    The map and OSM data cover only the areas around your tracks, and
+    are shared by all profiles.
 -   The only committed GPX files are the small synthetic fixtures in
     `tests/fixtures/`. `.gitignore` ignores every other `*.gpx`, so an
     export dropped anywhere in the repository stays private.

@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `11`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `15`, schema `4`.
 
 ## 1. Modelling principles
 

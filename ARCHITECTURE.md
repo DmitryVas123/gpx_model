@@ -49,6 +49,8 @@ flowchart TD
     App --> GPX["gpx (gpxpy)"]
     App --> Repo["persistence (SQLite)"]
     App --> DEM["dem (rasterio, tiles)"]
+    App --> Basemap["basemap (PMTiles extract)"]
+    App --> OSM["osm (Geofabrik, osmium)"]
     Modelling --> Domain
     GPX --> Domain
     Repo --> Domain
@@ -56,6 +58,11 @@ flowchart TD
     App --> Files["files/<sha256>.gpx"]
     DEM --> Tiles["dem/<dataset>/ tiles"]
     DEM -. opt-in .-> OT["OpenTopography / bayernwolke.de"]
+    Basemap --> MapFile["map/basemap.pmtiles"]
+    Basemap -. opt-in .-> PM["build.protomaps.com"]
+    OSM --> PathCache["osm/paths.npz"]
+    OSM -. opt-in .-> GF["download.geofabrik.de"]
+    API --> MapFile
     LLM -. opt-in, loopback .-> Ollama["Ollama on this computer"]
 ```
 
@@ -82,7 +89,9 @@ gpx_model/
 │   │   ├── comparison.py          # compare(a, b) -> ComparisonResult
 │   │   ├── scenarios.py           # method registry, din33466, assumptions
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
-│   │   └── terrain.py             # terrain slope from DEM probes
+│   │   ├── terrain.py             # terrain slope from DEM probes
+│   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
+│   │   └── paths.py               # path type and surface matching (ADR-025)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
@@ -100,7 +109,8 @@ gpx_model/
 │   ├── osm/                       # regions.py, geofabrik.py, reader.py (ADR-025)
 │   ├── modelling/
 │   │   ├── baseline.py            # model 1: speed multiplier; effort helpers
-│   │   └── split.py               # model 2: flat and vertical factors
+│   │   ├── split.py               # model 2: flat and vertical factors
+│   │   └── diagnostics.py         # trend checks, extrapolation (ADR-024)
 │   ├── application/
 │   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
@@ -205,6 +215,8 @@ All in `alpha.application`; each use case owns its transaction.
         activities.
     3.  `estimate_personal` first fits the baseline with the same
         analysis options and fails when nothing is fitted.
+    4.  It then flags a route steeper, or much longer, than every fitted
+        route (ADR-024).
 -   **Enrich:**
     1.  Sample the dataset at 20 m knots, plus terrain-slope probes, in
         one pass over the tiles.
@@ -218,6 +230,20 @@ All in `alpha.application`; each use case owns its transaction.
         reason.
     2.  Pass the samples to `alpha.modelling`.
     3.  Compare activities outside the effort selection with the fit.
+    4.  Run the trend checks: does the implied factor trend with
+        steepness or length? (ADR-024)
+-   **Map (ADR-022, ADR-023):**
+    -   the page asks `/tracks/{id}/geometry` for simplified
+        coordinates, the only response with coordinates;
+    -   it reads `/map/basemap.pmtiles` with range requests;
+    -   `alpha get-map --yes` cuts that file from a Protomaps build
+        around the tracks of all profiles.
+-   **Paths (ADR-025):**
+    -   `alpha get-osm --yes` downloads the smallest covering Geofabrik
+        regions, verifies them, and keeps the nearby mapped ways in
+        `osm/paths.npz`;
+    -   `path_view` matches the profile bins to those ways offline, on
+        every request; nothing is stored.
 -   **Explain:**
     1.  The entry point builds the same JSON report as `--json`.
     2.  `alpha.explain` builds facts and the template; with `--llm`, it
@@ -232,14 +258,16 @@ All in `alpha.application`; each use case owns its transaction.
 | gpxpy | `gpx` only |
 | SQLAlchemy 2 + SQLite | `persistence` only |
 | rasterio (GDAL) | `dem` only |
+| pmtiles | `basemap` only |
+| osmium (pyosmium) | `osm` only |
+| MapLibre GL JS, PMTiles JS, Protomaps basemap style (vendored, pinned) | `api/static` only |
 | FastAPI, Pydantic v2, uvicorn | `api` only |
 | Ollama (external program, HTTP on loopback; no Python dependency) | `llm`, opt-in |
 | pytest, Ruff, mypy (strict) | development |
 | pandas, plotly | `scripts/` only |
 
 Considered only with a measured need: scikit-learn (inside `modelling`,
-if transparent models stop being enough), PostGIS, and a map UI
-(Phase 9).
+if transparent models stop being enough), and PostGIS.
 
 ## 7. HTTP API (ADR-011)
 

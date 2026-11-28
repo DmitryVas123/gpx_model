@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-11-27)
+## Current state (2026-11-28)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -19,14 +19,14 @@
 | 4 Scenario engine | ✅ | DIN 33466 method registry, assumptions with source, ranges, observed times | 005 |
 | 5 API and minimal UI | ✅ | FastAPI, error format, request log, local page, `alpha serve` (**MVP complete**) | 011 |
 | 6 Terrain enrichment | ✅ | Copernicus GLO-30 and Bavaria DGM1, analysis on DEM elevation, elevation check, drift warning, terrain slope | 012–015 |
-| 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios | 016–019 |
-| 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
-| 9 Offline map view | in progress | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`) | 022, 023 |
+| 7 Personal performance baseline | ✅ | `alpha.modelling`: speed multiplier and flat/vertical factors, route-grouped validation, effort annotation, `--personal` scenarios; later: simulation studies, trend checks, extrapolation flags | 016–019, 021, 024 |
+| 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
+| 9 Offline map view | ✅ (browser check of the basemap pending) | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | in progress | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); next: map colouring | 025 |
 
-Versions: algorithm `0.3.0`, report format `12`, database schema `4`.
-The test suite has about 870 tests, including architecture rules and
-golden outputs.
+Versions: algorithm `0.3.0`, report format `15`, database schema `4`.
+The test suite has about 1,180 tests, including architecture rules,
+golden outputs, and the adversarial explanation set.
 
 Reference data:
 -   two planned routes (mapy.com) and seven recorded activities
@@ -35,9 +35,18 @@ Reference data:
 -   COP30 for all of them and DGM1 for the Bavarian ones
     (DATA_MODEL.md §3).
 
-Since Phase 8, local profiles and a synthetic `dev` profile with
-generated hikes of known pace, plus a simulation study of the speed
-models (ADR-021).
+Since Phase 8:
+-   local profiles and a synthetic `dev` profile with generated hikes of
+    known pace (ADR-021);
+-   two simulation studies of the speed models (ADR-021, and
+    misspecification in ADR-024). They led to trend checks in
+    `alpha baseline` and extrapolation flags on personal estimates;
+-   the offline map (ADR-022, ADR-023);
+-   path type and surface from OpenStreetMap (ADR-025).
+
+Work in progress is on three branches, to be merged in this order:
+`phase-9-offline-map`, `issue-2-model-misspecification`,
+`phase-10-osm-paths`.
 
 ## Open items
 
@@ -69,6 +78,12 @@ models (ADR-021).
 -   An explanation of a single track's analysis, using the same pattern
     as the comparison (ADR-020). The comparison covers the most common
     question, "how does this differ from that?".
+-   Map: colour the track by path type (Phase 10), and hillshade from the
+    stored terrain tiles (Phase 9, optional). Both need a browser check.
+-   Ollama's GPU backend fails now and then with a CUDA error. ALPHA then
+    runs on the CPU, slower (45 s instead of 25 s per explanation), and
+    says so. Restarting Ollama usually helps. If it keeps coming back,
+    pin an Ollama version or report it upstream.
 -   Revisit provisional thresholds as data grows:
     -   drift 20 m (ADR-014);
     -   baseline gates of 5 and 8 routes (ADR-016, ADR-017);
@@ -240,7 +255,7 @@ Exit criteria met:
 -   structured output referencing metric names;
 -   validated against the report.
 
-### Phase 9 --- Offline map view (planned, 2026-11-28)
+### Phase 9 --- Offline map view ✅ (2026-11-28)
 
 **Owner's choices:** a map view, used on this laptop only; an offline
 map file, no tile server and no account; the map covers the area around
@@ -276,6 +291,9 @@ the stored tracks.
     -   no coordinates outside the geometry endpoint (a test checks it);
     -   the map works without a basemap file (track on a blank
         background).
+
+    All met. The owner checked the map on a plain background in the
+    browser. The view with the downloaded basemap file still needs a look.
 
 ### Phase 10 --- Route section details from OpenStreetMap (in progress)
 
