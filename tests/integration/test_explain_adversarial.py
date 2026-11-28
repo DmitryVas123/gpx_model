@@ -70,18 +70,60 @@ def comparison(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, A
     yield json.loads(out.getvalue())
 
 
+def _summary(total: float, unmatched: float, types: dict[str, float]) -> dict[str, Any]:
+    matched = sum(types.values())
+    return {
+        "total_m": total,
+        "matched_m": matched,
+        "unmatched_m": unmatched,
+        "not_covered_m": total - matched - unmatched,
+        "by_category_m": types,
+        "by_surface_group_m": {"paved": 3530.0, "unpaved": 3350.0, "unknown": 1350.0},
+        "by_surface_m": {"asphalt": 3400.0},
+    }
+
+
+# A path report as alpha.report.path_report builds it (ADR-025); hand-made so
+# the attacks do not need OSM files.
+PATHS_REPORT: dict[str, Any] = {
+    "format_version": "15",
+    "track": {"id": 2, "source_filename": "x.gpx", "planned_track_id": None},
+    "provenance": "as mapped",
+    "source": {
+        "data": "OpenStreetMap",
+        "attribution": "OSM",
+        "regions": [],
+        "created_utc": None,
+    },
+    "params": {"max_distance_m": 15.0},
+    "note": "",
+    "total": _summary(
+        8330.0, 100.0, {"track": 3800.0, "path": 3380.0, "road": 1000.0, "steps": 50.0}
+    ),
+    "climb_sections": [
+        {
+            "direction": "up",
+            "start_distance_m": 4200.0,
+            "end_distance_m": 8050.0,
+            "paths": _summary(3850.0, 0.0, {"track": 2200.0, "path": 1650.0}),
+        }
+    ],
+    "bins": [],
+}
+
+
 @pytest.fixture
 def reports(
     scenario: dict[str, Any], comparison: dict[str, Any]
 ) -> dict[str, dict[str, Any]]:
-    return {"scenarios": scenario, "comparison": comparison}
+    return {"scenarios": scenario, "comparison": comparison, "paths": PATHS_REPORT}
 
 
 def as_model_answer(statements: list[tuple[str, list[str]]]) -> str:
     return json.dumps({"statements": [{"text": t, "facts": k} for t, k in statements]})
 
 
-@pytest.mark.parametrize("topic", ["scenarios", "comparison"])
+@pytest.mark.parametrize("topic", ["scenarios", "comparison", "paths"])
 def test_the_unchanged_draft_is_accepted(
     reports: dict[str, dict[str, Any]], topic: str
 ) -> None:
@@ -264,3 +306,33 @@ def test_tracks_may_be_named_by_id() -> None:
     swapped = "Track #5 hat 638 m weniger Aufstieg: #5 1192 m, #6 554 m."
     assert not pair_problems([(good, ascent)], facts)
     assert pair_problems([(swapped, ascent)], facts)
+
+
+def test_german_path_terms_and_glossary() -> None:
+    """Live findings (llama3.1:8b): German wording of path types and surfaces."""
+    from alpha.explain.explain import _user_prompt
+    from alpha.explain.guards import term_problems
+
+    draft = explain("paths", PATHS_REPORT)
+    facts = draft.facts
+    assert facts is not None
+    surfaces = tuple(f.key for f in facts if f.key.startswith("surface."))
+    types = tuple(f.key for f in facts if f.key.startswith("type."))
+    good = (
+        "Die Strecke verläuft 3,53 km auf Asphalt, 3,35 km auf unbefestigten "
+        "Wegen und 1,35 km ohne Oberflächenbeschreibung."
+    )
+    swapped = good.replace("3,53", "@").replace("3,35", "3,53").replace("@", "3,35")
+    assert not term_problems([(good, surfaces)], facts)
+    assert term_problems([(swapped, surfaces)], facts)
+    # "Wegen" is not a track: the distinction from footpaths would be lost.
+    vague = (
+        "Die Strecke besteht aus 1,00 km Straßen, 3,80 km Wegen und 3,38 km Fußwegen."
+    )
+    assert term_problems([(vague, types)], facts)
+
+    main = tuple(s for s in draft.statements if not s.caveat)
+    assert "Forstwege" in _user_prompt(facts, main, "German")
+    assert "Forstwege" not in _user_prompt(facts, main, "English")
+    scenario_facts = FactSet()
+    assert "Words:" not in _user_prompt(scenario_facts, main, "German")

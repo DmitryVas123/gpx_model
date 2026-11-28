@@ -21,12 +21,13 @@ when a phase needs them, never ahead of time.
 | `explain` | Facts, template explanations, validation of model text | stdlib only | ✅ |
 | `llm` | Local language model (Ollama on a loopback address) | network (stdlib `urllib`) | ✅ |
 | `basemap` | Offline map extract: tile math, PMTiles range-request extract, Protomaps builds | pmtiles (only here), network | ✅ |
+| `osm` | OpenStreetMap paths: Geofabrik regions and verified downloads, reader and cache | osmium (only here), network | ✅ |
 | `cli` | Argument parsing and plain-text rendering; reads `.env` | everything | — |
 | `api` | FastAPI routes and Pydantic schemas mirroring `report` | FastAPI, Pydantic, Starlette, uvicorn (only here) | ✅ |
 
 "Enforced" means `tests/test_architecture.py` fails when the rule is
-broken. Network libraries are allowed only in `dem`, `llm`, and
-`basemap`. Neither
+broken. Network libraries are allowed only in `dem`, `llm`, `basemap`,
+and `osm`. Neither
 `gpx` nor `persistence` imports `application`, `cli`, or `report`.
 
 Entry points contain no calculations or SQL: `cli/render.py` only
@@ -48,6 +49,8 @@ flowchart TD
     App --> GPX["gpx (gpxpy)"]
     App --> Repo["persistence (SQLite)"]
     App --> DEM["dem (rasterio, tiles)"]
+    App --> Basemap["basemap (PMTiles extract)"]
+    App --> OSM["osm (Geofabrik, osmium)"]
     Modelling --> Domain
     GPX --> Domain
     Repo --> Domain
@@ -55,6 +58,11 @@ flowchart TD
     App --> Files["files/<sha256>.gpx"]
     DEM --> Tiles["dem/<dataset>/ tiles"]
     DEM -. opt-in .-> OT["OpenTopography / bayernwolke.de"]
+    Basemap --> MapFile["map/basemap.pmtiles"]
+    Basemap -. opt-in .-> PM["build.protomaps.com"]
+    OSM --> PathCache["osm/paths.npz"]
+    OSM -. opt-in .-> GF["download.geofabrik.de"]
+    API --> MapFile
     LLM -. opt-in, loopback .-> Ollama["Ollama on this computer"]
 ```
 
@@ -81,7 +89,9 @@ gpx_model/
 │   │   ├── comparison.py          # compare(a, b) -> ComparisonResult
 │   │   ├── scenarios.py           # method registry, din33466, assumptions
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
-│   │   └── terrain.py             # terrain slope from DEM probes
+│   │   ├── terrain.py             # terrain slope from DEM probes
+│   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
+│   │   └── paths.py               # path type and surface matching (ADR-025)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
@@ -96,16 +106,19 @@ gpx_model/
 │   │   ├── metalink.py            # metalink parsing and tile download
 │   │   └── sampling.py            # bilinear sampling
 │   ├── basemap/                   # tiles.py, extract.py (PMTiles), protomaps.py (ADR-023)
+│   ├── osm/                       # regions.py, geofabrik.py, reader.py (ADR-025)
 │   ├── modelling/
 │   │   ├── baseline.py            # model 1: speed multiplier; effort helpers
-│   │   └── split.py               # model 2: flat and vertical factors
+│   │   ├── split.py               # model 2: flat and vertical factors
+│   │   └── diagnostics.py         # trend checks, extrapolation (ADR-024)
 │   ├── application/
 │   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
 │   │   ├── elevation.py           # enrich_track, elevation_check, get_tiles
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
 │   │   ├── profiles.py            # local profiles: folders, synthetic flag (ADR-021)
-│   │   └── basemap.py             # offline_plan, fetch_basemap (ADR-023)
+│   │   ├── basemap.py             # track_boxes, offline_plan, fetch_basemap (ADR-023)
+│   │   └── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
 │   │   ├── facts.py               # Fact, FactSet
@@ -148,7 +161,7 @@ gpx_model/
 ├── data/
 │   └── local/                     # git-ignored: all real GPX, alpha.db, files/, dem/, golden/,
 │                                  #   profiles/<name>/ (other profiles), synthetic/ (generated GPX),
-│                                  #   map/ (offline basemap, shared)
+│                                  #   map/ (offline basemap, shared), osm/ (OSM paths, shared)
 └── docs/adr/                      # decision records (index: docs/adr/README.md)
 ```
 
@@ -202,6 +215,8 @@ All in `alpha.application`; each use case owns its transaction.
         activities.
     3.  `estimate_personal` first fits the baseline with the same
         analysis options and fails when nothing is fitted.
+    4.  It then flags a route steeper, or much longer, than every fitted
+        route (ADR-024).
 -   **Enrich:**
     1.  Sample the dataset at 20 m knots, plus terrain-slope probes, in
         one pass over the tiles.
@@ -215,6 +230,20 @@ All in `alpha.application`; each use case owns its transaction.
         reason.
     2.  Pass the samples to `alpha.modelling`.
     3.  Compare activities outside the effort selection with the fit.
+    4.  Run the trend checks: does the implied factor trend with
+        steepness or length? (ADR-024)
+-   **Map (ADR-022, ADR-023):**
+    -   the page asks `/tracks/{id}/geometry` for simplified
+        coordinates, the only response with coordinates;
+    -   it reads `/map/basemap.pmtiles` with range requests;
+    -   `alpha get-map --yes` cuts that file from a Protomaps build
+        around the tracks of all profiles.
+-   **Paths (ADR-025):**
+    -   `alpha get-osm --yes` downloads the smallest covering Geofabrik
+        regions, verifies them, and keeps the nearby mapped ways in
+        `osm/paths.npz`;
+    -   `path_view` matches the profile bins to those ways offline, on
+        every request; nothing is stored.
 -   **Explain:**
     1.  The entry point builds the same JSON report as `--json`.
     2.  `alpha.explain` builds facts and the template; with `--llm`, it
@@ -229,14 +258,16 @@ All in `alpha.application`; each use case owns its transaction.
 | gpxpy | `gpx` only |
 | SQLAlchemy 2 + SQLite | `persistence` only |
 | rasterio (GDAL) | `dem` only |
+| pmtiles | `basemap` only |
+| osmium (pyosmium) | `osm` only |
+| MapLibre GL JS, PMTiles JS, Protomaps basemap style (vendored, pinned) | `api/static` only |
 | FastAPI, Pydantic v2, uvicorn | `api` only |
 | Ollama (external program, HTTP on loopback; no Python dependency) | `llm`, opt-in |
 | pytest, Ruff, mypy (strict) | development |
 | pandas, plotly | `scripts/` only |
 
 Considered only with a measured need: scikit-learn (inside `modelling`,
-if transparent models stop being enough), PostGIS, and a map UI
-(Phase 9).
+if transparent models stop being enough), and PostGIS.
 
 ## 7. HTTP API (ADR-011)
 
@@ -264,6 +295,7 @@ if transparent models stop being enough), PostGIS, and a map UI
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `/static/...` | The page's map module and the vendored map libraries |
 
 -   **Analysis options:** `profile_bin_m`, `ascent_threshold_m`,
@@ -277,7 +309,7 @@ if transparent models stop being enough), PostGIS, and a map UI
 | Status | Codes |
 |---|---|
 | 404 | `TRACK_NOT_FOUND`, `PROFILE_NOT_FOUND` |
-| 409 | `INVALID_EDIT`, `DEM_PROFILE_MISSING`, `BASELINE_NOT_FITTED` |
+| 409 | `INVALID_EDIT`, `DEM_PROFILE_MISSING`, `BASELINE_NOT_FITTED`, `OSM_DATA_MISSING` |
 | 413 | `FILE_TOO_LARGE` |
 | 422 | `INVALID_REQUEST`, `INVALID_PARAMS`, `SCENARIO_INPUT`, GPX read codes |
 | 502 | `DEM_DOWNLOAD_FAILED` |
@@ -322,7 +354,10 @@ says so. Personal profiles never fit on generated hikes.
     never logged. Coordinates appear only in `GET /tracks/{id}/geometry`
     for the local map; never in other reports, CLI output, logs, or
     prompts (ADR-022, checked by a test).
--   **Network access is opt-in and limited to three adapters:**
+-   **Network access is opt-in and limited to four adapters:**
+    -   `osm` (`alpha get-osm --yes`): Geofabrik's region list and whole
+        regional files, MD5-verified; Geofabrik learns the regions,
+        never the tracks (ADR-025).
     -   `basemap` (`alpha get-map --yes`): byte ranges of a Protomaps
         build covering areas of about 10 × 7 km around the tracks; the
         tracks are never sent (ADR-023).

@@ -87,4 +87,5 @@ nav:
       - adr/022-offline-map-and-track-geometry.md
       - adr/023-basemap-extract.md
       - adr/024-misspecification-study.md
+      - adr/025-osm-path-type-and-surface.md
   - For AI assistants: ai-assistants.md

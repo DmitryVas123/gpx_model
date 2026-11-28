@@ -169,8 +169,8 @@ After the MVP, ALPHA may evolve through these capabilities:
 | Statistical duration modelling with uncertainty intervals | ✅ ranges from the user's own variation (Phase 7) |
 | Scenario simulation for pace, breaks, and delays | ✅ speed multipliers, breaks, delay (Phase 4) |
 | AI-generated explanations grounded only in computed analysis | ✅ templates, optionally reworded by a local model and validated (Phase 8) |
-| More detailed classification of route sections | open |
-| A map-centric web UI | open (Phase 9, when justified) |
+| More detailed classification of route sections | path type and surface as mapped in OpenStreetMap, per climb section (Phase 10, ADR-025); descriptive, never a difficulty rating |
+| A map-centric web UI | ✅ offline map linked to the profile (Phase 9, ADR-022, ADR-023) |
 
 ## 9. Risk and limitations
 

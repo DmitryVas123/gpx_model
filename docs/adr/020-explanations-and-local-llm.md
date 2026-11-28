@@ -234,6 +234,40 @@ consistently and words it accordingly. The template stays the default.
 **`keep_alive`:** the rewriter asks Ollama to keep the model loaded for
 15 minutes, so only the first explanation pays the load delay.
 
+**Path explanations and a gap in the allow-list (2026-11-28).**
+
+-   **A gap found while adding the `paths` topic:** words that the
+    template uses are allowed in model text, and that included the
+    caveats.
+    -   The comparison caveat ("…say nothing about conditions, technical
+        difficulty, or safety") therefore let "Conditions on B are good."
+        and "B is less technical than A." through.
+    -   Now only the statements the model rewords lend it words.
+    -   Two attacks pin this.
+-   **`paths` topic (ADR-025):**
+    -   path type and surface, the unmatched and not-covered parts, and
+        the longest climb;
+    -   facts may carry a `term`, the words that name them. A new guard,
+        `term_problems`, keeps each value next to its own word, so
+        swapped path types or surfaces fail;
+    -   "hard" joined the judgement words.
+-   **Ten path attacks.** On the owner's reports: templates 47/47, and 0
+    of 643 attacks accepted.
+-   **Live, llama3.1:8b on the CPU, 7 path reports:**
+    -   English: 5/7 accepted at first. The rejections were correct: facts
+        cited but not stated.
+    -   German: 1/7 at first. The model wrote "6,40 km Wegen" for tracks,
+        losing the difference from footpaths (a correct rejection), and
+        "ohne Oberflächenbeschreibung", a correct wording the terms
+        lacked.
+    -   Changes: more German terms, and a fixed glossary in the prompt for
+        German answers that name categories ("tracks = Forstwege, …";
+        ALPHA's text, not user input).
+    -   After the changes: German 6/7 and English 6/7. The English
+        rejection was again a cited, unstated fact.
+    -   The model ran 100 % on the CPU (44 s per answer): Ollama's CUDA
+        error had come back (see the GPU note above).
+
 **Phase 8 is complete.** Explanations cover scenarios, the elevation
 check, the personal baseline, and comparisons. An explanation of a
 single track's analysis remains optional (MVP_ROADMAP.md).

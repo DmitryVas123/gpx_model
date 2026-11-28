@@ -12,10 +12,14 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** Phases 0–8 done (analysis, storage, comparison, scenarios,
-API and page, terrain models, personal speeds, explanations). Next: an
-offline map view (Phase 9) and path type and surface from OpenStreetMap
-(Phase 10); see [MVP_ROADMAP.md](MVP_ROADMAP.md).
+**Status:**
+-   Phases 0–9 are done: analysis, storage, comparison, scenarios, API
+    and page, terrain models, personal speeds, explanations, and an
+    offline map.
+-   Phase 10, path type and surface from OpenStreetMap, works on the
+    command line; the map colouring is still to come.
+
+See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -159,6 +163,22 @@ Attribution is printed with every result. For Copernicus: © DLR e.V. and
 ESA. For DGM1: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de,
 CC BY 4.0.
 
+### Path type and surface (OpenStreetMap)
+
+What the path is made of, as mapped by OpenStreetMap contributors: footpath,
+track, road, steps, and paved or unpaved surface, for the whole track and
+each climb section. It is descriptive, not a difficulty or safety rating.
+
+``` bash
+alpha get-osm                        # plan: areas around your tracks (nothing contacted)
+alpha get-osm --yes                  # smallest Geofabrik regions covering them, MD5-verified
+alpha get-osm --regions ID --yes     # or name Geofabrik regions yourself
+alpha paths 3 [--json]               # path type and surface along track 3
+```
+
+Geofabrik learns which regions are downloaded, never your tracks. Parts of
+a track outside the downloaded regions are reported as "not covered".
+
 ### Explanations in plain language
 
 ``` bash
@@ -166,6 +186,7 @@ alpha explain scenarios 1 --personal   # templates: instant, exact, no model nee
 alpha explain elevation 3 --dataset BY_DGM1
 alpha explain baseline
 alpha explain comparison 1 3           # track 3 against track 1
+alpha explain paths 3                  # path type and surface (after alpha get-osm)
 alpha explain baseline --llm           # reworded by a local model; every number checked
 ```
 
@@ -275,9 +296,15 @@ through `data/local/references.json` (git-ignored; format in
 
 ## Data
 
--   **No real GPX file is shared.** Planned routes and activities, the
-    database, terrain tiles, and the golden outputs derived from them all
-    live in `data/local/`, which is git-ignored.
+-   **No real GPX file is shared.** These all live in `data/local/`,
+    which is git-ignored:
+    -   planned routes and activities, and the database;
+    -   terrain tiles, the offline map (`map/`), and OpenStreetMap files
+        (`osm/`);
+    -   the golden outputs derived from them.
+
+    The map and OSM data cover only the areas around your tracks, and
+    are shared by all profiles.
 -   The only committed GPX files are the small synthetic fixtures in
     `tests/fixtures/`. `.gitignore` ignores every other `*.gpx`, so an
     export dropped anywhere in the repository stays private.

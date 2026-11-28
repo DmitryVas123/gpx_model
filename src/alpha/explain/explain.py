@@ -20,6 +20,7 @@ from alpha.explain.guards import (
     content_problems,
     pair_problems,
     provenance_problems,
+    term_problems,
     unit_problems,
 )
 from alpha.explain.templates import BOUNDARY, TOPICS, Statement
@@ -75,6 +76,19 @@ Every value in the draft must appear in your text; do not leave any out.
 one statement per draft sentence, citing the keys of the facts each statement uses."""
 
 
+# Fixed translations of named categories, so a model keeps them apart
+# ("tracks" must not become the generic "Wege"). ALPHA's own text, not user
+# input; only for languages in LANGUAGES.
+GLOSSARY = {
+    "German": (
+        "Keep these names, each next to its own value: tracks = Forstwege, "
+        "footpaths = Fußwege, roads = Straßen, steps = Treppen, cycle ways = "
+        "Radwege, other ways = andere Wege, paved = befestigt, unpaved = "
+        "unbefestigt, no surface mapped = ohne Angabe zur Oberfläche."
+    ),
+}
+
+
 def _user_prompt(facts: FactSet, draft: tuple[Statement, ...], language: str) -> str:
     fact_lines = "\n".join(
         f"- {f.key} = {f.display()} ({f.label}; {f.provenance})" for f in facts
@@ -83,9 +97,12 @@ def _user_prompt(facts: FactSet, draft: tuple[Statement, ...], language: str) ->
         f"{i + 1}. {s.text} [facts: {', '.join(s.facts) or 'none'}]"
         for i, s in enumerate(draft)
     )
+    named = any(f.term for f in facts)
+    glossary = GLOSSARY.get(language) if named else None
     return (
         f"Language of the answer: {language}.\n\n"
-        f"Facts:\n{fact_lines}\n\n"
+        + (f"Words: {glossary}\n\n" if glossary else "")
+        + f"Facts:\n{fact_lines}\n\n"
         f"Draft:\n{draft_lines}\n"
     )
 
@@ -148,11 +165,17 @@ def explain(
     if problems:
         return _fallback(template, [_describe(pr) for pr in problems])
     findings = (
-        content_problems([text for text, _ in statements], draft_text)
+        # Only the statements the model rewords may lend it words: a caveat
+        # such as "says nothing about conditions or technical difficulty"
+        # must not make "conditions" or "technical" acceptable.
+        content_problems(
+            [text for text, _ in statements], " ".join(st.text for st in main)
+        )
         + unit_problems(statements, facts, draft_text)
         + anchor_problems(statements, facts)
         + provenance_problems(statements, facts)
         + pair_problems(statements, facts)
+        + term_problems(statements, facts)
     )
     if findings:
         return _fallback(

@@ -776,9 +776,188 @@ def comparison(report: dict[str, Any]) -> Draft:
     return f, tuple(out)
 
 
+# --- path type and surface (ADR-025) -----------------------------------------------
+
+# Category / surface group -> (words in the template, regex of words that name
+# it in English and German, for guards.term_problems).
+PATH_WORDS: dict[str, tuple[str, str]] = {
+    "path": (
+        "footpaths",
+        r"foot ?paths?|paths?|trails?|Fu(?:ß|ss)wege?n?|Pfade?n?|Wanderwege?n?",
+    ),
+    "track": (
+        "tracks",
+        r"tracks?|forest roads?|Forstwege?n?|Fahrwege?n?|Wirtschaftswege?n?|"
+        r"Feldwege?n?|Waldwege?n?|Schotterwege?n?",
+    ),
+    "road": ("roads", r"roads?|streets?|Stra(?:ß|ss)en?"),
+    "steps": ("steps", r"steps|stairs|Stufen|Treppen?"),
+    "cycleway": ("cycle ways", r"cycle ?ways?|Radwege?n?"),
+    "other": ("other ways", r"other ways?|andere Wege?n?|sonstige Wege?n?"),
+}
+SURFACE_WORDS: dict[str, tuple[str, str]] = {
+    "paved": ("paved", r"paved|befestigt\w*|asphalt\w*"),
+    "unpaved": ("unpaved", r"unpaved|unbefestigt\w*"),
+    "unknown": (
+        "no surface mapped",
+        r"no surface(?: mapped)?|unknown|unbekannt\w*|"
+        r"ohne (?:Angabe\w*(?: zur Oberfl(?:ä|ae)che)?|Oberfl(?:ä|ae)che\w*|Belag\w*)",
+    ),
+}
+PATHS_CAVEAT = (
+    "This is what OpenStreetMap contributors have mapped, which can be "
+    "incomplete or out of date. Path type and surface describe the way; they "
+    "are not a rating of how hard or how safe it is."
+)
+
+
+def paths(report: dict[str, Any]) -> Draft:
+    f = FactSet()
+    out: list[Statement] = []
+    t = report["total"]
+    tot = f.add("paths.total", "length of the track", t["total_m"], "km", "calculated")
+    on = f.add(
+        "paths.matched", "distance on mapped ways", t["matched_m"], "km", "calculated"
+    )
+    assert tot and on
+    out.append(
+        _say(
+            f"Of the track's {f.show(tot)}, {f.show(on)} follow ways mapped in "
+            "OpenStreetMap.",
+            tot,
+            on,
+        )
+    )
+    if t["unmatched_m"] > 0:
+        off = f.add(
+            "paths.unmatched",
+            "distance with no mapped way near",
+            t["unmatched_m"],
+            "km",
+            "calculated",
+        )
+        limit = f.add(
+            "paths.limit",
+            "matching distance",
+            report["params"]["max_distance_m"],
+            "m",
+            "label",
+        )
+        assert off and limit
+        out.append(
+            _say(
+                f"For {f.show(off)}, no mapped way lies within {f.show(limit)} of "
+                "the track: off-trail, or a way missing from the map.",
+                off,
+                limit,
+            )
+        )
+    if t["not_covered_m"] > 0:
+        outside = f.add(
+            "paths.not_covered",
+            "distance outside the map data read",
+            t["not_covered_m"],
+            "km",
+            "calculated",
+        )
+        assert outside
+        out.append(
+            _say(f"{f.show(outside)} lie outside the map data that was read.", outside)
+        )
+
+    types = []
+    for category, metres in t["by_category_m"].items():
+        word, term = PATH_WORDS.get(category, PATH_WORDS["other"])
+        k = f.add(
+            f"type.{category}",
+            f"distance on {word}",
+            metres,
+            "km",
+            "calculated",
+            term=term,
+        )
+        if k:
+            types.append((word, k))
+    if types:
+        out.append(
+            _say(
+                "By type of way: "
+                + ", ".join(f"{word} {f.show(k)}" for word, k in types)
+                + ".",
+                *(k for _, k in types),
+            )
+        )
+    surfaces = []
+    for group, metres in t["by_surface_group_m"].items():
+        word, term = SURFACE_WORDS.get(group, SURFACE_WORDS["unknown"])
+        k = f.add(
+            f"surface.{group}",
+            f"distance {word}",
+            metres,
+            "km",
+            "calculated",
+            term=term,
+        )
+        if k:
+            surfaces.append((word, k))
+    if surfaces:
+        out.append(
+            _say(
+                "By surface: "
+                + ", ".join(f"{word} {f.show(k)}" for word, k in surfaces)
+                + ".",
+                *(k for _, k in surfaces),
+            )
+        )
+
+    climbs = [
+        c
+        for c in report["climb_sections"]
+        if c["direction"] == "up" and c["paths"]["by_category_m"]
+    ]
+    if climbs:
+        c = max(climbs, key=lambda x: x["end_distance_m"] - x["start_distance_m"])
+        category, metres = next(iter(c["paths"]["by_category_m"].items()))
+        word, _ = PATH_WORDS.get(category, PATH_WORDS["other"])
+        start = f.add(
+            "climb.from",
+            "where the longest climb starts",
+            c["start_distance_m"],
+            "km",
+            "calculated",
+        )
+        end = f.add(
+            "climb.to",
+            "where the longest climb ends",
+            c["end_distance_m"],
+            "km",
+            "calculated",
+        )
+        main = f.add(
+            "climb.main",
+            f"distance on {word} in the longest climb",
+            metres,
+            "km",
+            "calculated",
+        )
+        assert start and end and main
+        out.append(
+            _say(
+                f"The longest climb, from {f.show(start)} to {f.show(end)} along "
+                f"the track, is mostly on {word} ({f.show(main)}).",
+                start,
+                end,
+                main,
+            )
+        )
+    out.append(_caveat(PATHS_CAVEAT))
+    return f, tuple(out)
+
+
 TOPICS: dict[str, Callable[[dict[str, Any]], Draft]] = {
     "scenarios": scenarios,
     "elevation": elevation,
     "baseline": baseline,
     "comparison": comparison,
+    "paths": paths,
 }

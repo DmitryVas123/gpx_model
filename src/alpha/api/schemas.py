@@ -617,7 +617,7 @@ class ExplanationFact(Strict):
 
 class Explanation(Strict):
     format_version: str
-    topic: Literal["scenarios", "elevation", "baseline", "comparison"]
+    topic: Literal["scenarios", "elevation", "baseline", "comparison", "paths"]
     source: Literal["template", "model"]
     model: str | None
     statements: list[ExplanationStatement]
@@ -651,3 +651,56 @@ class MapInfo(Strict):
     basemap: bool = Field(description="an offline basemap file is present")
     attribution: str
     build: str | None = Field(description="Protomaps build the file was cut from")
+
+
+class PathSummary(Strict):
+    total_m: float
+    matched_m: float
+    unmatched_m: float
+    not_covered_m: float
+    by_category_m: dict[str, float]
+    by_surface_group_m: dict[str, float]
+    by_surface_m: dict[str, float]
+
+
+class PathRegion(Strict):
+    id: str
+    name: str
+
+
+class PathSource(Strict):
+    data: Literal["OpenStreetMap"]
+    attribution: str | None
+    regions: list[PathRegion]
+    created_utc: str | None
+
+
+class PathSection(Strict):
+    direction: str
+    start_distance_m: float
+    end_distance_m: float
+    paths: PathSummary
+
+
+class PathBin(Strict):
+    start_distance_m: float
+    end_distance_m: float
+    status: Literal["matched", "unmatched", "not_covered"]
+    category: str | None
+    highway: str | None
+    surface: str | None
+    tracktype: str | None
+
+
+class TrackPaths(Strict):
+    """Path type and surface as mapped in OpenStreetMap (ADR-025)."""
+
+    format_version: str
+    track: StoredRef
+    provenance: Literal["as mapped"]
+    source: PathSource
+    params: dict[str, float]
+    note: str
+    total: PathSummary
+    climb_sections: list[PathSection]
+    bins: list[PathBin]

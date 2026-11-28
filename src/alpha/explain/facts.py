@@ -26,6 +26,10 @@ class Fact:
     value: float | str
     unit: Unit
     provenance: Provenance
+    # Words that name this value in a sentence (a regex, English and German),
+    # when several values of one kind share a statement: "tracks 3.80 km,
+    # footpaths 3.38 km". guards.term_problems keeps each value with its word.
+    term: str | None = None
 
     def display(self) -> str:
         v = self.value
@@ -92,13 +96,14 @@ class FactSet:
         value: Any,
         unit: Unit,
         provenance: Provenance,
+        term: str | None = None,
     ) -> str | None:
         """Add a fact unless the value is missing; returns the key if added."""
         if value is None or (isinstance(value, float) and math.isnan(value)):
             return None
         if unit != "text" and not isinstance(value, int | float):
             raise TypeError(f"fact {key}: {value!r} is not numeric")
-        self._facts[key] = Fact(key, label, value, unit, provenance)
+        self._facts[key] = Fact(key, label, value, unit, provenance, term)
         return key
 
     def __getitem__(self, key: str) -> Fact:

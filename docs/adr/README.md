@@ -28,6 +28,7 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [022](022-offline-map-and-track-geometry.md) | Offline map: vendored MapLibre, local basemap file, coordinates for the page only | 9 | Accepted |
 | [023](023-basemap-extract.md) | Basemap cut from a Protomaps build with range requests, around the tracks | 9 | Accepted |
 | [024](024-misspecification-study.md) | Speed models under misspecification: where they fail (steep extrapolation, fatigue) | 7 | Accepted (findings) |
+| [025](025-osm-path-type-and-surface.md) | Path type and surface from a local OpenStreetMap extract, no difficulty tags | 10 | Accepted |
 
 Numbers not in the table were reserved during planning and never
 written:

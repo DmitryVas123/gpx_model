@@ -19,6 +19,9 @@ come from the report. These guards cover what numbers alone cannot:
 -   **pairs** (comparisons): a value of track A or B must stand after its
     own letter, and a difference must keep its direction ("less" stays
     "less"), so swapped tracks or a flipped difference fail.
+-   **terms:** where several values of one kind share a statement (path
+    types, surfaces), each must stand next to its own word, consistently
+    before or after, so swapped values fail.
 
 All rules are deterministic and work on a statement's text and its cited
 facts. They can still be fooled by text that is wrong in meaning but uses
@@ -44,7 +47,7 @@ _CONTENT = re.compile(
     r"technical\w*|exposed|exposure|scrambl\w*|beginners?|experienced|"
     r"fit enough|worry|manageable|doable|enjoy\w*|"
     # judgements between routes (comparisons invite them)
-    r"easier|easiest|harder|hardest|tougher|toughest|demanding|strenuous|"
+    r"hard|easier|easiest|harder|hardest|tougher|toughest|demanding|strenuous|"
     r"better|worse|best|worst|prefer\w*|choice|choose|"
     # conditions
     r"conditions?|summer|winter|spring|autumn|seasons?|dark|night|"
@@ -448,4 +451,56 @@ def pair_problems(
                         f"{direction.value}, not the opposite",
                     )
                 )
+    return found
+
+
+# --- terms (several values of one kind in one statement) -----------------------
+
+
+def term_problems(
+    statements: list[tuple[str, tuple[str, ...]]], facts: FactSet
+) -> list[Finding]:
+    """Each number stating a cited fact with a ``term`` must have that term as
+    its nearest named neighbour: all values after their terms ("tracks
+    3.80 km") or all before ("3.80 km of tracks"). Numbers that state two
+    cited facts are ambiguous and skipped."""
+    found: list[Finding] = []
+    for i, (text, keys) in enumerate(statements):
+        cited = [facts[k] for k in keys if k in facts and facts[k].unit != "text"]
+        termed = [f for f in cited if f.term]
+        if len(termed) < 2:
+            continue
+        names = sorted(
+            (m.start(), m.end(), f.key)
+            for f in termed
+            for m in re.finditer(rf"\b(?:{f.term})\b", text, re.IGNORECASE)
+        )
+        values: list[tuple[str, str, str | None, str | None]] = []
+        for num in _SPAN.finditer(text):
+            owners = [f for f in cited if _matches(num.group(0), f)]
+            if len(owners) != 1 or not owners[0].term:
+                continue
+            before = [k for _, e, k in names if e <= num.start()]
+            after = [k for s0, _, k in names if s0 >= num.end()]
+            values.append(
+                (
+                    num.group(0).strip(),
+                    owners[0].key,
+                    before[-1] if before else None,
+                    after[0] if after else None,
+                )
+            )
+        if values and not (
+            all(b == want for _, want, b, _ in values)
+            or all(a == want for _, want, _, a in values)
+        ):
+            for number, want, b, _ in values:
+                if b != want:
+                    found.append(
+                        Finding(
+                            i,
+                            f"'{number}' is the {facts[want].label} but is not "
+                            "written next to its own word",
+                        )
+                    )
     return found
