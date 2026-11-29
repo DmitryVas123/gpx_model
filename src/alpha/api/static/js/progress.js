@@ -3,7 +3,7 @@
 // them and states no trend.
 
 import { api, state } from "./api.js";
-import { el, hm, km, metres, metric, showError, svgEl, table } from "./dom.js";
+import { el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
 import { t } from "./i18n.js";
 
 const EFFORT_COLOURS = { easy: "--e-easy", normal: "--e-normal", hard: "--e-hard" };
@@ -89,7 +89,7 @@ function speedChart(r) {
   for (let v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": "0.5" }));
     const label = svgEl("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" });
-    label.textContent = "x" + v.toFixed(2); svg.append(label);
+    label.textContent = "x" + num(v, 2); svg.append(label);
   }
   const months = monthStarts(t0, t1);
   const every = Math.max(1, Math.ceil(months.length / 8));
@@ -121,7 +121,7 @@ function speedChart(r) {
       fill: a.in_fit ? colour : "var(--panel)", stroke: colour, "stroke-width": "2" });
     const title = svgEl("title");
     title.textContent = `#${a.track_id} ${a.name || t("(unnamed)")}, ${a.started_at_utc.slice(0, 10)}: `
-      + `x${a.speed_factor.toFixed(2)} (${t(a.effort || "not stated")}${a.in_fit ? ", " + t("in the fit") : ""})`;
+      + `x${num(a.speed_factor, 2)} (${t(a.effort || "not stated")}${a.in_fit ? ", " + t("in the fit") : ""})`;
     dot.append(title); link.append(dot); svg.append(link);
   }
   box.append(svg, legend(r));
@@ -152,8 +152,8 @@ function legend(r) {
   const band = fit.single_activity_interval_95;
   const text = fit.speed_multiplier != null && band
     ? t("Band: your fitted factor x{k} ({effort} efforts, {n} routes); shaded: x{lo}–x{hi}, the 95 % range for one new hike.",
-      { k: fit.speed_multiplier.toFixed(2), effort: t(fit.effort), n: fit.n_routes,
-        lo: band[0].toFixed(2), hi: band[1].toFixed(2) })
+      { k: num(fit.speed_multiplier, 2), effort: t(fit.effort), n: fit.n_routes,
+        lo: num(band[0], 2), hi: num(band[1], 2) })
     : t("No band: the personal model is not fitted ({n} routes with {effort} efforts).",
       { n: fit.n_routes, effort: t(fit.effort) });
   return el("div", {}, el("div", { class: "legend" }, ...items), el("p", { class: "muted" }, text));
@@ -173,7 +173,7 @@ function bests(r) {
     if (b.climb) {
       card.append(el("div", { class: "muted", style: "font-size:12px" }, t("{gain} in {time}, km {from}–{to}, stops included", {
         gain: metres(b.climb.gain_m), time: hm(b.climb.elapsed_s),
-        from: (b.climb.start_distance_m / 1000).toFixed(2), to: (b.climb.end_distance_m / 1000).toFixed(2) })));
+        from: num((b.climb.start_distance_m / 1000), 2), to: num((b.climb.end_distance_m / 1000), 2) })));
     }
     return card;
   }));
@@ -261,5 +261,5 @@ function repeated(r) {
         el("td", {}, el("a", { href: `#/track/${a.track_id}/overview` }, `#${a.track_id} ${a.name || t("(unnamed)")}`)),
         el("td", {}, a.started_at_utc ? a.started_at_utc.slice(0, 10) : t("undated")),
         el("td", { class: "num" }, hm(a.moving_time_s)),
-        el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + a.speed_factor.toFixed(2)))))))));
+        el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2)))))))));
 }

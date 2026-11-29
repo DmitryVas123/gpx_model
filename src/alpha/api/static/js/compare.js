@@ -2,7 +2,7 @@
 // #/compare/A/B, so a plan and its activity can be linked from the details.
 
 import { api, elevationQuery, state } from "./api.js";
-import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName } from "./dom.js";
+import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
 import { mapFailed, mapModule } from "./detail.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
@@ -45,7 +45,7 @@ async function compare(out, a, b) {
     c.metrics.map((m) => {
       const [label, fmt] = METRIC_LABELS[m.metric];
       return el("tr", {}, el("td", {}, t(label)), el("td", { class: "num" }, fmt(m.a)), el("td", { class: "num" }, fmt(m.b)),
-        el("td", { class: "num" }, signed(m.delta, fmt)), el("td", { class: "num" }, m.ratio == null ? "–" : m.ratio.toFixed(2)),
+        el("td", { class: "num" }, signed(m.delta, fmt)), el("td", { class: "num" }, m.ratio == null ? "–" : num(m.ratio, 2)),
         el("td", { class: "warn" }, m.material ? t("large difference") : ""));
     }));
   const bands = table([[t("Gradient band")], ["A", true], ["B", true], ["B − A", true]],

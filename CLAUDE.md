@@ -75,7 +75,8 @@ in MVP_ROADMAP.md.
     and loads no external resources: map libraries and fonts are vendored
     in `api/static/vendor/` through `scripts/vendor_map_assets.py`
     (pinned, hash-checked). No framework and no build step; every text
-    goes through `t()` in `js/i18n.js`.
+    goes through `t()` in `js/i18n.js`, and a new text needs its German
+    entry in `js/i18n-de.js` (`tests/integration/test_page_i18n.py`).
 -   Coordinates leave the backend only through `GET /tracks/{id}/geometry`
     for the local map (ADR-022). Never add them to another report, CLI
     output, log, explanation, or prompt.

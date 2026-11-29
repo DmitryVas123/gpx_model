@@ -7,6 +7,7 @@
 // through textContent; no HTML is built from it.
 
 import * as maplibregl from "./vendor/maplibre-gl/maplibre-gl.mjs";
+import { currentLanguage, t } from "./js/i18n.js";
 
 const { pmtiles, basemaps } = window; // classic scripts loaded before this module
 
@@ -44,7 +45,7 @@ async function style() {
     sources: {
       protomaps: { type: "vector", url: `pmtiles://${BASEMAP}`, attribution: i.attribution },
     },
-    layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: "de" }),
+    layers: basemaps.layers("protomaps", basemaps.namedFlavor("light"), { lang: currentLanguage() }),
   };
 }
 
@@ -128,7 +129,7 @@ async function createMap(container, note, geometry) {
   await new Promise((resolve, reject) => {
     map.once("load", resolve);
     map.once("error", (e) => { if (!map.loaded()) reject(e.error || e); });
-  }).catch((e) => { note.textContent = `Map error: ${e.message || e}`; throw e; });
+  }).catch((e) => { note.textContent = t("Map error: ") + (e.message || e); throw e; });
   return map;
 }
 
@@ -139,7 +140,7 @@ function addLine(map, id, data, width) {
 }
 
 let current = null; // { map, geometry, marker, note }
-const GRADIENT_NOTE = "Track coloured by gradient, as in the profile below.";
+const GRADIENT_NOTE = () => t("Track coloured by gradient, as in the profile below.");
 
 // The track of the detail view, coloured like the profile strip. onHover(d)
 // is called with the distance under the pointer, or null.
@@ -147,9 +148,9 @@ export async function showTrack(container, note, trackId, bins, onHover) {
   current?.map.remove();
   current = null;
   const response = await fetch(`/tracks/${trackId}/geometry`);
-  if (!response.ok) { note.textContent = "Map: the track geometry could not be loaded."; return; }
+  if (!response.ok) { note.textContent = t("Map: the track geometry could not be loaded."); return; }
   const geometry = await response.json();
-  if (!geometry.bbox_deg) { note.textContent = "Map: this track has no points."; return; }
+  if (!geometry.bbox_deg) { note.textContent = t("Map: this track has no points."); return; }
   const map = await createMap(container, note, geometry);
   addLine(map, "track", coloured(geometry, bins, (b) => bandColor(b.gradient_percent)), 4);
   const marker = new maplibregl.Marker({ color: css("--accent") });
@@ -157,13 +158,13 @@ export async function showTrack(container, note, trackId, bins, onHover) {
   map.on("mousemove", "track", (e) => onHover(nearestDistance(geometry, e.lngLat)));
   map.on("mouseleave", "track", () => onHover(null));
   map.on("mouseenter", "track", () => { map.getCanvas().style.cursor = "crosshair"; });
-  note.textContent = GRADIENT_NOTE + (await basemapNote());
+  note.textContent = GRADIENT_NOTE() + (await basemapNote());
 }
 
 async function basemapNote() {
   return (await mapInfo()).basemap
-    ? " Map: offline file."
-    : " No offline basemap yet: the background is plain (see 'alpha get-map').";
+    ? " " + t("Map: offline file.")
+    : " " + t("No offline basemap yet: the background is plain (see 'alpha get-map').");
 }
 
 // Recolour the current track. bins = null goes back to the gradient of the
@@ -175,7 +176,7 @@ export async function colourTrack(bins, varOf, text) {
     ? coloured(current.geometry, bins, (b) => css(varOf(b)))
     : coloured(current.geometry, current.bins, (b) => bandColor(b.gradient_percent));
   current.map.getSource("track").setData(data);
-  current.note.textContent = (bins ? text : GRADIENT_NOTE) + (await basemapNote());
+  current.note.textContent = (bins ? text : GRADIENT_NOTE()) + (await basemapNote());
   return true;
 }
 
@@ -192,11 +193,11 @@ export async function showComparison(container, note, a, b) {
     const r = await fetch(`/tracks/${id}/geometry`);
     return r.ok ? r.json() : null;
   }));
-  if (!ga?.bbox_deg || !gb?.bbox_deg) { note.textContent = "Map: a track geometry could not be loaded."; return; }
+  if (!ga?.bbox_deg || !gb?.bbox_deg) { note.textContent = t("Map: a track geometry could not be loaded."); return; }
   const bbox = [Math.min(ga.bbox_deg[0], gb.bbox_deg[0]), Math.min(ga.bbox_deg[1], gb.bbox_deg[1]),
     Math.max(ga.bbox_deg[2], gb.bbox_deg[2]), Math.max(ga.bbox_deg[3], gb.bbox_deg[3])];
   const map = await createMap(container, note, { bbox_deg: bbox });
   addLine(map, "a", lineOf(ga, css("--muted")), 6);
   addLine(map, "b", lineOf(gb, css("--accent")), 3);
-  note.textContent = `Grey: A (#${a}); blue: B (#${b}).`;
+  note.textContent = t("Grey: A (#{a}); blue: B (#{b}).", { a, b });
 }

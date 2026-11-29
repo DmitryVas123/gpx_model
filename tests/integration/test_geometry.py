@@ -249,3 +249,7 @@ def test_page_files_are_served(client: TestClient) -> None:
         assert response.status_code == 200, url
         if path.suffix == ".js":
             assert response.headers["content-type"].startswith("text/javascript"), url
+        assert response.headers["cache-control"] == "no-cache", url  # no stale modules
+    vendor = client.get("/static/vendor/maplibre-gl/maplibre-gl.mjs")
+    assert "cache-control" not in vendor.headers
+    assert client.get("/").headers["cache-control"] == "no-cache"

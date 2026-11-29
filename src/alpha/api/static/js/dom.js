@@ -1,7 +1,7 @@
 // Building blocks for the page. Every value from the server is inserted as
 // text (textContent): track names come from GPX files and are untrusted.
 
-import { t } from "./i18n.js";
+import { currentLanguage, t } from "./i18n.js";
 
 export const $ = (id) => document.getElementById(id);
 
@@ -37,7 +37,13 @@ export function showError(container, error) {
 export const loading = () => el("p", { class: "muted" }, t("Loading…"));
 
 // --- numbers -------------------------------------------------------------------------
-export const km = (m) => (m == null ? t("unknown") : (m / 1000).toFixed(2) + " km");
+// Decimal comma in German; never thousands separators (they read as decimals).
+export function num(v, digits, minDigits = digits) {
+  return new Intl.NumberFormat(currentLanguage() === "de" ? "de-DE" : "en-GB", {
+    minimumFractionDigits: minDigits, maximumFractionDigits: digits, useGrouping: false,
+  }).format(v);
+}
+export const km = (m) => (m == null ? t("unknown") : num((m / 1000), 2) + " km");
 export const metres = (m) => (m == null ? t("unknown") : Math.round(m) + " m");
 export function hm(s) {
   if (s == null) return t("unknown");

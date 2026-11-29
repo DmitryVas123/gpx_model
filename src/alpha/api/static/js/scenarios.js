@@ -1,7 +1,7 @@
 // Duration scenarios for the selected track (Phase 4; personal: ADR-019).
 
 import { api, state } from "./api.js";
-import { button, el, hm, km, metres, seriesNote, showError, table } from "./dom.js";
+import { button, el, hm, km, metres, seriesNote, showError, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -52,7 +52,7 @@ async function estimate(out, id) {
   const a = s.assumptions;
   const rows = s.scenarios.map((sc) => {
     const b = sc.breakdown_s;
-    return el("tr", {}, el("td", { class: "estimated" }, sc.label), el("td", { class: "num" }, "×" + sc.speed_multiplier),
+    return el("tr", {}, el("td", { class: "estimated" }, sc.label), el("td", { class: "num" }, "×" + num(sc.speed_multiplier, 2, 0)),
       el("td", { class: "num" }, hm(b.horizontal)), el("td", { class: "num" }, hm(b.vertical)),
       el("td", { class: "num" }, hm(b.moving)), el("td", { class: "num" }, hm(b.break + b.delay)),
       el("td", { class: "num estimated" }, hm(sc.estimated_duration_s)));
@@ -61,7 +61,7 @@ async function estimate(out, id) {
     el("p", {}, t("Method {name} v{version}. Assumptions ({source}{label}): {h} km/h, {up} m/h up, {down} m/h down, "
       + "breaks {breaks}. Inputs (calculated): {distance}, +{ascent}, −{descent}.", {
       name: s.method.name, version: s.method.version, source: a.source, label: a.label ? ": " + a.label : "",
-      h: a.horizontal_speed_m_h / 1000, up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
+      h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
       distance: km(s.inputs.distance_m), ascent: metres(s.inputs.ascent_m), descent: metres(s.inputs.descent_m) })),
     table([[t("Scenario")], [t("Speed"), true], [t("Horizontal"), true], [t("Vertical"), true], [t("Moving"), true],
       [t("Breaks + delay"), true], [t("Total"), true]], rows),
@@ -80,7 +80,7 @@ async function estimate(out, id) {
         id: o.track_id, name: o.name || t("(unnamed)"), relation: o.relation,
         moving: hm(o.moving_time_s), elapsed: hm(o.elapsed_time_s) })
       + (o.implied_speed_multiplier == null ? "" : t(" — matches at ×{m} speed on its own route (one activity, not a personal model)",
-        { m: o.implied_speed_multiplier.toFixed(2) }))))));
+        { m: num(o.implied_speed_multiplier, 2) }))))));
   }
   parts.push(el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...s.uncertainty_notes.map((n) => el("li", {}, n))),
     seriesNote(s.elevation_series));

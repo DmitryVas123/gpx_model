@@ -145,7 +145,7 @@ gpx_model/
 │           ├── app.css            # styles, colour tokens (light and dark)
 │           ├── map.js             # map module (MapLibre), ADR-022
 │           ├── js/                # ES modules, no build step:
-│           │                      #   main (router), api (state), dom, i18n,
+│           │                      #   main (router), api (state), dom, i18n, i18n-de,
 │           │                      #   tracks (list), detail (tabs), profile,
 │           │                      #   paths, dem, scenarios, compare, explain,
 │           │                      #   progress (charts), views

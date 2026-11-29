@@ -4,7 +4,7 @@
 // and send nothing.
 
 import { api, state, trackItem } from "./api.js";
-import { button, el, km, metres, seriesNote, table } from "./dom.js";
+import { button, el, km, metres, seriesNote, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -59,8 +59,8 @@ async function enrich(id, ds, block, onChanged) {
 
 function demCheck(d) {
   const c = d.comparison;
-  const signedM = (v) => (v == null ? t("unknown") : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " m");
-  const at = (m) => (m == null ? "?" : (m / 1000).toFixed(2));
+  const signedM = (v) => (v == null ? t("unknown") : (v >= 0 ? "+" : "−") + num(Math.abs(v), 1) + " m");
+  const at = (m) => (m == null ? "?" : num((m / 1000), 2));
   const values = table([[""], [t("recorded"), true], [t("DEM"), true]], [
     el("tr", {}, el("td", {}, t("Ascent")), el("td", { class: "num" }, metres(c.ascent_recorded_m)),
       el("td", { class: "num" }, metres(c.ascent_dem_m))),
@@ -73,14 +73,14 @@ function demCheck(d) {
       { std: metres(c.std_difference_m), p95: metres(c.p95_abs_difference_m) })),
     el("li", {}, t("largest: {v} at km {at}", { v: metres(c.max_abs_difference_m), at: at(c.max_abs_difference_at_m) })),
     el("li", {}, t("{n} points compared, {share} % with DEM",
-      { n: c.compared_points, share: (100 * (c.reference_coverage || 0)).toFixed(0) })));
+      { n: c.compared_points, share: num((100 * (c.reference_coverage || 0)), 0) })));
   if (c.drift) {
     const dr = c.drift;
     diff.append(el("li", {}, t("drift (smoothed over {w} m): {start} at start, {end} at end, range {range} "
       + "(min {min} at km {minAt}, max {max} at km {maxAt})", {
       w: dr.window_m, start: signedM(dr.start_m), end: signedM(dr.end_m), range: metres(dr.range_m),
-      min: signedM(dr.min_m), minAt: (dr.min_at_m / 1000).toFixed(1),
-      max: signedM(dr.max_m), maxAt: (dr.max_at_m / 1000).toFixed(1) })));
+      min: signedM(dr.min_m), minAt: num((dr.min_at_m / 1000), 1),
+      max: signedM(dr.max_m), maxAt: num((dr.max_at_m / 1000), 1) })));
   }
   const surfaceNote = d.elevation_series.surface === "surface"
     ? t(" (against a surface model, forest can cause part of this)") : "";
@@ -109,6 +109,6 @@ function slopeSection(d) {
     table([[t("Terrain slope")], [t("Distance"), true], [t("Share"), true]], rows),
     el("p", { class: "muted" }, s.median_deg == null ? "" : t("median {median}°, 90 % below {p90}°, steepest {max}° at km {at}",
       { median: Math.round(s.median_deg), p90: Math.round(s.p90_deg), max: Math.round(s.max_deg),
-        at: (s.max_at_m / 1000).toFixed(2) })
+        at: num((s.max_at_m / 1000), 2) })
       + (s.unknown_m ? t("; unknown on {d}", { d: km(s.unknown_m) }) : "")));
 }

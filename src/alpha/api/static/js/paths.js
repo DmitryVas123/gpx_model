@@ -4,7 +4,7 @@
 // tables, never from server data.
 
 import { api, elevationQuery, state } from "./api.js";
-import { el, km, metres, pct, showError, signed, table } from "./dom.js";
+import { el, km, metres, pct, showError, signed, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -76,11 +76,11 @@ export function climbTable(climbs, paths) {
     const pathCells = paths ? [el("td", {}, p ? top(shares(p.paths, PATH_TYPES), p.paths.total_m) : "–"),
       el("td", {}, p ? top(shares(p.paths, SURFACES), p.paths.total_m) : "–")] : [];
     return el("tr", {}, el("td", {}, t(c.direction)),
-      el("td", { class: "num" }, (c.start_distance_m / 1000).toFixed(2)),
+      el("td", { class: "num" }, num((c.start_distance_m / 1000), 2)),
       el("td", { class: "num" }, km(c.end_distance_m - c.start_distance_m)),
       el("td", { class: "num" }, (c.direction === "up" ? "+" : "−") + metres(c.elevation_change_m)),
-      el("td", { class: "num" }, c.mean_gradient_percent.toFixed(0) + " %"),
-      el("td", { class: "num" }, c.max_bin_gradient_percent.toFixed(0) + " %"), ...pathCells);
+      el("td", { class: "num" }, num(c.mean_gradient_percent, 0) + " %"),
+      el("td", { class: "num" }, num(c.max_bin_gradient_percent, 0) + " %"), ...pathCells);
   });
   if (!climbs.length) rows.push(el("tr", {}, el("td", { colspan: String(headers.length), class: "muted" }, t("none"))));
   return el("div", { class: "scroll" }, table(headers, rows));

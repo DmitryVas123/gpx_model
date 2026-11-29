@@ -235,7 +235,13 @@ The page can:
 -   estimate durations with standard or personal speeds;
 -   show the terrain-model check, adding terrain data after a
     confirmation;
--   explain results, including a comparison.
+-   explain results, including a comparison;
+-   show your progress: speed factor by date, months, repeated routes,
+    and personal bests.
+
+The page is in English or German (switch in the header, or `?lang=de` in
+the address). ALPHA's own notes and warnings stay English; explanations
+are reworded in German by the local model.
 
 It loads nothing from the internet: the map library and fonts are part
 of ALPHA (`scripts/vendor_map_assets.py` recreates them from pinned

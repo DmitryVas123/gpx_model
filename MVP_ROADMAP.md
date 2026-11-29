@@ -23,7 +23,7 @@
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
-| 11 Page redesign and progress view | in progress (11.1, 11.3 done; 11.4 built, browser check pending) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | 026 |
+| 11 Page redesign and progress view | in progress (11.1, 11.3, 11.4 done; 11.2 built, browser check pending; 11.5 next) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | 026 |
 
 Versions: algorithm `0.3.0`, report format `18`, database schema `4`.
 The test suite has about 1,230 tests, including architecture rules,
@@ -406,6 +406,15 @@ framework and no build step.
     routes as tables; left-out activities and notes. Effort colours are
     tokens in `app.css` (light and dark). Checked in headless Edge on the
     owner's data, the `dev` profile, and a demo with a repeated route.
+    Browser check passed.
+-   **11.2 built (2026-11-29):** German for the whole page: 225 texts in
+    `js/i18n-de.js`, checked by `test_page_i18n.py` (every key used,
+    same placeholders, nothing stale); a switch in the header and
+    `?lang=de`; decimal commas through `num()`; the map's notes and its
+    place names follow the language; explanations ask the model for the
+    page language. ALPHA's own notes, warnings, and caveats stay English
+    (server texts). Page files are sent with `Cache-Control: no-cache`,
+    so an update never runs stale modules.
 -   **Exit criteria:** every feature of the old page is reachable without
     long scrolling; the progress view works on the owner's data and on
     the synthetic `dev` profile; browser checks by the owner after 11.1,

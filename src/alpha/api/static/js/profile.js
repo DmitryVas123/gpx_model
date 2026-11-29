@@ -2,7 +2,7 @@
 // over the profile calls onHover(distance or null); the returned function
 // moves the profile's cursor from the map.
 
-import { el, km, metres, svgEl } from "./dom.js";
+import { el, km, metres, svgEl, num } from "./dom.js";
 import { t } from "./i18n.js";
 
 export const BANDS = [
@@ -38,8 +38,8 @@ export function renderProfile(box, legend, analysis, onHover) {
     const rect = svgEl("rect", { x: x(b.start_distance_m), y: base + 4, height: strip,
       width: Math.max(0.5, x(b.end_distance_m) - x(b.start_distance_m)), fill: bandColor(b.gradient_percent) });
     const title = svgEl("title");
-    title.textContent = `km ${(b.start_distance_m / 1000).toFixed(2)}: `
-      + (b.gradient_percent == null ? t("unknown") : b.gradient_percent.toFixed(0) + " %");
+    title.textContent = `km ${num((b.start_distance_m / 1000), 2)}: `
+      + (b.gradient_percent == null ? t("unknown") : num(b.gradient_percent, 0) + " %");
     rect.append(title); svg.append(rect);
   }
   const ticks = 5;
@@ -52,7 +52,7 @@ export function renderProfile(box, legend, analysis, onHover) {
   const step = total > 20000 ? 5000 : total > 5000 ? 1000 : 500;
   for (let d = 0; d <= total; d += step) {
     const label = svgEl("text", { x: x(d), y: H - 6, "text-anchor": "middle" });
-    label.textContent = (d / 1000) + " km"; svg.append(label);
+    label.textContent = num(d / 1000, 1, 0) + " km"; svg.append(label);
   }
   const cursor = svgEl("line", { y1: T, y2: base, stroke: "var(--text)", "stroke-width": "1", visibility: "hidden" });
   svg.append(cursor);

@@ -8,7 +8,7 @@ import { api, loadDemInfo, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
 import { renderCompare } from "./compare.js";
 import { invalidateDetail, renderDetail } from "./detail.js";
-import { t } from "./i18n.js";
+import { LANGUAGE_NAMES, currentLanguage, languages, setLanguage, t } from "./i18n.js";
 import { renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
@@ -114,6 +114,12 @@ $("files").addEventListener("change", async (event) => {
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
 });
+
+// Language: the page is rebuilt in the new language (a reload keeps the address).
+const languageSelect = $("language");
+languageSelect.replaceChildren(...languages().map((code) => el("option", { value: code }, LANGUAGE_NAMES[code])));
+languageSelect.value = currentLanguage();
+languageSelect.addEventListener("change", () => { setLanguage(languageSelect.value); location.reload(); });
 
 // Static texts of index.html marked data-i18n.
 for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.textContent.trim());
