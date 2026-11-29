@@ -17,7 +17,8 @@ local language model.
     and page, terrain models, personal speeds, explanations, and an
     offline map.
 -   Phase 10, path type and surface from OpenStreetMap, works on the
-    command line; the map colouring is still to come.
+    command line and on the page: map colouring, per-climb shares, and
+    plan vs activity in the comparison.
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
@@ -174,6 +175,7 @@ alpha get-osm                        # plan: areas around your tracks (nothing c
 alpha get-osm --yes                  # smallest Geofabrik regions covering them, MD5-verified
 alpha get-osm --regions ID --yes     # or name Geofabrik regions yourself
 alpha paths 3 [--json]               # path type and surface along track 3
+alpha paths 1 3 [--json]             # the same, track 3 against track 1
 ```
 
 Geofabrik learns which regions are downloaded, never your tracks. Parts of
@@ -182,6 +184,7 @@ a track outside the downloaded regions are reported as "not covered".
 ### Explanations in plain language
 
 ``` bash
+alpha explain track 3                  # one track: size, times, gradient, largest climb
 alpha explain scenarios 1 --personal   # templates: instant, exact, no model needed
 alpha explain elevation 3 --dataset BY_DGM1
 alpha explain baseline

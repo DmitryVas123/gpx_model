@@ -23,6 +23,7 @@ from alpha.application.paths import (
     OsmResult,
     fetch_osm,
     offline_osm_plan,
+    path_comparison,
     path_view,
 )
 from alpha.application.profiles import (
@@ -78,15 +79,17 @@ from alpha.osm import file_size as osm_file_size
 from alpha.persistence import SchemaMismatchError
 from alpha.report import (
     baseline_report,
+    comparison_explanation_input,
     comparison_report,
     elevation_check_report,
     explanation_report,
     file_report,
+    path_comparison_report,
     path_report,
     scenario_report,
     stored_track_ref,
+    stored_track_report,
     to_json,
-    track_report,
 )
 
 EXIT_OK = 0
@@ -365,10 +368,17 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "paths",
-        "path type and surface along a stored track (OpenStreetMap, as mapped)",
+        "path type and surface along a stored track (OpenStreetMap, as mapped); "
+        "with two IDs, B against A",
         _paths,
     )
-    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "track_ids",
+        type=int,
+        nargs="+",
+        metavar="ID",
+        help="one track, or A B (e.g. plan and activity)",
+    )
     sub.add_argument(
         "--max-distance-m",
         type=float,
@@ -388,7 +398,7 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         nargs="*",
         metavar="ID",
-        help="scenarios and elevation: one track; comparison: A B",
+        help="track, scenarios, elevation, paths: one track; comparison: A B",
     )
     sub.add_argument(
         "--llm",
@@ -609,11 +619,7 @@ def _show(args: argparse.Namespace, out: TextIO) -> int:
         view = show_track(ws, args.track_id, params)
         r = view.record
         if args.json:
-            report = {
-                "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
-                **track_report(view.track, view.analysis, view.dem),
-            }
-            out.write(to_json(report))
+            out.write(to_json(stored_track_report(view)))
             return EXIT_OK
         render.track_title(f"#{r.id}", view.track, out)
         print(f"  from {r.source_filename}", end="", file=out)
@@ -941,16 +947,21 @@ def _get_osm(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _paths(args: argparse.Namespace, out: TextIO) -> int:
+    if len(args.track_ids) > 2:
+        print("error: 'paths' takes one track ID, or two (A B)", file=out)
+        return EXIT_BAD_PARAMS
     try:
         params = _params(args)
         path_params = PathParams(max_distance_m=args.max_distance_m)
     except ValueError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
+    if len(args.track_ids) == 2:
+        return _paths_comparison(args, params, path_params, out)
 
     def action(ws: Workspace) -> int:
         try:
-            view = path_view(ws, args.base_dir, args.track_id, params, path_params)
+            view = path_view(ws, args.base_dir, args.track_ids[0], params, path_params)
         except OsmDataMissingError as exc:
             print(f"error: {exc}", file=out)
             return EXIT_UNAVAILABLE
@@ -966,6 +977,42 @@ def _paths(args: argparse.Namespace, out: TextIO) -> int:
             )
         else:
             render.paths(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _paths_comparison(
+    args: argparse.Namespace,
+    params: AnalysisParams,
+    path_params: PathParams,
+    out: TextIO,
+) -> int:
+    a, b = args.track_ids
+
+    def action(ws: Workspace) -> int:
+        try:
+            view = path_comparison(ws, args.base_dir, a, b, params, path_params)
+        except OsmDataMissingError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
+        if args.json:
+            ra, rb = view.a.record, view.b.record
+            out.write(
+                to_json(
+                    path_comparison_report(
+                        stored_track_ref(
+                            ra.id, ra.source_filename, ra.planned_track_id
+                        ),
+                        stored_track_ref(
+                            rb.id, rb.source_filename, rb.planned_track_id
+                        ),
+                        view,
+                    )
+                )
+            )
+        else:
+            render.path_comparison(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)
@@ -1018,6 +1065,7 @@ def _get_map(args: argparse.Namespace, out: TextIO) -> int:
 
 def _explain(args: argparse.Namespace, out: TextIO) -> int:
     needed = {
+        "track": 1,
         "scenarios": 1,
         "elevation": 1,
         "paths": 1,
@@ -1072,7 +1120,20 @@ def _report_for(
     if args.topic == "baseline":
         return baseline_report(personal_baseline(ws, params, baseline_params))
     if args.topic == "comparison":
-        return _comparison_json(ws, args.track_ids[0], args.track_ids[1], params)
+        a, b = args.track_ids
+        try:
+            compared = path_comparison(ws, args.base_dir, a, b, params)
+            ra, rb = compared.a.record, compared.b.record
+            paths: dict[str, Any] | None = path_comparison_report(
+                stored_track_ref(ra.id, ra.source_filename, ra.planned_track_id),
+                stored_track_ref(rb.id, rb.source_filename, rb.planned_track_id),
+                compared,
+            )
+        except OsmDataMissingError:
+            paths = None  # explained without path type and surface
+        return comparison_explanation_input(_comparison_json(ws, a, b, params), paths)
+    if args.topic == "track":
+        return stored_track_report(show_track(ws, args.track_id, params))
     if args.topic == "paths":
         paths_view = path_view(ws, args.base_dir, args.track_id, params)
         pr = paths_view.record

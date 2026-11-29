@@ -291,3 +291,48 @@ def summarize(
         dict(sorted(group.items(), key=lambda kv: -kv[1])),
         dict(sorted(surface.items(), key=lambda kv: -kv[1])),
     )
+
+
+@dataclass(frozen=True)
+class PathDifference:
+    """Distance of one path type or surface group on A and on B."""
+
+    key: str
+    a_m: float
+    b_m: float
+
+    @property
+    def delta_m(self) -> float:
+        return self.b_m - self.a_m
+
+
+@dataclass(frozen=True)
+class PathComparison:
+    """B against A, both matched against the same OSM data."""
+
+    a: PathSummary
+    b: PathSummary
+    by_category: tuple[PathDifference, ...]
+    by_surface_group: tuple[PathDifference, ...]
+
+
+def _differences(
+    a: dict[str, float], b: dict[str, float]
+) -> tuple[PathDifference, ...]:
+    rows = [PathDifference(k, a.get(k, 0.0), b.get(k, 0.0)) for k in set(a) | set(b)]
+    return tuple(sorted(rows, key=lambda r: (-max(r.a_m, r.b_m), r.key)))
+
+
+def compare_paths(a: PathSummary, b: PathSummary) -> PathComparison:
+    """Path types and surface groups of B against A, largest first.
+
+    A type that does not occur on one track's matched bins counts 0 m there.
+    Parts that are unmatched or outside the data stay in ``a`` and ``b``
+    (``unmatched_m``, ``not_covered_m``), so a reader can see when a 0 m
+    only means "not covered"."""
+    return PathComparison(
+        a,
+        b,
+        _differences(a.by_category_m, b.by_category_m),
+        _differences(a.by_surface_group_m, b.by_surface_group_m),
+    )

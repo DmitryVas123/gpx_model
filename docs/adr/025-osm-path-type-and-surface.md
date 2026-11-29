@@ -66,7 +66,9 @@ ALPHA does not rate routes.
 and golden outputs do not change.
 
 **Output:** `alpha paths ID [--json] [--max-distance-m]` and
-`GET /tracks/{id}/paths` (409 `OSM_DATA_MISSING` without data).
+`GET /tracks/{id}/paths` (409 `OSM_DATA_MISSING` without data). Later
+(2026-11-28): `alpha paths A B` and `GET /comparisons/paths` compare two
+tracks, with shares of each track's whole length.
 -   Contents: totals, per climb section, and per bin.
 -   Labelled "as mapped by OpenStreetMap contributors; not a difficulty or
     safety rating", with the ODbL attribution.

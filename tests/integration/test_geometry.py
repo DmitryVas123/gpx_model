@@ -4,6 +4,8 @@ import hashlib
 import json
 import logging
 import re
+import shutil
+import subprocess
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -154,3 +156,31 @@ def test_glyph_url_tokens_stay_literal() -> None:
     text = (STATIC / "map.js").read_text(encoding="utf-8")
     assert '"{fontstack}/{range}.pbf"' in text
     assert not re.search(r"new URL\([^)]*\{fontstack\}", text)
+
+
+def test_path_colours_are_defined_in_both_themes() -> None:
+    """The map colours path type and surface with fixed page tokens (ADR-025)."""
+    text = (STATIC / "index.html").read_text(encoding="utf-8")
+    light, dark = text.split("@media (prefers-color-scheme: dark)", 1)
+    used = set(re.findall(r'"(--[ps]-[a-z]+)"', text))
+    assert {"--p-path", "--p-track", "--s-unpaved", "--p-none"} <= used
+    for token in used:
+        assert f"{token}:" in light and f"{token}:" in dark.split("</style>")[0], token
+    assert "colourTrack" in text
+    assert "export async function colourTrack" in (STATIC / "map.js").read_text("utf-8")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
+def test_page_scripts_parse(tmp_path: Path) -> None:
+    """Syntax check of map.js (a module) and the page's inline script."""
+    module = tmp_path / "map.mjs"
+    module.write_text((STATIC / "map.js").read_text("utf-8"), "utf-8")
+    page = (STATIC / "index.html").read_text("utf-8")
+    (inline,) = re.findall(r"<script>(.*?)</script>", page, re.S)
+    script = tmp_path / "page.js"
+    script.write_text(inline, "utf-8")
+    for path in (module, script):
+        result = subprocess.run(
+            ["node", "--check", str(path)], capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stderr

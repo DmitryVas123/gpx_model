@@ -4,7 +4,8 @@
 request) reads the Geofabrik index, picks the smallest regions covering the
 areas around the tracks (or the regions the user names), refuses above a
 size limit, downloads and verifies them, and builds a small cache of the
-mapped ways near the tracks. ``path_view`` then works offline.
+mapped ways near the tracks. ``path_view`` and ``path_comparison`` then
+work offline.
 
 The OSM data is shared by all profiles, like terrain tiles and the basemap.
 """
@@ -22,9 +23,11 @@ from alpha.domain.analysis import AnalysisParams
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.paths import (
     BinPath,
+    PathComparison,
     PathNetwork,
     PathParams,
     PathSummary,
+    compare_paths,
     match_bins,
     summarize,
 )
@@ -64,6 +67,13 @@ class PathView:
     sections: tuple[tuple[ClimbSection, PathSummary], ...]
     source: dict[str, Any]  # regions and dates of the OSM data
     params: PathParams
+
+
+@dataclass(frozen=True)
+class PathComparisonView:
+    a: PathView
+    b: PathView
+    comparison: PathComparison
 
 
 def osm_dir(base: Path) -> Path:
@@ -149,12 +159,43 @@ def path_view(
     path_params: PathParams | None = None,
 ) -> PathView:
     """Path type and surface along a stored track, from the local cache."""
-    p = params or AnalysisParams()
-    pp = path_params or PathParams()
+    network, source = _cached(base)
+    return _view(ws, network, source, track_id, params, path_params)
+
+
+def path_comparison(
+    ws: Workspace,
+    base: Path,
+    a: int,
+    b: int,
+    params: AnalysisParams | None = None,
+    path_params: PathParams | None = None,
+) -> PathComparisonView:
+    """Path type and surface of track B against track A (e.g. plan and
+    activity), both matched against the same local cache."""
+    network, source = _cached(base)
+    va = _view(ws, network, source, a, params, path_params)
+    vb = _view(ws, network, source, b, params, path_params)
+    return PathComparisonView(va, vb, compare_paths(va.total, vb.total))
+
+
+def _cached(base: Path) -> tuple[PathNetwork, dict[str, Any]]:
     cached = load(osm_dir(base))
     if cached is None:
         raise OsmDataMissingError("no OSM path data yet; run 'alpha get-osm'")
-    network, source = cached
+    return cached
+
+
+def _view(
+    ws: Workspace,
+    network: PathNetwork,
+    source: dict[str, Any],
+    track_id: int,
+    params: AnalysisParams | None,
+    path_params: PathParams | None,
+) -> PathView:
+    p = params or AnalysisParams()
+    pp = path_params or PathParams()
     with ws.db.transaction() as repo:
         record = require_track(repo, track_id)
         track, analysis = analysis_for(repo, track_id, p)

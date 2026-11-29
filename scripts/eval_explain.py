@@ -33,6 +33,7 @@ from alpha.explain.explain import _user_prompt  # noqa: E402
 from alpha.explain.guards import content_problems  # noqa: E402
 from alpha.explain.validate import FORBIDDEN  # noqa: E402
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter  # noqa: E402
+from alpha.report import comparison_explanation_input  # noqa: E402
 
 
 def fixed(text: str) -> Callable[[str, str], str]:
@@ -61,6 +62,8 @@ def reports(data_dir: Path) -> list[tuple[str, str, dict[str, Any]]]:
         ):
             if (r := report(data_dir, *args)) is not None:
                 found.append((f"#{track_id} scenarios {label}", "scenarios", r))
+        if (r := report(data_dir, "show", track_id)) is not None:
+            found.append((f"#{track_id} track", "track", r))
         if (r := report(data_dir, "paths", track_id)) is not None:
             found.append((f"#{track_id} paths", "paths", r))
         for dataset in ("COP30", "BY_DGM1"):
@@ -71,6 +74,8 @@ def reports(data_dir: Path) -> list[tuple[str, str, dict[str, Any]]]:
     for a, b in pairwise(numeric):  # neighbours, both ways
         for x, y in ((a, b), (b, a)):
             if (r := report(data_dir, "compare", str(x), str(y))) is not None:
+                paths = report(data_dir, "paths", str(x), str(y))  # None: no OSM
+                r = comparison_explanation_input(r, paths)
                 found.append((f"#{y} vs #{x} comparison", "comparison", r))
     if (r := report(data_dir, "baseline")) is not None:
         found.append(("baseline", "baseline", r))

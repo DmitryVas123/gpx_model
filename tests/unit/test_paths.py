@@ -10,6 +10,7 @@ from alpha.domain.paths import (
     BinPath,
     PathNetwork,
     PathParams,
+    compare_paths,
     covered,
     match_bins,
     summarize,
@@ -137,3 +138,34 @@ def test_polygon_with_a_hole() -> None:
         np.array([2.0, 5.0, 12.0]), np.array([2.0, 5.0, 5.0]), ((outer, hole),)
     )
     assert inside.tolist() == [True, False, False]
+
+
+def test_compare_paths_of_plan_and_activity() -> None:
+    plan = summarize(
+        (
+            BinPath(0, 100, "matched", "path", "gravel"),
+            BinPath(100, 150, "matched", "track", "asphalt"),
+        )
+    )
+    activity = summarize(
+        (
+            BinPath(0, 50, "matched", "path", "gravel"),
+            BinPath(50, 150, "matched", "track", None),
+            BinPath(150, 200, "unmatched"),
+        )
+    )
+    c = compare_paths(plan, activity)
+    rows = {r.key: (r.a_m, r.b_m, r.delta_m) for r in c.by_category}
+    assert rows == {
+        "path": pytest.approx((100, 50, -50)),
+        "track": pytest.approx((50, 100, 50)),
+    }
+    assert [r.key for r in c.by_category] == ["path", "track"]  # tie: by name
+    groups = {r.key: (r.a_m, r.b_m) for r in c.by_surface_group}
+    assert groups == {
+        "unpaved": pytest.approx((100, 50)),
+        "unknown": pytest.approx((0, 100)),  # absent on the plan: 0 m there
+        "paved": pytest.approx((50, 0)),
+    }
+    assert [r.key for r in c.by_surface_group] == ["unknown", "unpaved", "paved"]
+    assert c.b.unmatched_m == pytest.approx(50) and c.a.unmatched_m == 0

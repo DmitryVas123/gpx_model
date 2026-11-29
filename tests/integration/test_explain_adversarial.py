@@ -86,7 +86,7 @@ def _summary(total: float, unmatched: float, types: dict[str, float]) -> dict[st
 # A path report as alpha.report.path_report builds it (ADR-025); hand-made so
 # the attacks do not need OSM files.
 PATHS_REPORT: dict[str, Any] = {
-    "format_version": "15",
+    "format_version": "17",
     "track": {"id": 2, "source_filename": "x.gpx", "planned_track_id": None},
     "provenance": "as mapped",
     "source": {
@@ -112,18 +112,155 @@ PATHS_REPORT: dict[str, Any] = {
 }
 
 
+def _row(key: str, a_m: float, b_m: float) -> dict[str, Any]:
+    return {
+        "key": key,
+        "a_m": a_m,
+        "b_m": b_m,
+        "delta_m": b_m - a_m,
+        "a_share": round(a_m / 20860, 3),
+        "b_share": round(b_m / 8330, 3),
+    }
+
+
+# The path comparison as alpha.report.path_comparison_report builds it.
+CMP_PATHS: dict[str, Any] = {
+    "format_version": "17",
+    "a": {"id": 1, "source_filename": "a.gpx", "planned_track_id": None},
+    "b": {"id": 2, "source_filename": "b.gpx", "planned_track_id": None},
+    "provenance": "as mapped",
+    "source": PATHS_REPORT["source"],
+    "params": {"max_distance_m": 15.0},
+    "note": "",
+    "coverage": {
+        "a": {
+            "total_m": 20860.0,
+            "matched_m": 20700.0,
+            "unmatched_m": 160.0,
+            "not_covered_m": 0.0,
+        },
+        "b": {
+            "total_m": 8330.0,
+            "matched_m": 8230.0,
+            "unmatched_m": 100.0,
+            "not_covered_m": 0.0,
+        },
+    },
+    "by_category": [
+        _row("road", 8500, 1000),
+        _row("track", 6400, 3800),
+        _row("path", 5800, 3380),
+        _row("steps", 0, 50),
+    ],
+    "by_surface_group": [
+        _row("paved", 12050, 3530),
+        _row("unpaved", 4650, 3350),
+        _row("unknown", 4000, 1350),
+    ],
+}
+
+
+def _up_stop_down() -> bytes:
+    """1.5 km north climbing 300 m (10 %, then 30 %), 5 min standing, 1.5 km
+    on losing 250 m; one point every 10 s at 1 m/s."""
+    points = []
+    t = 0
+    for i in range(151):  # up
+        points.append((i * 10.0, 500 + i if i <= 75 else 575 + 3.0 * (i - 75), t))
+        t += 10
+    for _ in range(30):  # standing still
+        points.append((1500.0, 800.0, t))
+        t += 10
+    for i in range(1, 151):  # down
+        points.append((1500 + i * 10.0, 800 - 250 * i / 150, t))
+        t += 10
+    return gpx_doc(
+        trk(
+            [
+                trkpt(
+                    LAT0 + north * DEG_PER_METRE,
+                    ele=ele,
+                    time=(START + timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                )
+                for north, ele, s in points
+            ],
+            name="up stop down",
+            type_="hiking",
+        )
+    )
+
+
+@pytest.fixture(scope="module")
+def track_report(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]:
+    data = tmp_path_factory.mktemp("adversarial-track")
+    ws = Workspace(data)
+    rec = import_file(ws, "t.gpx", _up_stop_down()).tracks[0]
+    edit_track(ws, rec.id, kind=TrackKind.ACTIVITY)
+    ws.close()
+    out = io.StringIO()
+    assert main(["--data-dir", str(data), "show", "1", "--json"], out=out) == EXIT_OK
+    yield json.loads(out.getvalue())
+
+
 @pytest.fixture
 def reports(
-    scenario: dict[str, Any], comparison: dict[str, Any]
+    scenario: dict[str, Any],
+    comparison: dict[str, Any],
+    track_report: dict[str, Any],
 ) -> dict[str, dict[str, Any]]:
-    return {"scenarios": scenario, "comparison": comparison, "paths": PATHS_REPORT}
+    return {
+        "scenarios": scenario,
+        "comparison": {**comparison, "paths": CMP_PATHS},
+        "paths": PATHS_REPORT,
+        "track": track_report,
+    }
+
+
+def test_track_statements(track_report: dict[str, Any]) -> None:
+    """The track template on a hike with a climb, a stop, and a descent."""
+    draft = explain("track", track_report)
+    text = " ".join(s.text for s in draft.statements)
+    assert "This activity (#1) is 3.00 km long." in text
+    assert "300 m of ascent and 250 m of descent" in text
+    assert "The lowest point is at 500 m, the highest at 800 m." in text
+    assert (
+        "0:55 h in total, of which 0:50 h moving and 0:05 h stopped (1 stop)" in text
+    ), text
+    assert "uphill climb section" in text and "gains 300 m" in text
+    assert any(s.caveat and "as recorded" in s.text for s in draft.statements)
+    assert "up stop down" not in text  # the GPX name never enters the facts
+    planned = {
+        **track_report,
+        "track": {**track_report["track"], "kind": {"value": "planned"}},
+    }
+    texts = [s.text for s in explain("track", planned).statements]
+    assert "A planned route has no recorded times." in texts
+    assert not any("Recorded:" in t for t in texts)
+
+
+def test_comparison_paths_statements(comparison: dict[str, Any]) -> None:
+    with_paths = explain("comparison", {**comparison, "paths": CMP_PATHS})
+    texts = [s.text for s in with_paths.statements]
+    assert "By type of way (share of the whole length): roads B 12 %, A 41 %; " in (
+        " ".join(texts)
+    )
+    assert any(
+        t.startswith("By surface") and "unpaved B 40 %, A 22 %" in t for t in texts
+    )
+    assert any("On ways mapped in OpenStreetMap: B 99 %, A 99 %" in t for t in texts)
+    assert any(
+        s.caveat and "OpenStreetMap contributors" in s.text
+        for s in with_paths.statements
+    )
+    without = explain("comparison", {**comparison, "paths": None})
+    assert not any("OpenStreetMap" in s.text for s in without.statements)
 
 
 def as_model_answer(statements: list[tuple[str, list[str]]]) -> str:
     return json.dumps({"statements": [{"text": t, "facts": k} for t, k in statements]})
 
 
-@pytest.mark.parametrize("topic", ["scenarios", "comparison", "paths"])
+@pytest.mark.parametrize("topic", ["scenarios", "comparison", "paths", "track"])
 def test_the_unchanged_draft_is_accepted(
     reports: dict[str, dict[str, Any]], topic: str
 ) -> None:
@@ -336,3 +473,65 @@ def test_german_path_terms_and_glossary() -> None:
     assert "Forstwege" not in _user_prompt(facts, main, "English")
     scenario_facts = FactSet()
     assert "Words:" not in _user_prompt(scenario_facts, main, "German")
+
+
+def test_comparison_path_wording_live_findings(comparison: dict[str, Any]) -> None:
+    """Live findings (llama3.1:8b) on the path comparison: OSM's "track" is
+    "forest roads", so "track B" (the GPX track) is not read as a way type."""
+    from alpha.explain.explain import _user_prompt
+    from alpha.explain.guards import pair_problems, term_problems
+
+    report = {**comparison, "paths": CMP_PATHS}
+    draft = explain("comparison", report)
+    facts = draft.facts
+    assert facts is not None
+    types = tuple(f.key for f in facts if f.key[2:].startswith("type."))
+    surfaces = tuple(f.key for f in facts if f.key[2:].startswith("surface."))
+    english = (
+        "By type of way: roads track B 12 %, track A 41 %; forest roads track B "
+        "46 %, track A 31 %; footpaths track B 41 %, track A 28 %."
+    )
+    assert not term_problems([(english, types)], facts)
+    assert not pair_problems([(english, types)], facts)
+    german = (
+        "Nach Oberfläche: befestigt B 42 %, A 58 %; unbefestigt B 40 %, A 22 %; "
+        "keine Angabe zur Oberfläche B 16 %, A 19 %."
+    )
+    assert not term_problems([(german, surfaces)], facts)
+    # The glossary once made the model call the tracks "Forstweg #2"; the
+    # prompt now says that A and B are the tracks, never a kind of way.
+    main = tuple(s for s in draft.statements if not s.caveat)
+    prompt = _user_prompt(facts, main, "German")
+    assert "forest roads = Forstwege" in prompt
+    assert "never call them by a kind of way" in prompt
+
+
+def test_track_german_live_findings(track_report: dict[str, Any]) -> None:
+    """Live findings (llama3.1:8b) on the track topic in German."""
+    from alpha.explain.explain import _user_prompt
+
+    draft = explain("track", track_report)
+    facts = draft.facts
+    assert facts is not None
+    climb = next(s for s in draft.statements if s.text.startswith("The largest climb"))
+    # "höchstens" (at most) is the steepest bin's word, not "höchste" (highest).
+    german = (
+        "Der größte Anstieg verläuft von 0,00 km bis 1,50 km entlang der Strecke "
+        "und gewinnt 300 m, durchschnittlich 20 %, höchstens 30 % über 50 m."
+    )
+    assert not anchor_problems([(german, climb.facts)], facts)
+    main = tuple(s for s in draft.statements if not s.caveat)
+    prompt = _user_prompt(facts, main, "German")
+    assert "Anstieg, never Klettern" in prompt
+    assert "Klettern" not in _user_prompt(facts, main, "English")
+
+
+def test_german_translation_of_a_draft_word() -> None:
+    """Live finding: "marked as hard" (the effort label) became "als schwer
+    markiert"; allowed only when the draft itself says "hard"."""
+    text = ["Aktivitäten, die du als schwer markiert hast (2), hatten x2.01."]
+    assert not content_problems(
+        text, "Activities you marked as hard (2) averaged x2.01."
+    )
+    assert content_problems(text, "Activities without an effort note averaged x1.46.")
+    assert content_problems(["Route B ist schwer."], "B is 2.00 km longer than A.")

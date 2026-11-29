@@ -617,7 +617,7 @@ class ExplanationFact(Strict):
 
 class Explanation(Strict):
     format_version: str
-    topic: Literal["scenarios", "elevation", "baseline", "comparison", "paths"]
+    topic: Literal["track", "scenarios", "elevation", "baseline", "comparison", "paths"]
     source: Literal["template", "model"]
     model: str | None
     statements: list[ExplanationStatement]
@@ -689,6 +689,7 @@ class PathBin(Strict):
     category: str | None
     highway: str | None
     surface: str | None
+    surface_group: Literal["paved", "unpaved", "unknown"] | None
     tracktype: str | None
 
 
@@ -704,3 +705,34 @@ class TrackPaths(Strict):
     total: PathSummary
     climb_sections: list[PathSection]
     bins: list[PathBin]
+
+
+class PathCoverage(Strict):
+    total_m: float
+    matched_m: float
+    unmatched_m: float
+    not_covered_m: float
+
+
+class PathDifference(Strict):
+    key: str
+    a_m: float
+    b_m: float
+    delta_m: float
+    a_share: float | None
+    b_share: float | None
+
+
+class PathComparison(Strict):
+    """Path type and surface of B against A, as mapped (ADR-025)."""
+
+    format_version: str
+    a: StoredRef
+    b: StoredRef
+    provenance: Literal["as mapped"]
+    source: PathSource
+    params: dict[str, float]
+    note: str
+    coverage: dict[Literal["a", "b"], PathCoverage]
+    by_category: list[PathDifference]
+    by_surface_group: list[PathDifference]
