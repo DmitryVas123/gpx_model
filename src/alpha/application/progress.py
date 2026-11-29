@@ -14,13 +14,14 @@ from alpha.domain.analysis import AnalysisParams
 from alpha.domain.progress import (
     ActivityPoint,
     Best,
-    MonthVolume,
     ProgressParams,
     RepeatedRoute,
+    Volume,
     climb_rates,
     monthly_volume,
     personal_bests,
     repeated_routes,
+    yearly_volume,
 )
 from alpha.domain.scenarios import implied_speed_multiplier, scenario_inputs
 from alpha.domain.track import TrackKind
@@ -37,7 +38,8 @@ class LeftOut:
 @dataclass(frozen=True)
 class ProgressView:
     points: tuple[ActivityPoint, ...]  # by date, undated last
-    months: tuple[MonthVolume, ...]
+    months: tuple[Volume, ...]
+    years: tuple[Volume, ...]
     bests: tuple[Best, ...]
     repeated: tuple[RepeatedRoute, ...]
     left_out: tuple[LeftOut, ...]
@@ -119,6 +121,7 @@ def progress(
     return ProgressView(
         tuple(points),
         monthly_volume(points),
+        yearly_volume(points),
         personal_bests(points, pp),
         repeated_routes(points),
         tuple(left_out),

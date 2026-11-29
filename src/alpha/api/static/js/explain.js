@@ -18,7 +18,7 @@ export function explainBlock(path, query, label, { autoload = false } = {}) {
       llm ? t("Asking the local model (can take up to a minute)…") : t("Loading…")));
     try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) { showError(out, e); }
   };
-  box.append(el("div", { class: "row" }, button(label, () => load(false))), out);
+  box.append(el("div", { class: "row" }, button(label, () => load(false), {}, "explain")), out);
   if (autoload) load(false);
   return box;
 }
@@ -31,6 +31,6 @@ function renderExplanation(out, x, reword) {
   for (const r of x.fallback_reasons) parts.push(el("p", { class: "warn" }, t("The model's text was not used: ") + r));
   for (const n of x.notes) parts.push(el("p", { class: "muted" }, t("Note: ") + n));
   parts.push(el("p", { class: "muted" }, x.boundary));
-  if (x.source === "template") parts.push(el("div", { class: "row" }, button(t("Reword with local model"), reword)));
+  if (x.source === "template") parts.push(el("div", { class: "row" }, button(t("Reword with local model"), reword, {}, "reword")));
   out.replaceChildren(...parts);
 }

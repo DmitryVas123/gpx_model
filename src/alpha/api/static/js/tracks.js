@@ -29,10 +29,14 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
   const kind = el("select", { "aria-label": t("Kind") }, el("option", { value: "" }, t("all kinds")),
     ...["activity", "planned", "unknown"].map((k) => el("option", { value: k }, t(k))));
   kind.value = filters.kind;
-  const edit = button(filters.editing ? t("Done") : t("Edit"), () => {
+  // Icon only (the list is narrow); the name is the tooltip and the label.
+  const editLabel = filters.editing ? t("Done") : t("Edit");
+  const edit = button("", () => {
     filters.editing = !filters.editing;
     renderTrackList(aside, selectedId, tab, onChanged);
-  }, { "aria-pressed": String(filters.editing), title: t("Set kind and effort in the list") });
+  }, { "aria-pressed": String(filters.editing), "aria-label": editLabel,
+    title: `${editLabel}: ${t("Set kind and effort in the list")}` },
+  filters.editing ? "check" : "edit");
   const list = el("ul", { class: "track-list" + (filters.editing ? " editing" : "") });
   const foot = el("div", { class: "list-foot" });
   const fill = () => {

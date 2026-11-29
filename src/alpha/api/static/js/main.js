@@ -9,6 +9,7 @@ import { $, el } from "./dom.js";
 import { renderCompare } from "./compare.js";
 import { invalidateDetail, renderDetail } from "./detail.js";
 import { LANGUAGE_NAMES, currentLanguage, languages, setLanguage, t } from "./i18n.js";
+import { icon } from "./icons.js";
 import { focusSearch, neighbour, renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
@@ -178,6 +179,13 @@ languageSelect.addEventListener("change", () => { setLanguage(languageSelect.val
 
 // Static texts of index.html marked data-i18n.
 for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.textContent.trim());
+// Icons (after the texts: translating replaces an element's content).
+for (const link of document.querySelectorAll("nav.views a")) link.prepend(icon(link.dataset.view));
+document.querySelector(".import-button").prepend(icon("import"));
+const about = document.querySelector(".about summary");
+about.append(icon("info", 18));
+about.setAttribute("aria-label", t("About ALPHA"));
+about.setAttribute("title", t("About ALPHA"));
 
 window.addEventListener("hashchange", () => { render(); });
 

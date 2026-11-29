@@ -32,9 +32,9 @@ export function renderCompare(view, a, b) {
       el("div", { class: "row" },
         el("label", {}, "A ", selectA), el("label", {}, "B ", selectB),
         button("A ⇄ B", () => { location.hash = `#/compare/${selectB.value}/${selectA.value}`; },
-          { title: t("Swap A and B") }),
+          { title: t("Swap A and B") }, "swap"),
         button(t("Compare B against A"), () => { location.hash = `#/compare/${selectA.value}/${selectB.value}`; },
-          { class: "primary" })),
+          { class: "primary" }, "compare")),
       el("p", { class: "muted" }, t("A is the reference, e.g. the planned route; B is compared against it.")),
       out)));
   if (a != null && b != null) compare(out, a, b);

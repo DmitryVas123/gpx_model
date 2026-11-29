@@ -2,6 +2,7 @@
 // text (textContent): track names come from GPX files and are untrusted.
 
 import { currentLanguage, t } from "./i18n.js";
+import { icon } from "./icons.js";
 
 export const $ = (id) => document.getElementById(id);
 
@@ -24,8 +25,8 @@ export function svgEl(tag, attrs = {}) {
   return node;
 }
 
-export function button(text, onClick, attrs = {}) {
-  const b = el("button", { type: "button", ...attrs }, text);
+export function button(text, onClick, attrs = {}, iconName = null) {
+  const b = el("button", { type: "button", ...attrs }, iconName ? icon(iconName) : null, text);
   b.addEventListener("click", onClick);
   return b;
 }

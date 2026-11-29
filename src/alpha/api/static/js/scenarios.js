@@ -32,7 +32,7 @@ export function renderScenarios(box, id) {
       el("label", {}, t("Ascent m/h"), speedFields[1]),
       el("label", {}, t("Descent m/h"), speedFields[2]),
       el("label", {}, t("Breaks min"), input("breakMin", "5", "0")),
-      button(t("Estimate"), run, { class: "primary" })),
+      button(t("Estimate"), run, { class: "primary" }, "scenarios")),
     el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
       + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds).")),
     out);

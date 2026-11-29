@@ -47,7 +47,9 @@ def test_points_months_routes_and_left_out(stored: Path) -> None:
     assert fast.speed_factor > slow.speed_factor
     assert not slow.in_fit  # two routes: the model is not fitted
     (month,) = view.months
-    assert (month.month, month.activities) == ("2026-06", 2)
+    assert (month.period, month.activities) == ("2026-06", 2)
+    (year,) = view.years
+    assert (year.period, year.activities) == ("2026", 2)
     assert month.distance_m == pytest.approx(2000, rel=0.01)
     (route,) = view.repeated
     assert route.route == 4 and [p.track_id for p in route.activities] == [1, 2]
@@ -71,7 +73,7 @@ def test_cli_json_and_api(stored: Path) -> None:
     out = io.StringIO()
     assert main(["--data-dir", str(stored), "progress", "--json"], out=out) == EXIT_OK
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "18"
+    assert report["format_version"] == "19"
     assert report["fitted"]["status"] == "not enough data"
     assert [a["track_id"] for a in report["activities"]] == [1, 2]
     assert report["months"][0]["month"] == "2026-06"

@@ -778,6 +778,16 @@ class ProgressMonth(Strict):
     moving_known: int
 
 
+class ProgressYear(Strict):
+    year: str
+    activities: int
+    distance_m: float
+    ascent_m: float | None
+    ascent_known: int
+    moving_time_s: float | None
+    moving_known: int
+
+
 class ProgressClimb(Strict):
     start_distance_m: float
     end_distance_m: float
@@ -825,6 +835,7 @@ class Progress(Strict):
     fitted: ProgressFitted
     activities: list[ProgressActivity]
     months: list[ProgressMonth]
+    years: list[ProgressYear]
     bests: list[ProgressBest]
     repeated_routes: list[ProgressRoute]
     left_out: list[ProgressLeftOut]

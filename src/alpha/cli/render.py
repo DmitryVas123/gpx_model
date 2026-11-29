@@ -1035,7 +1035,7 @@ def progress(v: ProgressView, out: TextIO) -> None:
         ascent = "-" if m.ascent_m is None else f"{m.ascent_m:.0f} m"
         moving = "-" if m.moving_time_s is None else hm(m.moving_time_s)
         print(
-            f"    {m.month}  {m.activities} act.  {m.distance_m / 1000:7.2f} km  "
+            f"    {m.period}  {m.activities} act.  {m.distance_m / 1000:7.2f} km  "
             f"{ascent:>8}  {moving:>8}",
             file=out,
         )

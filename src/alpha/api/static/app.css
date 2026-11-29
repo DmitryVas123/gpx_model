@@ -33,15 +33,15 @@ a { color: var(--accent); }
 
 /* --- header bar ------------------------------------------------------------------ */
 .topbar { display: flex; flex-wrap: wrap; align-items: center;
-          gap: 6px 18px; padding: 8px 16px;
+          gap: 6px 12px; padding: 8px 16px;
           background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; font-size: 18px; letter-spacing: .02em; margin-right: 4px; }
 nav.views { display: flex; gap: 2px; }
-nav.views a { padding: 6px 12px; border-radius: 6px; color: var(--text); text-decoration: none; }
+nav.views a { padding: 6px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
 nav.views a:hover { background: var(--area); }
 nav.views a.active { background: var(--accent); color: var(--panel); }
 .topbar .spacer { flex: 1; }
-.topbar select { max-width: 190px; text-overflow: ellipsis; }
+.topbar select { max-width: 150px; text-overflow: ellipsis; }
 .topbar label { display: flex; align-items: center; gap: 6px; }
 .import-button { position: relative; overflow: hidden; padding: 5px 12px; border-radius: 6px;
                  background: var(--accent); color: var(--panel); font-size: 14px; cursor: pointer; }
@@ -49,7 +49,6 @@ nav.views a.active { background: var(--accent); color: var(--panel); }
 .import-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .statusbar { padding: 6px 16px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .statusbar.warn { color: var(--warn); border-color: var(--warn); }
-.tagline { margin: 0; padding: 4px 16px; font-size: 12px; color: var(--muted); }
 
 /* --- views ----------------------------------------------------------------------- */
 main { flex: 1; min-height: 0; overflow-y: auto; }
@@ -67,6 +66,7 @@ main.fill { overflow: hidden; }
 /* --- track list -------------------------------------------------------------------- */
 .list-tools { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
 .list-tools input { flex: 1; min-width: 0; }
+.list-tools select { width: 96px; flex: none; }
 ul.track-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 ul.track-list li a { display: block; padding: 8px 12px; border-bottom: 1px solid var(--line);
                      color: var(--text); text-decoration: none; }
@@ -146,3 +146,23 @@ details > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .gate-bar { height: 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--line); margin: 6px 0 4px; overflow: hidden; }
 .gate-fill { height: 100%; background: var(--accent); opacity: 0.6; }
 .gate-fill.done { background: var(--obs); opacity: 1; }
+
+/* --- icons and the About popover (Phase 11) ------------------------------------------- */
+svg.icon { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; flex: none; }
+nav.views a, .tabs a, button, .import-button { display: inline-flex; align-items: center; gap: 6px; }
+.about { position: relative; }
+.about summary { list-style: none; cursor: pointer; color: var(--muted); padding: 4px; border-radius: 6px; display: flex; }
+.about summary::-webkit-details-marker { display: none; }
+.about summary:hover, .about[open] summary { color: var(--text); background: var(--area); }
+.about-text { position: absolute; right: 0; top: 34px; z-index: 30; width: min(380px, 90vw); margin: 0;
+              padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+              box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15); font-size: 13px; color: var(--text); }
+svg.profile text.readout { fill: var(--text); font-size: 13px; font-weight: 600; paint-order: stroke;
+                           stroke: var(--bg); stroke-width: 4px; }
+.shape { margin: 10px 0 0; }
+.shape svg.compact text { font-size: 10px; }
+.years { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
+.year { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.year-title { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+.year-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.year-grid .metric .value { font-size: 15px; }

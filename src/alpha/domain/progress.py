@@ -3,8 +3,8 @@ already analysed activities. Descriptive only: no trend is claimed here.
 
 -   ``climb_rates``: ascent rate on each uphill climb section, from the time
     spent in its profile bins (stops on the climb included).
--   ``monthly_volume``: distance, ascent, and moving time per calendar month
-    (UTC).
+-   ``monthly_volume`` / ``yearly_volume``: distance, ascent, and moving
+    time per calendar month or year (UTC).
 -   ``personal_bests``: longest, most ascent, highest point, longest moving
     time, and the fastest climb above a minimum gain.
 -   ``repeated_routes``: activities on the same route (the route grouping of
@@ -69,11 +69,11 @@ class ActivityPoint:
 
 
 @dataclass(frozen=True)
-class MonthVolume:
-    month: str  # "YYYY-MM", UTC
+class Volume:
+    period: str  # "YYYY-MM" or "YYYY", UTC
     activities: int
     distance_m: float
-    ascent_m: float | None  # None: unknown on every activity of the month
+    ascent_m: float | None  # None: unknown on every activity of the period
     ascent_known: int  # activities with a known ascent
     moving_time_s: float | None
     moving_known: int
@@ -124,20 +124,29 @@ def climb_rates(
     return tuple(rates)
 
 
-def monthly_volume(points: list[ActivityPoint]) -> tuple[MonthVolume, ...]:
+def monthly_volume(points: list[ActivityPoint]) -> tuple[Volume, ...]:
     """Per calendar month (UTC) of the start; undated activities are left out."""
-    months: dict[str, list[ActivityPoint]] = {}
+    return _volume(points, "%Y-%m")
+
+
+def yearly_volume(points: list[ActivityPoint]) -> tuple[Volume, ...]:
+    """Per calendar year (UTC) of the start; undated activities are left out."""
+    return _volume(points, "%Y")
+
+
+def _volume(points: list[ActivityPoint], pattern: str) -> tuple[Volume, ...]:
+    periods: dict[str, list[ActivityPoint]] = {}
     for p in points:
         if p.started_at_utc is not None:
-            months.setdefault(p.started_at_utc.strftime("%Y-%m"), []).append(p)
+            periods.setdefault(p.started_at_utc.strftime(pattern), []).append(p)
     out = []
-    for month in sorted(months):
-        group = months[month]
+    for period in sorted(periods):
+        group = periods[period]
         ascents = [p.ascent_m for p in group if p.ascent_m is not None]
         moving = [p.moving_time_s for p in group if p.moving_time_s is not None]
         out.append(
-            MonthVolume(
-                month,
+            Volume(
+                period,
                 len(group),
                 sum(p.distance_m for p in group),
                 sum(ascents) if ascents else None,

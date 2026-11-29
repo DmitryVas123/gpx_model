@@ -4,6 +4,7 @@ import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
 import { renderDem } from "./dem.js";
 import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
 import { explainBlock } from "./explain.js";
+import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
 import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
@@ -49,11 +50,16 @@ export async function renderDetail(panel, id, tab, refresh) {
   }
   const active = TABS.some(([key]) => key === tab) ? tab : "overview";
   const body = el("div", {});
-  panel.replaceChildren(
+  // Every tab but the map shows the hike's shape under the header (the map
+  // tab has the full profile, linked to the map).
+  const shape = el("div", { class: "shape" });
+  panel.replaceChildren(...[
     header(item.record, cache.analysis, refresh),
+    active === "map" ? null : shape,
     el("nav", { class: "tabs", "aria-label": t("Track details") }, ...TABS.map(([key, label]) =>
-      el("a", { href: `#/track/${id}/${key}`, class: key === active ? "active" : null }, t(label)))),
-    body);
+      el("a", { href: `#/track/${id}/${key}`, class: key === active ? "active" : null }, icon(key), t(label)))),
+    body].filter(Boolean));
+  if (active !== "map") renderProfile(shape, null, cache.analysis, () => {}, { compact: true });
   const changed = async () => { invalidateDetail(); await loadTracks(); refresh(); };
   if (active === "overview") overview(body, item, cache.analysis);
   else if (active === "map") await mapTab(body, id, cache);
@@ -78,7 +84,7 @@ function header(record, analysis, refresh) {
   const edits = [el("label", {}, t("Kind") + " ", kind)];
   if (record.kind.inferred_by === "heuristic") {
     edits.push(button(t("Confirm kind"), () => save({ kind: kind.value }),
-      { title: t("The kind was guessed from the data; confirm it to drop the warning.") }));
+      { title: t("The kind was guessed from the data; confirm it to drop the warning.") }, "check"));
   }
   if (record.kind.value === "activity") {
     const effort = el("select", { "aria-label": t("Effort") }, el("option", { value: "" }, t("not stated")),

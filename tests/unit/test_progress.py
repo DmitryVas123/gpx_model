@@ -14,6 +14,7 @@ from alpha.domain.progress import (
     monthly_volume,
     personal_bests,
     repeated_routes,
+    yearly_volume,
 )
 
 
@@ -74,11 +75,14 @@ def test_monthly_volume_keeps_unknowns_apart() -> None:
         point(4, None, 99000.0),  # undated: not in any month
     ]
     july, august = monthly_volume(points)
-    assert (july.month, july.activities, july.distance_m) == ("2026-07", 2, 15000.0)
+    assert (july.period, july.activities, july.distance_m) == ("2026-07", 2, 15000.0)
     assert (july.ascent_m, july.ascent_known) == (500.0, 1)
     assert (july.moving_time_s, july.moving_known) == (10800.0, 2)
     assert (august.ascent_m, august.ascent_known) == (None, 0)  # unknown, not 0
     assert august.moving_time_s is None
+    (year,) = yearly_volume(points)
+    assert (year.period, year.activities, year.distance_m) == ("2026", 3, 23000.0)
+    assert (year.ascent_m, year.ascent_known, year.moving_known) == (500.0, 1, 2)
 
 
 def test_personal_bests_and_ties() -> None:

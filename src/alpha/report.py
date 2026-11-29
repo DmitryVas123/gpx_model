@@ -48,7 +48,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "18"
+REPORT_FORMAT_VERSION = "19"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -948,7 +948,7 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
         ],
         "months": [
             {
-                "month": m.month,
+                "month": m.period,
                 "activities": m.activities,
                 "distance_m": round(m.distance_m, 1),
                 "ascent_m": _round(m.ascent_m, 1),
@@ -957,6 +957,18 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
                 "moving_known": m.moving_known,
             }
             for m in view.months
+        ],
+        "years": [
+            {
+                "year": y.period,
+                "activities": y.activities,
+                "distance_m": round(y.distance_m, 1),
+                "ascent_m": _round(y.ascent_m, 1),
+                "ascent_known": y.ascent_known,
+                "moving_time_s": _round(y.moving_time_s, 0),
+                "moving_known": y.moving_known,
+            }
+            for y in view.years
         ],
         "bests": [
             {

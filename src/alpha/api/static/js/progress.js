@@ -38,6 +38,9 @@ export async function renderProgress(container) {
   }
   body.replaceChildren(...[
     r.synthetic_data ? el("p", { class: "warn" }, t("Synthetic profile: these are generated test hikes.")) : null,
+    // `years` came with report format 19; an older server simply has none.
+    r.years?.length ? el("h3", {}, t("Year in numbers") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
+    r.years?.length ? years(r.years) : null,
     el("h3", {}, t("Speed factor by date") + " ", el("span", { class: "tag observed" }, t("observed"))),
     speedChart(r),
     el("h3", {}, t("Personal bests") + " ", el("span", { class: "tag observed" }, t("observed"))),
@@ -51,6 +54,20 @@ export async function renderProgress(container) {
     el("h3", {}, t("Notes")),
     el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, n))),
   ].filter((part) => part != null));
+}
+
+// --- year in numbers (sums from the report, the two latest years) --------------------
+function years(list) {
+  return el("div", { class: "years" }, ...list.slice(-2).reverse().map((y) => {
+    const partly = (known) => (known < y.activities ? t(" (known on {k})", { k: known }) : "");
+    return el("div", { class: "year" },
+      el("div", { class: "year-title" }, y.year),
+      el("div", { class: "year-grid" },
+        metric(t("Activities"), String(y.activities)),
+        metric(t("Distance"), km(y.distance_m)),
+        metric(t("Ascent"), metres(y.ascent_m) + partly(y.ascent_known), y.ascent_m == null),
+        metric(t("Moving time"), hm(y.moving_time_s) + partly(y.moving_known), y.moving_time_s == null)));
+  }));
 }
 
 // --- speed factor by date ---------------------------------------------------------------
