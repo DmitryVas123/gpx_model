@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -23,9 +23,10 @@
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
+| 11 Page redesign and progress view | in progress (11.1) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | — |
 
-Versions: algorithm `0.3.0`, report format `16`, database schema `4`.
-The test suite has about 1,180 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `17`, database schema `4`.
+The test suite has about 1,210 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -344,6 +345,53 @@ data from a local OSM extract, not a public API.
     -   everything is read from local files, with no network access
         after the download;
     -   synthetic fixtures (a small OSM file) cover the matching.
+
+### Phase 11 --- Page redesign and progress view (in progress, 2026-11-29)
+
+**Owner's choices:** the page needs too much scrolling and things are
+hard to find; a list + detail layout; the main use is tracking progress
+(and developing ALPHA); English and German; plain ES modules, no
+framework and no build step.
+
+-   **11.1 Page structure** (same features, new layout):
+    -   navigation: Tracks, Compare, Progress, Personal speeds; profile
+        switch and import in the header;
+    -   Tracks: a searchable, filterable track list beside the selected
+        track, whose details are in tabs: Overview (summary, explanation,
+        warnings), Map & profile, Paths, Elevation (DEM check),
+        Scenarios;
+    -   an address per view (`#/track/4/map`): reload, back, and
+        bookmarks work;
+    -   small ES modules (api, i18n, views, charts, map) served as-is;
+        every text through one translation function;
+    -   the rules stay: `textContent` only, nothing loaded from outside,
+        every module passes the Node syntax test.
+-   **11.2 English / German:** a language switch kept in the browser;
+    explanations follow the UI language. ALPHA's own notes, warnings,
+    and caveats stay English for now (they come from the server).
+-   **11.3 Progress backend:** `alpha progress [--json]`,
+    `GET /progress`, a pure domain module, a new ADR:
+    -   speed over time: each activity's observed factor against the DIN
+        standard, by date and effort, with the fitted range;
+    -   volume per month: distance, ascent, moving time;
+    -   repeated routes: activities on the same route (the grouping of
+        the route-grouped validation) in date order;
+    -   personal bests: longest, most ascent, highest point, fastest
+        ascent rate on a climb section above a minimum ascent (a
+        parameter, so a GPS spike is not a "best"); observed values.
+    -   No "you got fitter" claims: points, not trends, unless the
+        existing trend check supports one.
+-   **11.4 Progress page:** SVG charts like the profile (speed factor by
+    date with the fitted band, monthly bars), a repeated-routes table,
+    and cards for bests; empty states say what more data would unlock.
+-   **11.5 Polish:** drag and drop of several files with a summary;
+    kind and effort editable in the list; loading and empty states;
+    keyboard navigation in the list.
+-   **Order:** 11.1, 11.3, 11.4, 11.2, 11.5.
+-   **Exit criteria:** every feature of the old page is reachable without
+    long scrolling; the progress view works on the owner's data and on
+    the synthetic `dev` profile; browser checks by the owner after 11.1,
+    11.4, and 11.2.
 
 ### Later (only when a real need appears)
 
