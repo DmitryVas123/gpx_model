@@ -117,14 +117,24 @@ def test_map_files_are_served_locally(client: TestClient) -> None:
     assert client.get(font).status_code == 200
 
 
+def _page_files() -> list[Path]:
+    """ALPHA's own page files (not the vendored libraries)."""
+    files = [STATIC / "index.html", STATIC / "app.css", STATIC / "map.js"]
+    return files + sorted((STATIC / "js").glob("*.js"))
+
+
 def test_page_and_map_module_load_nothing_from_the_internet() -> None:
-    for name in ("index.html", "map.js"):
-        text = (STATIC / name).read_text(encoding="utf-8")
+    for path in _page_files():
+        name = path.name
+        text = path.read_text(encoding="utf-8")
         assert not re.search(
             r"""(?:src|href|from|import)\s*=?\s*\(?\s*["']https?://""", text
         ), name
         assert not re.search(r"""fetch\(\s*["'`]https?://""", text), name
         assert "innerHTML" not in text, name
+        assert "outerHTML" not in text and "insertAdjacentHTML" not in text, name
+        assert not re.search(r"""url\(\s*["']?https?://""", text), name
+        assert "@import" not in text, name
 
 
 def test_vendored_files_match_the_manifest() -> None:
@@ -160,27 +170,70 @@ def test_glyph_url_tokens_stay_literal() -> None:
 
 def test_path_colours_are_defined_in_both_themes() -> None:
     """The map colours path type and surface with fixed page tokens (ADR-025)."""
-    text = (STATIC / "index.html").read_text(encoding="utf-8")
-    light, dark = text.split("@media (prefers-color-scheme: dark)", 1)
-    used = set(re.findall(r'"(--[ps]-[a-z]+)"', text))
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    light, dark = css.split("@media (prefers-color-scheme: dark)", 1)
+    paths = (STATIC / "js" / "paths.js").read_text(encoding="utf-8")
+    used = set(re.findall(r'"(--[ps]-[a-z]+)"', paths))
     assert {"--p-path", "--p-track", "--s-unpaved", "--p-none"} <= used
     for token in used:
-        assert f"{token}:" in light and f"{token}:" in dark.split("</style>")[0], token
-    assert "colourTrack" in text
+        assert f"{token}:" in light and f"{token}:" in dark, token
+    assert "colourTrack" in paths
     assert "export async function colourTrack" in (STATIC / "map.js").read_text("utf-8")
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
 def test_page_scripts_parse(tmp_path: Path) -> None:
-    """Syntax check of map.js (a module) and the page's inline script."""
-    module = tmp_path / "map.mjs"
-    module.write_text((STATIC / "map.js").read_text("utf-8"), "utf-8")
-    page = (STATIC / "index.html").read_text("utf-8")
-    (inline,) = re.findall(r"<script>(.*?)</script>", page, re.S)
-    script = tmp_path / "page.js"
-    script.write_text(inline, "utf-8")
-    for path in (module, script):
+    """Syntax check of every page module (ES modules: checked as .mjs)."""
+    for path in _page_files():
+        if path.suffix != ".js":
+            continue
+        module = tmp_path / f"{path.stem}.mjs"
+        module.write_text(path.read_text("utf-8"), "utf-8")
         result = subprocess.run(
-            ["node", "--check", str(path)], capture_output=True, text=True
+            ["node", "--check", str(module)], capture_output=True, text=True
         )
-        assert result.returncode == 0, result.stderr
+        assert result.returncode == 0, f"{path.name}: {result.stderr}"
+
+
+def test_page_modules_import_what_exists() -> None:
+    """Every relative import names an existing file and exported names."""
+    exported: dict[Path, set[str]] = {}
+    for path in _page_files():
+        if path.suffix == ".js":
+            text = path.read_text("utf-8")
+            names = set(
+                re.findall(
+                    r"export\s+(?:async\s+)?(?:function|const|let|class)\s+([\w$]+)",
+                    text,
+                )
+            )
+            for group in re.findall(r"export\s*\{([^}]*)\}", text):
+                names |= {
+                    n.split(" as ")[-1].strip() for n in group.split(",") if n.strip()
+                }
+            exported[path.resolve()] = names
+    for path in _page_files():
+        if path.suffix != ".js":
+            continue
+        text = path.read_text("utf-8")
+        for target in re.findall(r"""(?:from|import\()\s*["'](\.[^"']+)["']""", text):
+            if "/vendor/" in target:
+                continue
+            assert (path.parent / target).resolve() in exported, (
+                f"{path.name}: {target}"
+            )
+        for group, target in re.findall(
+            r"import\s*\{([^}]*)\}\s*from\s*\"(\.[^\"]+)\"", text, re.S
+        ):
+            names = exported[(path.parent / target).resolve()]
+            for name in (n.split(" as ")[0].strip() for n in group.split(",")):
+                assert not name or name in names, f"{path.name}: {name} from {target}"
+
+
+def test_page_files_are_served(client: TestClient) -> None:
+    for path in _page_files():
+        url = "/static/" + path.relative_to(STATIC).as_posix()
+        response = client.get(url)
+        assert response.status_code == 200, url
+        if path.suffix == ".js":
+            assert response.headers["content-type"].startswith("text/javascript"), url

@@ -70,10 +70,12 @@ in MVP_ROADMAP.md.
     `cli/render.py` only formats. FastAPI, Pydantic, Starlette, and
     uvicorn are imported only in `alpha.api`. JSON is built only in
     `alpha.report`; API schemas mirror it with `extra="forbid"`.
--   The web page (`api/static/index.html`, `map.js`) inserts server data
-    with `textContent` only and loads no external resources: map
-    libraries and fonts are vendored in `api/static/vendor/` through
-    `scripts/vendor_map_assets.py` (pinned, hash-checked).
+-   The web page (`api/static/`: `index.html`, `app.css`, `map.js`, and
+    the ES modules in `js/`) inserts server data with `textContent` only
+    and loads no external resources: map libraries and fonts are vendored
+    in `api/static/vendor/` through `scripts/vendor_map_assets.py`
+    (pinned, hash-checked). No framework and no build step; every text
+    goes through `t()` in `js/i18n.js`.
 -   Coordinates leave the backend only through `GET /tracks/{id}/geometry`
     for the local map (ADR-022). Never add them to another report, CLI
     output, log, explanation, or prompt.

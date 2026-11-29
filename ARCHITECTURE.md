@@ -140,8 +140,13 @@ gpx_model/
 │       ├── schemas.py             # Pydantic models (extra="forbid")
 │       ├── server.py              # uvicorn runner (alpha serve)
 │       └── static/
-│           ├── index.html         # local page: plain JS + inline SVG
+│           ├── index.html         # page shell: header, views (Phase 11)
+│           ├── app.css            # styles, colour tokens (light and dark)
 │           ├── map.js             # map module (MapLibre), ADR-022
+│           ├── js/                # ES modules, no build step:
+│           │                      #   main (router), api (state), dom, i18n,
+│           │                      #   tracks (list), detail (tabs), profile,
+│           │                      #   paths, dem, scenarios, compare, explain, views
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -297,7 +302,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `GET /comparisons/paths?a=&b=` | The same for track b against track a, e.g. plan and activity (ADR-025) |
-| `/static/...` | The page's map module and the vendored map libraries |
+| `/static/...` | The page's modules, styles, map module, and the vendored map libraries |
 
 -   **Analysis options:** `profile_bin_m`, `ascent_threshold_m`,
     `distance_min_step_m`, `moving_min_speed_m_s`, `moving_window_s`,

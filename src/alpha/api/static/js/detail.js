@@ -1,0 +1,174 @@
+// The selected track: a header with corrections, and tabs (Phase 11.1).
+
+import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
+import { renderDem } from "./dem.js";
+import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
+import { explainBlock } from "./explain.js";
+import { t } from "./i18n.js";
+import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
+import { renderProfile } from "./profile.js";
+import { renderScenarios } from "./scenarios.js";
+
+export const TABS = [
+  ["overview", "Overview"], ["map", "Map & profile"], ["paths", "Paths"],
+  ["elevation", "Elevation"], ["scenarios", "Scenarios"],
+];
+
+// The map is an ES module of its own; without it (e.g. no WebGL) the page works.
+const mapModule = import("../map.js");
+let cache = null; // { id, elevation, analysis, paths: Promise }
+let mapColour = "gradient"; // kept across tracks
+let renderToken = 0;
+
+export function invalidateDetail() {
+  cache = null;
+}
+
+// refresh(): re-render the current route after a change (edit, DEM added).
+export async function renderDetail(panel, id, tab, refresh) {
+  const token = ++renderToken;
+  if (id == null) {
+    panel.replaceChildren(el("div", { class: "empty" },
+      el("p", {}, state.tracks.length ? t("Select a track in the list.") : t("No tracks yet."))
+      , el("p", {}, t("Import GPX files with the button at the top."))));
+    return;
+  }
+  const item = trackItem(id);
+  if (!item) { panel.replaceChildren(el("p", { class: "empty" }, t("Track #{id} not found.", { id }))); return; }
+  if (!cache || cache.id !== id || cache.elevation !== state.elevation) {
+    panel.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
+    try {
+      const analysis = await api(`/tracks/${id}?elevation=${encodeURIComponent(state.elevation)}`);
+      cache = { id, elevation: state.elevation, analysis, paths: loadPaths(id) };
+    } catch (e) {
+      if (token === renderToken) showError(panel, e);
+      return;
+    }
+    if (token !== renderToken) return; // another track was chosen meanwhile
+  }
+  const active = TABS.some(([key]) => key === tab) ? tab : "overview";
+  const body = el("div", {});
+  panel.replaceChildren(
+    header(item.record, cache.analysis, refresh),
+    el("nav", { class: "tabs", "aria-label": t("Track details") }, ...TABS.map(([key, label]) =>
+      el("a", { href: `#/track/${id}/${key}`, class: key === active ? "active" : null }, t(label)))),
+    body);
+  const changed = async () => { invalidateDetail(); await loadTracks(); refresh(); };
+  if (active === "overview") overview(body, item, cache.analysis);
+  else if (active === "map") await mapTab(body, id, cache);
+  else if (active === "paths") renderPaths(body, id, await cache.paths);
+  else if (active === "elevation") await renderDem(body, id, changed);
+  else renderScenarios(body, id);
+}
+
+function header(record, analysis, refresh) {
+  const save = async (body) => {
+    try {
+      await patchTrack(record.id, body);
+      invalidateDetail();
+      await loadTracks();
+      refresh();
+    } catch (e) { alert(e.message); }
+  };
+  const kind = el("select", { "aria-label": t("Kind") },
+    ...["planned", "activity", "unknown"].map((k) => el("option", { value: k }, t(k))));
+  kind.value = record.kind.value;
+  kind.addEventListener("change", () => save({ kind: kind.value }));
+  const edits = [el("label", {}, t("Kind") + " ", kind)];
+  if (record.kind.value === "activity") {
+    const effort = el("select", { "aria-label": t("Effort") }, el("option", { value: "" }, t("not stated")),
+      ...["easy", "normal", "hard"].map((e) => el("option", { value: e }, t(e))));
+    effort.value = record.effort || "";
+    effort.addEventListener("change", () => save(effort.value ? { effort: effort.value } : { clear_effort: true }));
+    const plan = el("select", { "aria-label": t("Followed plan") }, el("option", { value: "" }, t("— no plan —")),
+      ...state.tracks.filter((i) => i.record.kind.value === "planned")
+        .map((i) => el("option", { value: String(i.record.id) }, trackName(i.record))));
+    plan.value = record.planned_track_id ? String(record.planned_track_id) : "";
+    plan.addEventListener("change", () => save(plan.value
+      ? { planned_track_id: Number(plan.value) } : { clear_planned_track: true }));
+    edits.push(el("label", {}, t("Effort") + " ", effort), el("label", {}, t("Followed plan") + " ", plan));
+  }
+  const links = [];
+  if (record.planned_track_id) {
+    links.push(el("a", { href: `#/compare/${record.planned_track_id}/${record.id}` }, t("Compare with its plan")));
+  }
+  for (const i of state.tracks.filter((x) => x.record.planned_track_id === record.id)) {
+    links.push(el("a", { href: `#/compare/${record.id}/${i.record.id}` },
+      t("Compare with activity #{id}", { id: i.record.id })));
+  }
+  const date = record.started_at_utc ? record.started_at_utc.slice(0, 10) : null;
+  return el("div", { class: "detail-head" },
+    el("h2", {}, trackName(record)),
+    el("div", { class: "row muted meta" },
+      el("span", {}, t(analysis.track.kind.value) + (analysis.track.kind.inferred_by === "heuristic" ? t(" (guessed)") : "")),
+      date && el("span", {}, date),
+      el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
+      ...links),
+    el("div", { class: "row", style: "margin-top:8px" }, ...edits));
+}
+
+function overview(body, item, analysis) {
+  const s = analysis.summary;
+  const warnings = [...item.record.read_warnings, ...analysis.warnings];
+  body.append(
+    el("div", { class: "metrics" },
+      metric(t("Distance"), km(s.distance_m.value)),
+      metric(t("Ascent / descent"), `${metres(s.ascent_m.value)} / ${metres(s.descent_m.value)}`, s.ascent_m.value == null),
+      metric(t("Elevation range"), `${metres(s.min_elevation_m.value)} – ${metres(s.max_elevation_m.value)}`,
+        s.min_elevation_m.value == null),
+      metric(t("Elapsed time"), hm(s.elapsed_time_s.value), s.elapsed_time_s.value == null),
+      metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
+      metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
+    el("p", { class: "muted" }, t("All values calculated from the GPX file; times are unknown for a planned route.")),
+    explainBlock(`/tracks/${item.record.id}/explanation`,
+      new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),
+    el("h3", {}, t("Warnings")),
+    el("ul", { class: "notes" }, ...(warnings.length
+      ? warnings.map((w) => el("li", { class: "warn" }, `${w.code}: ${w.message}`))
+      : [el("li", {}, t("none"))])),
+    el("h3", {}, t("Analysis")),
+    el("p", { class: "muted" }, t("Elevation source {source} ({by}); algorithm {version}, parameters {hash}.", {
+      source: analysis.track.elevation_source.value, by: analysis.track.elevation_source.inferred_by,
+      version: analysis.analysis.algorithm_version, hash: analysis.analysis.params_hash.slice(0, 12) })),
+    seriesNote(analysis.elevation_series));
+}
+
+async function mapTab(body, id, data) {
+  const colour = el("select", {},
+    el("option", { value: "gradient" }, t("gradient")),
+    el("option", { value: "path" }, t("path type (OpenStreetMap)")),
+    el("option", { value: "surface" }, t("surface (OpenStreetMap)")));
+  const mapBox = el("div", { class: "map" });
+  const note = el("p", { class: "muted" });
+  const mapLegend = el("div", { class: "legend" });
+  const profileBox = el("div", {});
+  const profileLegend = el("div", { class: "legend" });
+  const climbs = el("div", {});
+  body.append(
+    el("div", { class: "row", style: "margin-bottom:8px" }, el("label", {}, t("Colour the track by") + " ", colour)),
+    mapBox, note, mapLegend,
+    el("h3", {}, t("Elevation profile and gradient")), profileBox, profileLegend,
+    el("h3", {}, t("Climb sections")), climbs);
+
+  let module = null;
+  const moveCursor = renderProfile(profileBox, profileLegend, data.analysis,
+    (d) => { module?.setMarker(d); });
+  const paths = await data.paths;
+  climbs.replaceChildren(climbTable(data.analysis.climb_sections, paths.report));
+  for (const o of colour.options) o.disabled = o.value !== "gradient" && !paths.report;
+  colour.value = paths.report ? mapColour : "gradient";
+  colour.addEventListener("change", () => {
+    mapColour = colour.value;
+    if (module) colourMap(module, mapColour, paths.report, mapLegend).catch((e) => failed(note, e));
+  });
+  try {
+    module = await mapModule;
+    await module.showTrack(mapBox, note, id, data.analysis.profile, (d) => moveCursor(d));
+    await colourMap(module, colour.value, paths.report, mapLegend);
+  } catch (e) { failed(note, e); }
+}
+
+const failed = (note, e) => { note.textContent = t("Map not available: ") + (e.message || e); };
+
+// For other views: the map module and the failure note.
+export { mapModule, failed as mapFailed };

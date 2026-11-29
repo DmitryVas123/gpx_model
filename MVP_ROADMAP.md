@@ -23,7 +23,7 @@
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
-| 11 Page redesign and progress view | in progress (11.1) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | — |
+| 11 Page redesign and progress view | in progress (11.1 built, browser check pending) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | — |
 
 Versions: algorithm `0.3.0`, report format `17`, database schema `4`.
 The test suite has about 1,210 tests, including architecture rules,
@@ -388,6 +388,13 @@ framework and no build step.
     kind and effort editable in the list; loading and empty states;
     keyboard navigation in the list.
 -   **Order:** 11.1, 11.3, 11.4, 11.2, 11.5.
+-   **11.1 built (2026-11-29):** `index.html` is a shell; `app.css` and
+    13 modules in `js/`. Addresses: `#/track/ID/TAB`, `#/compare/A/B`,
+    `#/progress`, `#/speeds`; `#/` opens the newest track. New on the way:
+    effort can be set on the page; a track links to the comparison with
+    its plan (or its activities). Checked in headless Edge on the
+    owner's data (every tab and view, no console errors); the owner's
+    browser check is pending.
 -   **Exit criteria:** every feature of the old page is reachable without
     long scrolling; the progress view works on the owner's data and on
     the synthetic `dev` profile; browser checks by the owner after 11.1,
