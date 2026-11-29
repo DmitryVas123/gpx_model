@@ -22,6 +22,7 @@ export const INDIRECT_KEYS = [
   "Elapsed time", "Moving time",
   "Longest", "Most ascent", "Longest moving time", "Fastest climb",
   "not enough data", "not identifiable",
+  "Colours: automatic", "Colours: light", "Colours: dark",
 ];
 
 const STORAGE_KEY = "alpha.language";

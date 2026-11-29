@@ -18,6 +18,9 @@ const SHAPES = {
   check: [["path", "M5 12.5l4.5 4.5L19 7"]],
   swap: [["path", "M7 4L3 8l4 4"], ["path", "M3 8h14"], ["path", "M17 12l4 4-4 4"], ["path", "M21 16H7"]],
   info: [["circle", 12, 12, 8.5], ["path", "M12 11v5"], ["path", "M12 7.8v.4"]],
+  sun: [["circle", 12, 12, 4], ["path", "M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"]],
+  moon: [["path", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"]],
+  auto: [["circle", 12, 12, 8.5], ["path", "M12 3.5v17a8.5 8.5 0 0 0 0-17z", "fill"]],
   reword: [["path", "M4 12a8 8 0 0 1 14-5l2 2"], ["path", "M20 4v5h-5"], ["path", "M20 12a8 8 0 0 1-14 5l-2-2"], ["path", "M4 20v-5h5"]],
 };
 
@@ -32,7 +35,10 @@ export function icon(name, size = 16) {
   })) svg.setAttribute(k, v);
   for (const [tag, ...args] of SHAPES[name] || []) {
     const node = document.createElementNS(NS, tag);
-    if (tag === "path") node.setAttribute("d", args[0]);
+    if (tag === "path") {
+      node.setAttribute("d", args[0]);
+      if (args[1] === "fill") node.setAttribute("fill", "currentColor"); // a filled part
+    }
     else { node.setAttribute("cx", args[0]); node.setAttribute("cy", args[1]); node.setAttribute("r", args[2]); }
     svg.append(node);
   }

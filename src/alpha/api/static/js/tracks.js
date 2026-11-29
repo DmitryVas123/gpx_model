@@ -4,7 +4,7 @@
 // (Phase 11.5).
 
 import { loadTracks, patchTrack, state } from "./api.js";
-import { button, el, hm, km, metres } from "./dom.js";
+import { button, el, hm, km, metres, svgEl } from "./dom.js";
 import { t } from "./i18n.js";
 
 const filters = { text: "", kind: "", editing: false }; // kept while the page is open
@@ -80,15 +80,53 @@ function summaryLine(r, s) {
   ].filter(Boolean).join(" · ");
 }
 
+// The hike's shape: elevation at evenly spaced distances. At least 300 m of
+// height range, so a flat walk looks flat instead of stretched into hills.
+const MIN_RANGE_M = 300;
+
+function sparkline(preview) {
+  const values = preview?.elevation_m;
+  if (!values || values.every((v) => v == null)) return null;
+  const known = values.filter((v) => v != null);
+  const lo = Math.min(...known), range = Math.max(Math.max(...known) - lo, MIN_RANGE_M);
+  const x = (i) => (100 * i) / (values.length - 1);
+  const y = (v) => 19 - ((v - lo) / range) * 17;
+  const svg = svgEl("svg", { viewBox: "0 0 100 20", preserveAspectRatio: "none", class: "spark", "aria-hidden": "true" });
+  // One filled shape per run of known values (unknown elevation leaves a gap).
+  let run = [];
+  const flush = () => {
+    if (run.length > 1) {
+      const top = run.map(([i, v]) => `${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(" ");
+      svg.append(svgEl("polygon", { points: `${x(run[0][0]).toFixed(2)},20 ${top} ${x(run[run.length - 1][0]).toFixed(2)},20`,
+        class: "spark-area" }), svgEl("polyline", { points: top, class: "spark-line" }));
+    }
+    run = [];
+  };
+  values.forEach((v, i) => { if (v == null) flush(); else run.push([i, v]); });
+  flush();
+  return svg;
+}
+
+// Fill the placeholders once the previews have arrived.
+export function fillSparklines() {
+  for (const slot of document.querySelectorAll(".spark-slot")) {
+    const line = sparkline(state.previews.get(Number(slot.dataset.track)));
+    slot.replaceChildren(...(line ? [line] : []));
+  }
+}
+
 function item(i, selectedId, tab) {
   const r = i.record;
+  const slot = el("div", { class: "spark-slot", "data-track": String(r.id) });
+  const line = sparkline(state.previews.get(r.id));
+  if (line) slot.append(line);
   return el("li", {}, el("a", {
     href: `#/track/${r.id}/${tab || "overview"}`,
     class: r.id === selectedId ? "selected" : null,
     "aria-current": r.id === selectedId ? "true" : null,
   },
   el("div", { class: "track-name" }, `#${r.id} ${r.name || t("(unnamed)")}`),
-  el("div", { class: "track-sub" }, summaryLine(r, i.summary))));
+  el("div", { class: "track-sub" }, summaryLine(r, i.summary)), slot));
 }
 
 // Edit mode: kind and (for activities) effort, saved on change.

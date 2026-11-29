@@ -693,6 +693,21 @@ class PathBin(Strict):
     tracktype: str | None
 
 
+class TrackPreview(Strict):
+    track_id: int
+    distance_m: float | None
+    elevation_m: list[float | None] | None
+
+
+class Previews(Strict):
+    """Small profiles for the track list (calculated). No coordinates."""
+
+    format_version: str
+    elevation: str
+    points: int
+    tracks: list[TrackPreview]
+
+
 class TrackPaths(Strict):
     """Path type and surface as mapped in OpenStreetMap (ADR-025)."""
 

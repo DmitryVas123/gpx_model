@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `19`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `20`, schema `4`.
 
 ## 1. Modelling principles
 
@@ -477,7 +477,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"19"`).
+(currently `"20"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -532,6 +532,12 @@ Format history:
 -   17 added the path comparison report (§5.9).
 -   18 added the progress report (§7.9, ADR-026).
 -   19 added `years` to the progress report (§7.9).
+-   20 added the preview report (`GET /previews`): per track
+    `track_id`, `distance_m`, and `elevation_m` at `points` evenly spaced
+    distances (default 40, 2–200), linear within profile bins; null where
+    the bin has no elevation, and for the whole track without elevation or
+    without the requested DEM series. For the page's track list; no
+    coordinates.
 
 The report itself contains:
 

@@ -4,13 +4,13 @@
 //   #/compare[/A/B]           B against A
 //   #/progress, #/speeds
 
-import { api, loadDemInfo, loadTracks, state } from "./api.js";
+import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
 import { renderCompare } from "./compare.js";
 import { invalidateDetail, renderDetail } from "./detail.js";
 import { LANGUAGE_NAMES, currentLanguage, languages, setLanguage, t } from "./i18n.js";
 import { icon } from "./icons.js";
-import { focusSearch, neighbour, renderTrackList } from "./tracks.js";
+import { fillSparklines, focusSearch, neighbour, renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
 
@@ -81,10 +81,14 @@ async function loadProfiles() {
   $("synthetic-banner").hidden = !(active && active.synthetic_data);
 }
 
+// The list's small profiles: fetched after the tracks, drawn when they arrive.
+const refreshPreviews = () => loadPreviews().then(fillSparklines);
+
 $("elevation").addEventListener("change", (event) => {
   state.elevation = event.target.value;
   invalidateDetail();
   render();
+  refreshPreviews();
 });
 
 $("profile-select").addEventListener("change", async (event) => {
@@ -97,6 +101,7 @@ $("profile-select").addEventListener("change", async (event) => {
   await loadProfiles().catch(() => {});
   await loadTracks().catch((e) => status(String(e.message || e), true));
   if (location.hash === "#/tracks") render(); else location.hash = "#/tracks";
+  refreshPreviews();
 });
 
 // Import (button or drag and drop): one file after the other, with a count,
@@ -123,6 +128,7 @@ async function importFiles(files) {
     + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
+  refreshPreviews();
 }
 
 $("files").addEventListener("change", async (event) => {
@@ -177,6 +183,29 @@ languageSelect.replaceChildren(...languages().map((code) => el("option", { value
 languageSelect.value = currentLanguage();
 languageSelect.addEventListener("change", () => { setLanguage(languageSelect.value); location.reload(); });
 
+// Light / dark: auto (the system's choice), light, or dark; kept in the browser.
+const THEMES = ["auto", "light", "dark"];
+const THEME_LABELS = { auto: "Colours: automatic", light: "Colours: light", dark: "Colours: dark" };
+const THEME_ICONS = { auto: "auto", light: "sun", dark: "moon" };
+let theme = "auto";
+try { theme = THEMES.includes(localStorage.getItem("alpha.theme")) ? localStorage.getItem("alpha.theme") : "auto"; }
+catch { /* storage blocked: automatic */ }
+const themeButton = $("theme");
+function applyTheme() {
+  if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.dataset.theme = theme;
+  themeButton.replaceChildren(icon(THEME_ICONS[theme], 18));
+  themeButton.setAttribute("title", t(THEME_LABELS[theme]));
+  themeButton.setAttribute("aria-label", t(THEME_LABELS[theme]));
+}
+applyTheme();
+themeButton.addEventListener("click", () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  try { localStorage.setItem("alpha.theme", theme); } catch { /* not kept */ }
+  applyTheme();
+  render(); // the map and charts read the colours when drawn
+});
+
 // Static texts of index.html marked data-i18n.
 for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.textContent.trim());
 // Icons (after the texts: translating replaces an element's content).
@@ -193,4 +222,5 @@ window.addEventListener("hashchange", () => { render(); });
   await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {})]);
   try { await loadTracks(); } catch (e) { status(String(e.message || e), true); }
   render();
+  refreshPreviews();
 })();

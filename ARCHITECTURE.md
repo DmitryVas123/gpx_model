@@ -305,6 +305,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /tracks/{id}/scenarios` | Duration range and observed times; `assumptions=personal` for fitted speeds |
 | `GET /baseline` | Personal speed models |
 | `GET /progress` | Activities over time: speed factor, months, repeated routes, bests (ADR-026) |
+| `GET /previews?points=40` | Small elevation profiles of all tracks, for the page's track list |
 | `GET /dem/datasets` | DEM datasets and whether downloads are available |
 | `POST /tracks/{id}/dem` | Sample, store, and compare DEM elevation (downloads missing tiles only) |
 | `GET /tracks/{id}/dem/{dataset}` | Elevation check from the stored profile (no network) |

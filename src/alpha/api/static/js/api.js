@@ -16,6 +16,7 @@ export const state = {
   tracks: [], // GET /tracks
   demInfo: { datasets: [], downloads_available: false }, // GET /dem/datasets
   elevation: "recorded", // the elevation series for details, compare, scenarios
+  previews: new Map(), // track id -> { distance_m, elevation_m } (GET /previews)
   listeners: new Set(), // called after the track list changed
 };
 
@@ -28,6 +29,15 @@ export async function loadTracks() {
 }
 
 export const trackItem = (id) => state.tracks.find((i) => i.record.id === id);
+
+// Small profiles for the list; the list is drawn without them and filled in.
+export async function loadPreviews() {
+  try {
+    const r = await api(`/previews?${elevationQuery()}`);
+    state.previews = new Map(r.tracks.map((p) => [p.track_id, p]));
+  } catch { state.previews = new Map(); /* the list works without them */ }
+  return state.previews;
+}
 
 export async function loadDemInfo() {
   try { state.demInfo = await api("/dem/datasets"); } catch { /* no DEM info: recorded only */ }

@@ -17,7 +17,7 @@ from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime
-from alpha.application.tracks import TrackView
+from alpha.application.tracks import ProfilePreview, TrackView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
     Analysis,
@@ -48,7 +48,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "19"
+REPORT_FORMAT_VERSION = "20"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1007,4 +1007,24 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
             for x in view.left_out
         ],
         "notes": notes,
+    }
+
+
+def previews_report(
+    previews: Sequence[ProfilePreview], points: int, elevation: str
+) -> dict[str, Any]:
+    """Small profiles for the track list: elevation at evenly spaced
+    distances (calculated from each track's profile). No coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "elevation": elevation,
+        "points": points,
+        "tracks": [
+            {
+                "track_id": pv.track_id,
+                "distance_m": _round(pv.distance_m, 1),
+                "elevation_m": None if pv.elevation_m is None else list(pv.elevation_m),
+            }
+            for pv in previews
+        ],
     }

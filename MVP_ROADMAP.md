@@ -25,7 +25,7 @@
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
-Versions: algorithm `0.3.0`, report format `19`, database schema `4`.
+Versions: algorithm `0.3.0`, report format `20`, database schema `4`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -87,6 +87,10 @@ Work in progress: branch `phase-11-enhanced-UI`, to be merged.
         (km · elevation · gradient); a compact profile under the track
         header on every tab but the map; "Year in numbers" cards on
         Progress (`years` in the progress report, format 19).
+    -   Done (2026-11-29): a small elevation profile on every row of the
+        track list (`GET /previews`, format 20; at least 300 m of height
+        range, so flat walks look flat); a light / dark switch in the
+        header (automatic, light, dark; kept in the browser).
     -   Translate ALPHA's own notes, warnings, and scenario labels
         (server texts) for the German page.
     -   Narrow windows (below about 800 px): the header and the detail
