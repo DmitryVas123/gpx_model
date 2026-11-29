@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -23,9 +23,10 @@
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
+| 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
-Versions: algorithm `0.3.0`, report format `16`, database schema `4`.
-The test suite has about 1,180 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `20`, database schema `4`.
+The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -42,11 +43,11 @@ Since Phase 8:
     misspecification in ADR-024). They led to trend checks in
     `alpha baseline` and extrapolation flags on personal estimates;
 -   the offline map (ADR-022, ADR-023);
--   path type and surface from OpenStreetMap (ADR-025).
+-   path type and surface from OpenStreetMap (ADR-025);
+-   the redesigned page with a progress view, in English and German
+    (ADR-026, ADR-027).
 
-Work in progress is on three branches, to be merged in this order:
-`phase-9-offline-map`, `issue-2-model-misspecification`,
-`phase-10-osm-paths`.
+Work in progress: branch `phase-11-enhanced-UI`, to be merged.
 
 ## Open items
 
@@ -75,6 +76,28 @@ Work in progress is on three branches, to be merged in this order:
 
 ### Optional improvements
 
+-   **UX ideas from the Phase 11 review (2026-11-29):**
+    -   Done (2026-11-29): Scenarios show the estimated moving-time
+        range with the recorded moving times marked; Personal speeds
+        show the factor with both 95 % ranges and the fitted activities
+        on a line, and each model's route requirement as a progress bar.
+    -   Done (2026-11-29): the tagline moved into an "About" popover in
+        the header; icons (ALPHA's own inline SVG, `js/icons.js`) on
+        navigation, tabs, and buttons; a readout at the profile cursor
+        (km · elevation · gradient); a compact profile under the track
+        header on every tab but the map; "Year in numbers" cards on
+        Progress (`years` in the progress report, format 19).
+    -   Done (2026-11-29): a small elevation profile on every row of the
+        track list (`GET /previews`, format 20; at least 300 m of height
+        range, so flat walks look flat); a light / dark switch in the
+        header (automatic, light, dark; kept in the browser).
+    -   Translate ALPHA's own notes, warnings, and scenario labels
+        (server texts) for the German page.
+    -   Narrow windows (below about 800 px): the header and the detail
+        overflow, and chart labels get small. Low priority while ALPHA
+        runs on a laptop.
+    -   Repeated routes by shape, for activities not linked to a plan
+        (needs thresholds and validation, ADR-026).
 -   Map: hillshade from the stored terrain tiles (Phase 9, optional).
     Needs a browser check.
 -   Ollama's GPU backend fails now and then with a CUDA error. ALPHA then
@@ -344,6 +367,111 @@ data from a local OSM extract, not a public API.
     -   everything is read from local files, with no network access
         after the download;
     -   synthetic fixtures (a small OSM file) cover the matching.
+
+### Phase 11 --- Page redesign and progress view ✅ (2026-11-29)
+
+**Owner's choices:** the page needs too much scrolling and things are
+hard to find; a list + detail layout; the main use is tracking progress
+(and developing ALPHA); English and German; plain ES modules, no
+framework and no build step.
+
+-   **11.1 Page structure** (same features, new layout):
+    -   navigation: Tracks, Compare, Progress, Personal speeds; profile
+        switch and import in the header;
+    -   Tracks: a searchable, filterable track list beside the selected
+        track, whose details are in tabs: Overview (summary, explanation,
+        warnings), Map & profile, Paths, Elevation (DEM check),
+        Scenarios;
+    -   an address per view (`#/track/4/map`): reload, back, and
+        bookmarks work;
+    -   small ES modules (api, i18n, views, charts, map) served as-is;
+        every text through one translation function;
+    -   the rules stay: `textContent` only, nothing loaded from outside,
+        every module passes the Node syntax test.
+-   **11.2 English / German:** a language switch kept in the browser;
+    explanations follow the UI language. ALPHA's own notes, warnings,
+    and caveats stay English for now (they come from the server).
+-   **11.3 Progress backend:** `alpha progress [--json]`,
+    `GET /progress`, a pure domain module, a new ADR:
+    -   speed over time: each activity's observed factor against the DIN
+        standard, by date and effort, with the fitted range;
+    -   volume per month: distance, ascent, moving time;
+    -   repeated routes: activities on the same route (the grouping of
+        the route-grouped validation) in date order;
+    -   personal bests: longest, most ascent, highest point, fastest
+        ascent rate on a climb section above a minimum ascent (a
+        parameter, so a GPS spike is not a "best"); observed values.
+    -   No "you got fitter" claims: points, not trends, unless the
+        existing trend check supports one.
+-   **11.4 Progress page:** SVG charts like the profile (speed factor by
+    date with the fitted band, monthly bars), a repeated-routes table,
+    and cards for bests; empty states say what more data would unlock.
+-   **11.5 Polish:** drag and drop of several files with a summary;
+    kind and effort editable in the list; loading and empty states;
+    keyboard navigation in the list.
+-   **11.5 built (2026-11-29):** drag and drop of GPX files anywhere on
+    the page, imported one after the other with a count and a summary
+    (imported / already there / failed, by name); "Edit" in the track
+    list sets kind and effort on every row, saved on change; ↑ / ↓ move
+    through the list and / focuses the search (not while typing in a
+    field). Checked: Node syntax, imports, German entries, a headless
+    screenshot of the list; drag and drop and keys need the owner's
+    browser. Browser check passed.
+-   **11.6 More infographics** (owner's request, 2026-11-29): show the
+    numbers as pictures where that is quicker to read, from values the
+    reports already have (no new calculations in the page):
+    -   track overview: where the time went (moving / stopped), the
+        distance by gradient band, and the climbs along the track;
+    -   compare: A and B side by side per metric, the gradient bands of
+        both, and both elevation profiles over distance in one chart.
+-   **11.6 built (2026-11-29):** `js/infographics.js`, plain SVG:
+    -   track overview: a moving / stopped bar, distance by gradient band
+        (steep downhill to steep uphill, coloured like the profile
+        strip), and the climb sections placed along the track;
+    -   compare: A and B as paired bars per metric (with "large
+        difference" under the name), both elevation profiles over
+        distance in one chart, and the gradient bands of both as grouped
+        bars; the tables stay, folded under "Numbers".
+    -   Every value comes from the track and comparison reports; widths
+        are value / total. Checked in headless Edge, English and German,
+        light and dark, and by the owner in the browser.
+-   **Order:** 11.1, 11.3, 11.4, 11.2, 11.5, 11.6.
+-   **Exit criteria met:** every feature of the old page is reachable
+    without long scrolling; the progress view works on the owner's data,
+    the `dev` profile, and a demo with a repeated route; the owner
+    checked every step in the browser. Decisions: ADR-026 (progress),
+    ADR-027 (modules, texts, caching).
+-   **11.1 built (2026-11-29):** `index.html` is a shell; `app.css` and
+    13 modules in `js/`. Addresses: `#/track/ID/TAB`, `#/compare/A/B`,
+    `#/progress`, `#/speeds`; `#/` opens the newest track. New on the way:
+    effort can be set on the page; a track links to the comparison with
+    its plan (or its activities). Checked in headless Edge on the
+    owner's data (every tab and view, no console errors); the owner's
+    browser check passed.
+-   **11.3 done (2026-11-29, ADR-026):** `alpha progress [--json]`,
+    `GET /progress`, report format 18. On the owner's data: 7 activities,
+    no fitted band (only 2 routes with effort "normal" since efforts were
+    set), no repeated routes (no activity is linked to a plan).
+-   **11.4 built (2026-11-29):** the Progress view (`js/progress.js`):
+    speed factor by date as SVG points coloured by effort (filled = used
+    by the fit), the fitted band and the DIN line; bests as cards linking
+    to the activity; months as bars with empty months shown; repeated
+    routes as tables; left-out activities and notes. Effort colours are
+    tokens in `app.css` (light and dark). Checked in headless Edge on the
+    owner's data, the `dev` profile, and a demo with a repeated route.
+    Browser check passed.
+-   **11.2 built (2026-11-29):** German for the whole page: 225 texts in
+    `js/i18n-de.js`, checked by `test_page_i18n.py` (every key used,
+    same placeholders, nothing stale); a switch in the header and
+    `?lang=de`; decimal commas through `num()`; the map's notes and its
+    place names follow the language; explanations ask the model for the
+    page language. ALPHA's own notes, warnings, and caveats stay English
+    (server texts). Page files are sent with `Cache-Control: no-cache`,
+    so an update never runs stale modules. Browser check passed.
+-   **Exit criteria:** every feature of the old page is reachable without
+    long scrolling; the progress view works on the owner's data and on
+    the synthetic `dev` profile; browser checks by the owner after 11.1,
+    11.4, and 11.2.
 
 ### Later (only when a real need appears)
 

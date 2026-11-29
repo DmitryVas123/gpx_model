@@ -1,0 +1,130 @@
+"""Progress over the stored activities (Phase 11.3, ADR-026).
+
+One point per activity of the types the personal speed models use, with its
+observed speed factor against the DIN 33466 standard, and the fitted model
+for the band. Every activity that is left out is reported with the reason.
+Nothing here claims a trend: the points are shown, not interpreted.
+"""
+
+from dataclasses import dataclass
+
+from alpha.application.baseline import BaselineView, personal_baseline
+from alpha.application.tracks import DemProfileMissingError, Workspace, analysis_for
+from alpha.domain.analysis import AnalysisParams
+from alpha.domain.progress import (
+    ActivityPoint,
+    Best,
+    ProgressParams,
+    RepeatedRoute,
+    Volume,
+    climb_rates,
+    monthly_volume,
+    personal_bests,
+    repeated_routes,
+    yearly_volume,
+)
+from alpha.domain.scenarios import implied_speed_multiplier, scenario_inputs
+from alpha.domain.track import TrackKind
+from alpha.modelling import BaselineParams
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    track_id: int
+    name: str | None
+    reason: str
+
+
+@dataclass(frozen=True)
+class ProgressView:
+    points: tuple[ActivityPoint, ...]  # by date, undated last
+    months: tuple[Volume, ...]
+    years: tuple[Volume, ...]
+    bests: tuple[Best, ...]
+    repeated: tuple[RepeatedRoute, ...]
+    left_out: tuple[LeftOut, ...]
+    baseline: BaselineView  # the fitted personal model (for the band)
+    params: ProgressParams
+
+
+def progress(
+    ws: Workspace,
+    params: AnalysisParams | None = None,
+    baseline_params: BaselineParams | None = None,
+    progress_params: ProgressParams | None = None,
+) -> ProgressView:
+    p = params or AnalysisParams()
+    pp = progress_params or ProgressParams()
+    baseline = personal_baseline(ws, p, baseline_params)
+    bp = baseline.baseline_params  # with the synthetic type in a synthetic profile
+    in_fit = {s.sample.track_id for s in baseline.fit.samples}
+    points: list[ActivityPoint] = []
+    left_out: list[LeftOut] = []
+    with ws.db.transaction() as repo:
+        for record in repo.list_tracks():
+            if record.kind is not TrackKind.ACTIVITY:
+                continue  # planned routes and unknowns are not activities
+            if record.activity_type not in bp.activity_types:
+                left_out.append(
+                    LeftOut(
+                        record.id,
+                        record.name,
+                        f"activity type {record.activity_type or 'unknown'} "
+                        f"(used: {', '.join(bp.activity_types)})",
+                    )
+                )
+                continue
+            try:
+                _, analysis = analysis_for(repo, record.id, p)
+            except DemProfileMissingError as exc:
+                left_out.append(
+                    LeftOut(
+                        record.id,
+                        record.name,
+                        f"no {exc.dataset_id} elevation stored (alpha enrich)",
+                    )
+                )
+                continue
+            s = analysis.summary
+            factor = None
+            if (
+                s.moving_time_s is not None
+                and s.ascent_m is not None
+                and s.descent_m is not None
+            ):
+                factor = implied_speed_multiplier(
+                    scenario_inputs(s), bp.reference, s.moving_time_s
+                )
+            points.append(
+                ActivityPoint(
+                    track_id=record.id,
+                    name=record.name,
+                    started_at_utc=record.started_at_utc,
+                    effort=record.effort,
+                    route=record.planned_track_id or record.id,
+                    distance_m=s.distance_m,
+                    ascent_m=s.ascent_m,
+                    moving_time_s=s.moving_time_s,
+                    max_elevation_m=s.max_elevation_m,
+                    speed_factor=factor,
+                    in_fit=record.id in in_fit,
+                    climbs=climb_rates(analysis.profile, analysis.climbs),
+                )
+            )
+    points.sort(
+        key=lambda a: (
+            a.started_at_utc is None,
+            a.started_at_utc.timestamp() if a.started_at_utc else 0.0,
+            a.track_id,
+        )
+    )
+    return ProgressView(
+        tuple(points),
+        monthly_volume(points),
+        yearly_volume(points),
+        personal_bests(points, pp),
+        repeated_routes(points),
+        tuple(left_out),
+        baseline,
+        pp,
+    )

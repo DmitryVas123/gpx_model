@@ -1,0 +1,36 @@
+// Explanations (Phase 8, ADR-020). The template explanation appears at once.
+// "Reword with local model" asks the Ollama model on this computer; ALPHA shows
+// its text only if every number matches the report, otherwise the template
+// with the reasons.
+
+import { api } from "./api.js";
+import { button, el, showError } from "./dom.js";
+import { explanationLanguage, t } from "./i18n.js";
+
+export function explainBlock(path, query, label, { autoload = false } = {}) {
+  const box = el("div", { class: "explain" });
+  const out = el("div", {});
+  const load = async (llm) => {
+    const q = new URLSearchParams(query);
+    q.set("language", explanationLanguage());
+    if (llm) q.set("llm", "true");
+    out.replaceChildren(el("p", { class: "muted" },
+      llm ? t("Asking the local model (can take up to a minute)…") : t("Loading…")));
+    try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) { showError(out, e); }
+  };
+  box.append(el("div", { class: "row" }, button(label, () => load(false), {}, "explain")), out);
+  if (autoload) load(false);
+  return box;
+}
+
+function renderExplanation(out, x, reword) {
+  const parts = x.statements.map((st) => el("p", st.caveat ? { class: "muted" } : {}, st.text));
+  parts.push(el("p", { class: "muted" }, x.source === "model"
+    ? t("Worded by the local model {model}; every number was checked against ALPHA's report.", { model: x.model })
+    : t("Explained by ALPHA's templates.")));
+  for (const r of x.fallback_reasons) parts.push(el("p", { class: "warn" }, t("The model's text was not used: ") + r));
+  for (const n of x.notes) parts.push(el("p", { class: "muted" }, t("Note: ") + n));
+  parts.push(el("p", { class: "muted" }, x.boundary));
+  if (x.source === "template") parts.push(el("div", { class: "row" }, button(t("Reword with local model"), reword, {}, "reword")));
+  out.replaceChildren(...parts);
+}

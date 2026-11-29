@@ -28,7 +28,7 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
     "mypy>=1.11",
-    "httpx>=0.27",  # FastAPI TestClient
+    "httpx2>=2.16",  # Starlette/FastAPI TestClient (successor of httpx)
 ]
 # Documentation site (mkdocs.yml); never imported by src/alpha.
 docs = [
@@ -47,10 +47,6 @@ packages = ["src/alpha"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-filterwarnings = [
-    # Starlette's TestClient announces a future httpx successor; not actionable yet.
-    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
-]
 
 # --- ruff ---
 [tool.ruff]

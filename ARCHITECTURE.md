@@ -91,7 +91,8 @@ gpx_model/
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
 │   │   ├── terrain.py             # terrain slope from DEM probes
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
-│   │   └── paths.py               # path type and surface matching (ADR-025)
+│   │   ├── paths.py               # path type and surface matching (ADR-025)
+│   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
@@ -140,8 +141,14 @@ gpx_model/
 │       ├── schemas.py             # Pydantic models (extra="forbid")
 │       ├── server.py              # uvicorn runner (alpha serve)
 │       └── static/
-│           ├── index.html         # local page: plain JS + inline SVG
+│           ├── index.html         # page shell: header, views (Phase 11)
+│           ├── app.css            # styles, colour tokens (light and dark)
 │           ├── map.js             # map module (MapLibre), ADR-022
+│           ├── js/                # ES modules, no build step:
+│           │                      #   main (router), api (state), dom, i18n, i18n-de,
+│           │                      #   tracks (list), detail (tabs), profile,
+│           │                      #   paths, dem, scenarios, compare, explain,
+│           │                      #   progress (charts), infographics, views
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -178,6 +185,8 @@ gpx_model/
 | **Elevation series as a parameter** (`recorded` or `dem:<dataset>`) | Never a silent fallback; DEM values always carry attribution | 012 |
 | **Fitting outside the domain**, as pure functions on samples | Testable with synthetic data; the domain stays model-free | 016 |
 | **Templates first; a model may only reword**, validated against facts | No calculation, no invention, free and local | 020 |
+| **Progress shows points, not trends** | Few routes, varied terrain: a trend would be guesswork | 026 |
+| **The page as plain ES modules**, texts through `t()` with English keys | No build step to audit; German is checked for completeness by a test | 027 |
 
 Patterns are used only where they solve a present problem:
 -   adapters (`gpx`, `persistence`, `dem`, `llm`);
@@ -244,6 +253,13 @@ All in `alpha.application`; each use case owns its transaction.
         `osm/paths.npz`;
     -   `path_view` matches the profile bins to those ways offline, on
         every request; nothing is stored.
+-   **Progress (ADR-026):** fit the personal model (for the band), then
+    one point per activity with its observed speed factor and climb
+    rates; months, bests, and repeated routes are pure summaries in
+    `domain.progress`.
+-   **Page (ADR-027):** `index.html` loads `js/main.js`, which reads the
+    address (`#/track/4/map`) and renders that view from API calls; the
+    charts draw values of the reports.
 -   **Explain:**
     1.  The entry point builds the same JSON report as `--json`.
     2.  `alpha.explain` builds facts and the template; with `--llm`, it
@@ -261,6 +277,7 @@ All in `alpha.application`; each use case owns its transaction.
 | pmtiles | `basemap` only |
 | osmium (pyosmium) | `osm` only |
 | MapLibre GL JS, PMTiles JS, Protomaps basemap style (vendored, pinned) | `api/static` only |
+| Plain ES modules and SVG, no framework or build step (ADR-027) | `api/static/js` |
 | FastAPI, Pydantic v2, uvicorn | `api` only |
 | Ollama (external program, HTTP on loopback; no Python dependency) | `llm`, opt-in |
 | pytest, Ruff, mypy (strict) | development |
@@ -287,6 +304,8 @@ if transparent models stop being enough), and PostGIS.
 | `GET /comparisons?a=&b=` | Compare b against a |
 | `GET /tracks/{id}/scenarios` | Duration range and observed times; `assumptions=personal` for fitted speeds |
 | `GET /baseline` | Personal speed models |
+| `GET /progress` | Activities over time: speed factor, months, repeated routes, bests (ADR-026) |
+| `GET /previews?points=40` | Small elevation profiles of all tracks, for the page's track list |
 | `GET /dem/datasets` | DEM datasets and whether downloads are available |
 | `POST /tracks/{id}/dem` | Sample, store, and compare DEM elevation (downloads missing tiles only) |
 | `GET /tracks/{id}/dem/{dataset}` | Elevation check from the stored profile (no network) |
@@ -297,7 +316,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `GET /comparisons/paths?a=&b=` | The same for track b against track a, e.g. plan and activity (ADR-025) |
-| `/static/...` | The page's map module and the vendored map libraries |
+| `/static/...` | The page's modules, styles, map module, and the vendored map libraries |
 
 -   **Analysis options:** `profile_bin_m`, `ascent_threshold_m`,
     `distance_min_step_m`, `moving_min_speed_m_s`, `moving_window_s`,

@@ -1,0 +1,226 @@
+// The page (Phase 11.1): header controls and the router. Addresses:
+//   #/tracks                  the list (opens the newest track)
+//   #/track/ID/TAB            a track; TAB = overview|map|paths|elevation|scenarios
+//   #/compare[/A/B]           B against A
+//   #/progress, #/speeds
+
+import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
+import { $, el } from "./dom.js";
+import { renderCompare } from "./compare.js";
+import { invalidateDetail, renderDetail } from "./detail.js";
+import { LANGUAGE_NAMES, currentLanguage, languages, setLanguage, t } from "./i18n.js";
+import { icon } from "./icons.js";
+import { fillSparklines, focusSearch, neighbour, renderTrackList } from "./tracks.js";
+import { renderProgress } from "./progress.js";
+import { renderSpeeds } from "./views.js";
+
+const VIEWS = ["tracks", "compare", "progress", "speeds"];
+
+function parse() {
+  const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const num = (s) => (/^\d+$/.test(s || "") ? Number(s) : null);
+  if (head === "track") return { view: "tracks", id: num(rest[0]), tab: rest[1] || "overview" };
+  if (head === "compare") return { view: "compare", a: num(rest[0]), b: num(rest[1]) };
+  return { view: VIEWS.includes(head) ? head : "tracks", id: null, tab: "overview" };
+}
+
+function newestTrack() {
+  const dated = [...state.tracks].sort((a, b) =>
+    (b.record.started_at_utc || "").localeCompare(a.record.started_at_utc || "") || b.record.id - a.record.id);
+  return dated[0]?.record.id ?? null;
+}
+
+async function render() {
+  const route = parse();
+  if (route.view === "tracks" && route.id == null && state.tracks.length) {
+    location.replace(`#/track/${newestTrack()}/overview`); // fires hashchange
+    return;
+  }
+  for (const view of VIEWS) $(`view-${view}`).hidden = view !== route.view;
+  for (const link of document.querySelectorAll("nav.views a")) {
+    link.classList.toggle("active", link.dataset.view === route.view);
+  }
+  $("main").classList.toggle("fill", route.view === "tracks");
+  if (route.view === "tracks") {
+    renderTrackList($("track-list"), route.id, route.tab, (edited) => {
+      if (edited === route.id) { invalidateDetail(); renderDetail($("detail"), route.id, route.tab, render); }
+    });
+    await renderDetail($("detail"), route.id, route.tab, render);
+  } else if (route.view === "compare") {
+    renderCompare($("view-compare"), route.a, route.b);
+  } else if (route.view === "progress") {
+    renderProgress($("view-progress"));
+  } else {
+    renderSpeeds($("view-speeds"));
+  }
+}
+
+function status(text, warn = false) {
+  const bar = $("status");
+  bar.textContent = text;
+  bar.classList.toggle("warn", warn);
+  bar.hidden = !text;
+}
+
+// --- header: elevation series, profile, import ----------------------------------------
+function fillElevation() {
+  const select = $("elevation");
+  select.replaceChildren(el("option", { value: "recorded" }, t("recorded (GPX)")),
+    ...state.demInfo.datasets.map((ds) => el("option", { value: `dem:${ds.id}` }, `DEM: ${ds.name}`)));
+  select.value = [...select.options].some((o) => o.value === state.elevation) ? state.elevation : "recorded";
+  state.elevation = select.value;
+}
+
+async function loadProfiles() {
+  const info = await api("/profiles");
+  const select = $("profile-select");
+  select.replaceChildren(...info.profiles.map((p) =>
+    el("option", { value: p.name }, p.name + (p.synthetic_data ? t(" (synthetic)") : ""))));
+  select.value = info.active;
+  const active = info.profiles.find((p) => p.active);
+  $("synthetic-banner").hidden = !(active && active.synthetic_data);
+}
+
+// The list's small profiles: fetched after the tracks, drawn when they arrive.
+const refreshPreviews = () => loadPreviews().then(fillSparklines);
+
+$("elevation").addEventListener("change", (event) => {
+  state.elevation = event.target.value;
+  invalidateDetail();
+  render();
+  refreshPreviews();
+});
+
+$("profile-select").addEventListener("change", async (event) => {
+  status("");
+  try {
+    await api("/profile", { method: "PUT", body: JSON.stringify({ name: event.target.value }),
+      headers: { "Content-Type": "application/json" } });
+  } catch (e) { status(String(e.message || e), true); }
+  invalidateDetail();
+  await loadProfiles().catch(() => {});
+  await loadTracks().catch((e) => status(String(e.message || e), true));
+  if (location.hash === "#/tracks") render(); else location.hash = "#/tracks";
+  refreshPreviews();
+});
+
+// Import (button or drag and drop): one file after the other, with a count,
+// then a summary; failures are listed by name.
+async function importFiles(files) {
+  const gpx = [...files].filter((f) => /\.gpx$/i.test(f.name));
+  const skipped = files.length - gpx.length;
+  if (!gpx.length) { status(t("No GPX files among the dropped files."), true); return; }
+  let imported = 0, known = 0, firstNew = null;
+  const failed = [];
+  for (const [n, file] of gpx.entries()) {
+    status(t("Importing {n} of {all}: {name}", { n: n + 1, all: gpx.length, name: file.name }));
+    try {
+      const r = await api(`/files?filename=${encodeURIComponent(file.name)}`, {
+        method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
+      });
+      if (r.created) imported += 1; else known += 1;
+      if (r.created && firstNew == null && r.tracks.length) firstNew = r.tracks[0].id;
+    } catch (e) { failed.push(`${file.name} (${e.message})`); }
+  }
+  status(t("Imported {imported}, already there {known}, failed {failed}.",
+    { imported, known, failed: failed.length })
+    + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
+    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0);
+  await loadTracks();
+  if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
+  refreshPreviews();
+}
+
+$("files").addEventListener("change", async (event) => {
+  const files = [...event.target.files];
+  event.target.value = "";
+  await importFiles(files);
+});
+
+// Drag and drop anywhere on the page.
+const dropzone = el("div", { class: "dropzone", hidden: true }, el("span", {}, t("Drop GPX files to import")));
+document.body.append(dropzone);
+let dragDepth = 0;
+const hasFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
+window.addEventListener("dragenter", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth += 1;
+  dropzone.hidden = false;
+});
+window.addEventListener("dragover", (event) => { if (hasFiles(event)) event.preventDefault(); });
+window.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) dropzone.hidden = true;
+});
+window.addEventListener("drop", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth = 0;
+  dropzone.hidden = true;
+  importFiles(event.dataTransfer.files);
+});
+
+// Keyboard: ↑ / ↓ move through the track list, / jumps to the search.
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const typing = target instanceof HTMLElement
+    && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName));
+  if (typing || event.altKey || event.ctrlKey || event.metaKey) return;
+  const route = parse();
+  if (route.view !== "tracks") return;
+  if (event.key === "/") { event.preventDefault(); focusSearch(); return; }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const next = neighbour(route.id, event.key === "ArrowDown" ? 1 : -1);
+  if (next == null || next === route.id) return;
+  event.preventDefault();
+  location.hash = `#/track/${next}/${route.tab}`;
+});
+
+// Language: the page is rebuilt in the new language (a reload keeps the address).
+const languageSelect = $("language");
+languageSelect.replaceChildren(...languages().map((code) => el("option", { value: code }, LANGUAGE_NAMES[code])));
+languageSelect.value = currentLanguage();
+languageSelect.addEventListener("change", () => { setLanguage(languageSelect.value); location.reload(); });
+
+// Light / dark: auto (the system's choice), light, or dark; kept in the browser.
+const THEMES = ["auto", "light", "dark"];
+const THEME_LABELS = { auto: "Colours: automatic", light: "Colours: light", dark: "Colours: dark" };
+const THEME_ICONS = { auto: "auto", light: "sun", dark: "moon" };
+let theme = "auto";
+try { theme = THEMES.includes(localStorage.getItem("alpha.theme")) ? localStorage.getItem("alpha.theme") : "auto"; }
+catch { /* storage blocked: automatic */ }
+const themeButton = $("theme");
+function applyTheme() {
+  if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.dataset.theme = theme;
+  themeButton.replaceChildren(icon(THEME_ICONS[theme], 18));
+  themeButton.setAttribute("title", t(THEME_LABELS[theme]));
+  themeButton.setAttribute("aria-label", t(THEME_LABELS[theme]));
+}
+applyTheme();
+themeButton.addEventListener("click", () => {
+  theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  try { localStorage.setItem("alpha.theme", theme); } catch { /* not kept */ }
+  applyTheme();
+  render(); // the map and charts read the colours when drawn
+});
+
+// Static texts of index.html marked data-i18n.
+for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.textContent.trim());
+// Icons (after the texts: translating replaces an element's content).
+for (const link of document.querySelectorAll("nav.views a")) link.prepend(icon(link.dataset.view));
+document.querySelector(".import-button").prepend(icon("import"));
+const about = document.querySelector(".about summary");
+about.append(icon("info", 18));
+about.setAttribute("aria-label", t("About ALPHA"));
+about.setAttribute("title", t("About ALPHA"));
+
+window.addEventListener("hashchange", () => { render(); });
+
+(async () => {
+  await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {})]);
+  try { await loadTracks(); } catch (e) { status(String(e.message || e), true); }
+  render();
+  refreshPreviews();
+})();

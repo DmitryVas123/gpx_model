@@ -431,12 +431,17 @@ def test_api_enrichment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
 
     fetch = FakeFetch()
     monkeypatch.setattr(opentopography, "fetch_geotiff", fetch)
-    route = {"content": ROUTE, "params": {"filename": "route.gpx"}}
+
+    def upload(client: TestClient) -> int:
+        r = client.post("/files", content=ROUTE, params={"filename": "route.gpx"})
+        track_id: int = r.json()["tracks"][0]["id"]
+        return track_id
+
     with TestClient(create_app(tmp_path, dem_api_key="secret-key")) as client:
         info = client.get("/dem/datasets").json()
         assert info["downloads_available"] is True
         assert info["datasets"][0]["id"] == "COP30"
-        track_id = client.post("/files", **route).json()["tracks"][0]["id"]
+        track_id = upload(client)
 
         missing = client.get(f"/tracks/{track_id}/dem/COP30")
         assert (missing.status_code, missing.json()["error"]["code"]) == (
@@ -478,7 +483,7 @@ def test_api_enrichment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
 
     monkeypatch.setattr(opentopography, "fetch_geotiff", failing_fetch)
     with TestClient(create_app(tmp_path / "b", dem_api_key="k")) as client:
-        track_id = client.post("/files", **route).json()["tracks"][0]["id"]
+        track_id = upload(client)
         failed = client.post(f"/tracks/{track_id}/dem")
         assert (failed.status_code, failed.json()["error"]["code"]) == (
             502,
@@ -486,7 +491,7 @@ def test_api_enrichment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         )
     with TestClient(create_app(tmp_path / "c")) as client:  # no key
         assert client.get("/dem/datasets").json()["downloads_available"] is False
-        track_id = client.post("/files", **route).json()["tracks"][0]["id"]
+        track_id = upload(client)
         assert client.post(f"/tracks/{track_id}/dem").status_code == 503
 
 

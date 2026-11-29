@@ -15,6 +15,7 @@ from alpha.application.tracks import (
     geometry_of,
     import_file,
     list_tracks,
+    profile_previews,
     show_track,
 )
 from alpha.domain.paths import PathParams
@@ -24,6 +25,7 @@ from alpha.report import (
     list_item_report,
     path_comparison_report,
     path_report,
+    previews_report,
     record_report,
     stored_track_ref,
     stored_track_report,
@@ -193,3 +195,17 @@ def delete(track_id: int, ws: WorkspaceDep, dry_run: bool = False) -> dict[str, 
         "tracks": [record_report(r) for r in plan.tracks],
         "deleted": plan.deleted,
     }
+
+
+@router.get(
+    "/previews",
+    response_model=schemas.Previews,
+    responses=ERROR_RESPONSES,
+    summary="Small elevation profiles of all tracks, for the track list",
+)
+def previews(ws: WorkspaceDep, params: ParamsDep, points: int = 40) -> dict[str, Any]:
+    try:
+        items = profile_previews(ws, params, points)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    return previews_report(items, points, params.elevation)

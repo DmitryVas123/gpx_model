@@ -153,3 +153,35 @@ def gradient_distribution(bins: tuple[ProfileBin, ...]) -> dict[str, float]:
 
 def _optional(value: float) -> float | None:
     return None if np.isnan(value) else float(value)
+
+
+def profile_preview(
+    profile: tuple[ProfileBin, ...] | list[ProfileBin], points: int
+) -> tuple[float | None, ...] | None:
+    """Elevation at ``points`` evenly spaced distances from the start to the
+    end of the profile, linear within a bin (the profile's own drawing).
+
+    A small picture of the track's shape (Phase 11, the track list). Points
+    in bins without elevation are ``None``; without any elevation the whole
+    preview is ``None``."""
+    if points < 2:
+        raise ValueError("points must be >= 2")
+    if not profile or all(
+        b.ele_start_m is None or b.ele_end_m is None for b in profile
+    ):
+        return None
+    total = profile[-1].end_distance_m
+    out: list[float | None] = []
+    j = 0
+    for i in range(points):
+        d = total * i / (points - 1)
+        while j < len(profile) - 1 and profile[j].end_distance_m < d:
+            j += 1
+        b = profile[j]
+        if b.ele_start_m is None or b.ele_end_m is None:
+            out.append(None)
+            continue
+        span = b.end_distance_m - b.start_distance_m
+        f = min(1.0, max(0.0, (d - b.start_distance_m) / span)) if span > 0 else 0.0
+        out.append(round(b.ele_start_m + f * (b.ele_end_m - b.ele_start_m), 1))
+    return tuple(out)

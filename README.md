@@ -12,13 +12,12 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:**
--   Phases 0–9 are done: analysis, storage, comparison, scenarios, API
-    and page, terrain models, personal speeds, explanations, and an
-    offline map.
--   Phase 10, path type and surface from OpenStreetMap, works on the
-    command line and on the page: map colouring, per-climb shares, and
-    plan vs activity in the comparison.
+**Status:** Phases 0–11 are done:
+-   analysis, storage, comparison, scenarios, API and page;
+-   terrain models, personal speeds, and explanations;
+-   an offline map, and path type and surface from OpenStreetMap;
+-   a redesigned page (list and details, English and German) with a
+    progress view and charts.
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
@@ -111,6 +110,7 @@ alpha scenarios 1 --break-min 30                                 # DIN 33466 sta
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
 alpha edit 2 --effort hard        # your judgement; personal speeds use normal efforts
 alpha baseline                    # personal speeds fitted from your hikes
+alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 ```
 
@@ -227,14 +227,22 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 ```
 
 The page can:
--   import files, list and edit tracks, and link a hike to its plan;
+-   import files (button or drag and drop), list and edit tracks (one by
+    one, or kind and effort for many in the list's Edit mode), and link a
+    hike to its plan;
 -   draw the elevation and gradient profile, and the track on a map (the
     two follow each other's pointer);
 -   compare two tracks;
 -   estimate durations with standard or personal speeds;
 -   show the terrain-model check, adding terrain data after a
     confirmation;
--   explain results, including a comparison.
+-   explain results, including a comparison;
+-   show your progress: speed factor by date, months, repeated routes,
+    and personal bests.
+
+The page is in English or German (switch in the header, or `?lang=de` in
+the address). ALPHA's own notes and warnings stay English; explanations
+are reworded in German by the local model.
 
 It loads nothing from the internet: the map library and fonts are part
 of ALPHA (`scripts/vendor_map_assets.py` recreates them from pinned

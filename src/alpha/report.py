@@ -15,8 +15,9 @@ from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.elevation import ElevationView
 from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.profiles import Profile
+from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime
-from alpha.application.tracks import TrackView
+from alpha.application.tracks import ProfilePreview, TrackView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
     Analysis,
@@ -47,7 +48,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "17"
+REPORT_FORMAT_VERSION = "20"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -867,4 +868,163 @@ def stored_track_report(view: TrackView) -> dict[str, Any]:
     return {
         "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
         **track_report(view.track, view.analysis, view.dem),
+    }
+
+
+# --- progress (Phase 11.3, ADR-026) ---------------------------------------------------
+
+PROGRESS_NOTES = (
+    "Speed factor (observed): the DIN 33466 moving time at the standard speeds "
+    "divided by your recorded moving time; above 1 is faster than the standard "
+    "hiker. It compares activities on different routes, so terrain explains part "
+    "of the differences.",
+    "The band is your fitted personal factor and the 95 % range for one new "
+    "hike (alpha baseline). ALPHA shows the points; it does not claim a trend "
+    "over time.",
+    "Fastest climb: net ascent over the time spent on the climb section, stops "
+    "included.",
+    "Months are calendar months of the start time in UTC.",
+)
+
+
+def progress_report(view: ProgressView) -> dict[str, Any]:
+    """Activities over time, monthly volume, repeated routes, and personal
+    bests. Values are observed or calculated; only the band is fitted."""
+    f = view.baseline.fit
+
+    def interval(i: tuple[float, float] | None) -> list[float] | None:
+        return None if i is None else [round(i[0], 3), round(i[1], 3)]
+
+    def who(a: Any) -> dict[str, Any]:
+        return {
+            "track_id": a.track_id,
+            "name": a.name,
+            "started_at_utc": _iso(a.started_at_utc),
+        }
+
+    notes = list(PROGRESS_NOTES)
+    undated = sum(1 for a in view.points if a.started_at_utc is None)
+    if undated:
+        notes.append(f"{undated} activities have no start time: not in months.")
+    if f.multiplier is None:
+        notes.append(
+            f"No band: the personal model is not fitted ({f.n_groups} of "
+            f"{f.min_groups} routes with effort "
+            f"'{view.baseline.baseline_params.effort}')."
+        )
+    if not view.repeated:
+        notes.append(
+            "Repeated routes come from activities linked to the same planned "
+            "route (Followed plan); none has two or more yet."
+        )
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "synthetic_data": view.baseline.synthetic_data,
+        "params": {"min_climb_gain_m": view.params.min_climb_gain_m},
+        "reference": f.reference.label,
+        "fitted": {
+            "status": str(f.status),
+            "provenance": "fitted" if f.multiplier is not None else None,
+            "effort": view.baseline.baseline_params.effort,
+            "n_activities": f.n_activities,
+            "n_routes": f.n_groups,
+            "speed_multiplier": _round(f.multiplier, 3),
+            "average_interval_95": interval(f.average_interval),
+            "single_activity_interval_95": interval(f.single_interval),
+        },
+        "activities": [
+            {
+                **who(a),
+                "effort": None if a.effort is None else str(a.effort),
+                "route": a.route,
+                "distance_m": round(a.distance_m, 1),
+                "ascent_m": _round(a.ascent_m, 1),
+                "moving_time_s": _round(a.moving_time_s, 0),
+                "max_elevation_m": _round(a.max_elevation_m, 1),
+                "speed_factor": _round(a.speed_factor, 3),
+                "in_fit": a.in_fit,
+            }
+            for a in view.points
+        ],
+        "months": [
+            {
+                "month": m.period,
+                "activities": m.activities,
+                "distance_m": round(m.distance_m, 1),
+                "ascent_m": _round(m.ascent_m, 1),
+                "ascent_known": m.ascent_known,
+                "moving_time_s": _round(m.moving_time_s, 0),
+                "moving_known": m.moving_known,
+            }
+            for m in view.months
+        ],
+        "years": [
+            {
+                "year": y.period,
+                "activities": y.activities,
+                "distance_m": round(y.distance_m, 1),
+                "ascent_m": _round(y.ascent_m, 1),
+                "ascent_known": y.ascent_known,
+                "moving_time_s": _round(y.moving_time_s, 0),
+                "moving_known": y.moving_known,
+            }
+            for y in view.years
+        ],
+        "bests": [
+            {
+                "key": b.key,
+                "value": round(b.value, 1),
+                "unit": b.unit,
+                "provenance": "observed",
+                **who(b.point),
+                "climb": None
+                if b.climb is None
+                else {
+                    "start_distance_m": round(b.climb.start_distance_m, 1),
+                    "end_distance_m": round(b.climb.end_distance_m, 1),
+                    "gain_m": round(b.climb.gain_m, 1),
+                    "elapsed_s": round(b.climb.elapsed_s, 0),
+                },
+            }
+            for b in view.bests
+        ],
+        "repeated_routes": [
+            {
+                "route": r.route,
+                "activities": [
+                    {
+                        **who(a),
+                        "moving_time_s": _round(a.moving_time_s, 0),
+                        "speed_factor": _round(a.speed_factor, 3),
+                    }
+                    for a in r.activities
+                ],
+            }
+            for r in view.repeated
+        ],
+        "left_out": [
+            {"track_id": x.track_id, "name": x.name, "reason": x.reason}
+            for x in view.left_out
+        ],
+        "notes": notes,
+    }
+
+
+def previews_report(
+    previews: Sequence[ProfilePreview], points: int, elevation: str
+) -> dict[str, Any]:
+    """Small profiles for the track list: elevation at evenly spaced
+    distances (calculated from each track's profile). No coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "elevation": elevation,
+        "points": points,
+        "tracks": [
+            {
+                "track_id": pv.track_id,
+                "distance_m": _round(pv.distance_m, 1),
+                "elevation_m": None if pv.elevation_m is None else list(pv.elevation_m),
+            }
+            for pv in previews
+        ],
     }

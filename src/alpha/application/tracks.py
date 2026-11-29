@@ -19,6 +19,7 @@ from alpha.domain.analysis import (
 )
 from alpha.domain.comparison import ComparisonResult, compare
 from alpha.domain.geometry import TrackGeometry, track_geometry
+from alpha.domain.profile import profile_preview
 from alpha.domain.reference_elevation import with_elevation
 from alpha.domain.track import Effort, ElevationSource, Track, TrackKind
 from alpha.gpx.reader import PARSER_NAME, PARSER_VERSION, read_gpx
@@ -376,3 +377,40 @@ def delete_source_of_track(
     if confirm:
         ws.files.delete(plan.stored_path)
     return plan
+
+
+@dataclass(frozen=True)
+class ProfilePreview:
+    track_id: int
+    distance_m: float | None
+    elevation_m: tuple[float | None, ...] | None  # None: no elevation or no DEM
+
+
+def profile_previews(
+    ws: Workspace, params: AnalysisParams | None = None, points: int = 40
+) -> list[ProfilePreview]:
+    """A small profile per track for the track list, from cached analyses
+    (a track without one is analysed and cached). A DEM series the track does
+    not have gives ``None``, not an error."""
+    p = params or AnalysisParams()
+    if not 2 <= points <= 200:
+        raise ValueError("points must be between 2 and 200")
+    out = []
+    with ws.db.transaction() as repo:
+        for record in repo.list_tracks():
+            analysis = repo.get_analysis(record.id, ALGORITHM_VERSION, params_hash(p))
+            if analysis is None:
+                try:
+                    analysis = analysis_for(repo, record.id, p)[1]
+                except DemProfileMissingError:
+                    out.append(ProfilePreview(record.id, None, None))
+                    continue
+            prof = analysis.profile
+            out.append(
+                ProfilePreview(
+                    record.id,
+                    prof[-1].end_distance_m if prof else None,
+                    profile_preview(prof, points) if prof else None,
+                )
+            )
+    return out

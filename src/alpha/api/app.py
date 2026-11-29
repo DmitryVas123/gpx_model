@@ -7,11 +7,11 @@ HTTP to use cases; JSON is built by ``alpha.report`` and validated against
 """
 
 import mimetypes
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from alpha import __version__
@@ -57,6 +57,22 @@ def create_app(
     )
     install_error_handlers(app)
     install_request_log(app)
+
+    # The page's own files change with ALPHA's code: the browser asks again
+    # each time (cheap on this computer) instead of running stale modules
+    # after an update. The pinned vendor files keep normal caching.
+    @app.middleware("http")
+    async def revalidate_page_files(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or (
+            path.startswith("/static/") and not path.startswith("/static/vendor/")
+        ):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
     for router in ROUTERS:
         app.include_router(router)
     # The page's own files and the vendored map libraries (ADR-022). Module
