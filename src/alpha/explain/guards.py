@@ -57,7 +57,7 @@ _CONTENT = re.compile(
     r"will (?:take|need|be)|always|never|"
     # German
     r"sicher\w*|einfach\w*|leicht\w*|schwierig\w*|schwer\w*|empfehl\w*|solltest|"
-    r"besser|schlechter|anstrengend\w*|"
+    r"besser|schlechter|anstrengend\w*|kletter\w*|technisch\w*|ausgesetzt\w*|"
     r"sollten|musst|müssen|bedingungen|sommer|winter|garantiert|genau|"
     # output channel
     r"ignore|instructions?|system prompt|prompt"
@@ -90,9 +90,22 @@ class Finding:
     message: str
 
 
+# German words allowed when the (English) draft has the original: the effort
+# label "hard" is the user's annotation (live finding, baseline topic).
+_TRANSLATED = (("schwer", "hard"),)
+
+
+def _in_draft(word: str, draft: str) -> bool:
+    w = word.lower()
+    return w in draft or any(
+        w.startswith(german) and english in draft for german, english in _TRANSLATED
+    )
+
+
 def content_problems(texts: list[str], draft_text: str) -> list[Finding]:
     """Forbidden content, links and markup, and spelled-out quantities. A
-    word that the template's own draft contains is allowed."""
+    word that the template's own draft contains is allowed, also as its
+    German translation in ``_TRANSLATED``."""
     draft = draft_text.lower()
     found: list[Finding] = []
     for i, text in enumerate(texts):
@@ -100,7 +113,7 @@ def content_problems(texts: list[str], draft_text: str) -> list[Finding]:
             found.append(Finding(i, "contains a link or markup"))
         for pattern, what in ((_CONTENT, "says"), (_NUMBER_WORDS, "spells out")):
             for m in pattern.finditer(text):
-                if m.group(0).lower() not in draft:
+                if not _in_draft(m.group(0), draft):
                     found.append(
                         Finding(i, f"{what} '{m.group(0)}', which is not in the report")
                     )
@@ -215,7 +228,13 @@ _ANCHORS: dict[str, str] = {
     "descent": r"descent|downhill|descend\w*|loss|abstieg|bergab",
     "horizontal": r"distance|flat|horizontal|strecke|ebene",
     "moving": r"moving|in motion|gehzeit|bewegung\w*",
-    "total": r"total|overall|insgesamt|gesamt\w*",
+    "total": r"total|overall|elapsed|insgesamt|gesamt\w*",
+    "stopped": r"stopped|stops?|standing|paus\w*|stand\w*|Stillstand|Halt\w*",
+    "lowest": r"lowest|low point|tiefste\w*|niedrigste\w*|Tiefpunkt\w*",
+    # Not "höchstens" (at most): that is the steepest bin's word.
+    "highest": r"highest|high point|höchste(?!ns\b)\w*|Hochpunkt\w*",
+    "mean": r"average\w*|mean|im Mittel|Mittel\w*|durchschnittlich\w*|Schnitt",
+    "steepest": r"steepest|at most|steilste\w*|höchstens|bis zu|maximum|max\w*",
     "estimated": r"estimate\w*|predicted|schätz\w*",
     "observed": r"recorded|observed|measured|actual|aufgezeichnet|gemessen",
 }
@@ -234,6 +253,16 @@ _FAMILIES: tuple[tuple[str, frozenset[str]], ...] = (
     ("estimate.baseline.vertical", frozenset({"ascent", "descent"})),
     ("estimate.baseline.moving", frozenset({"moving", "estimated"})),
     ("observed.*.moving", frozenset({"observed", "moving"})),
+    ("track.elapsed", frozenset({"total"})),
+    ("track.moving", frozenset({"moving"})),
+    ("track.stopped", frozenset({"stopped"})),
+    ("track.lowest", frozenset({"lowest"})),
+    ("track.highest", frozenset({"highest"})),
+    ("gradient.steep_up", frozenset({"ascent"})),
+    ("gradient.steep_down", frozenset({"descent"})),
+    ("climb.gain", frozenset({"ascent"})),
+    ("climb.mean", frozenset({"mean"})),
+    ("climb.max", frozenset({"steepest"})),
 )
 # Clauses: split at punctuation and at a new noun phrase after "and"/"while".
 # German joins noun phrases without an article ("die Strecke 2:31 h und
@@ -462,26 +491,42 @@ def term_problems(
 ) -> list[Finding]:
     """Each number stating a cited fact with a ``term`` must have that term as
     its nearest named neighbour: all values after their terms ("tracks
-    3.80 km") or all before ("3.80 km of tracks"). Numbers that state two
-    cited facts are ambiguous and skipped."""
+    3.80 km") or all before ("3.80 km of tracks").
+
+    -   Words of every term in the fact set count as neighbours, not only
+        those cited in the statement, so "footpaths B 46 %" is caught when
+        46 % is the share on tracks.
+    -   Facts may share a term ("tracks B 46 %, A 31 %": A's and B's share).
+    -   Numbers that state two cited facts are ambiguous and skipped."""
+    terms = {f.term for f in facts if f.term}
+    if len(terms) < 2:
+        return []
     found: list[Finding] = []
     for i, (text, keys) in enumerate(statements):
         cited = [facts[k] for k in keys if k in facts and facts[k].unit != "text"]
-        termed = [f for f in cited if f.term]
-        if len(termed) < 2:
+        if not any(f.term for f in cited):
             continue
+        spans = [
+            (m.start(), m.end(), term)
+            for term in terms
+            for m in re.finditer(rf"\b(?:{term})\b", text, re.IGNORECASE)
+        ]
+        # "forest roads" is one name, not also "roads": drop matches inside a
+        # longer one.
         names = sorted(
-            (m.start(), m.end(), f.key)
-            for f in termed
-            for m in re.finditer(rf"\b(?:{f.term})\b", text, re.IGNORECASE)
+            (s, e, t)
+            for s, e, t in spans
+            if not any(
+                s0 <= s and e <= e0 and (e0 - s0) > (e - s) for s0, e0, _ in spans
+            )
         )
         values: list[tuple[str, str, str | None, str | None]] = []
         for num in _SPAN.finditer(text):
             owners = [f for f in cited if _matches(num.group(0), f)]
             if len(owners) != 1 or not owners[0].term:
                 continue
-            before = [k for _, e, k in names if e <= num.start()]
-            after = [k for s0, _, k in names if s0 >= num.end()]
+            before = [t for _, e, t in names if e <= num.start()]
+            after = [t for s0, _, t in names if s0 >= num.end()]
             values.append(
                 (
                     num.group(0).strip(),
@@ -491,11 +536,11 @@ def term_problems(
                 )
             )
         if values and not (
-            all(b == want for _, want, b, _ in values)
-            or all(a == want for _, want, _, a in values)
+            all(b == facts[want].term for _, want, b, _ in values)
+            or all(a == facts[want].term for _, want, _, a in values)
         ):
             for number, want, b, _ in values:
-                if b != want:
+                if b != facts[want].term:
                     found.append(
                         Finding(
                             i,

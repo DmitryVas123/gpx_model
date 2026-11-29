@@ -16,6 +16,7 @@ from alpha.application.elevation import ElevationView
 from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.profiles import Profile
 from alpha.application.scenarios import ObservedTime
+from alpha.application.tracks import TrackView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
     Analysis,
@@ -849,4 +850,21 @@ def path_comparison_report(
         "by_surface_group": _path_differences(
             c.by_surface_group, c.a.total_m, c.b.total_m
         ),
+    }
+
+
+def comparison_explanation_input(
+    comparison: dict[str, Any], paths: dict[str, Any] | None
+) -> dict[str, Any]:
+    """What the comparison explanation reads: the comparison report and, when
+    OSM data exists, the path comparison report under ``paths``."""
+    return {**comparison, "paths": paths}
+
+
+def stored_track_report(view: TrackView) -> dict[str, Any]:
+    """``alpha show ID --json`` and ``GET /tracks/{id}``."""
+    r = view.record
+    return {
+        "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+        **track_report(view.track, view.analysis, view.dem),
     }

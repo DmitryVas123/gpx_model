@@ -184,6 +184,7 @@ a track outside the downloaded regions are reported as "not covered".
 ### Explanations in plain language
 
 ``` bash
+alpha explain track 3                  # one track: size, times, gradient, largest climb
 alpha explain scenarios 1 --personal   # templates: instant, exact, no model needed
 alpha explain elevation 3 --dataset BY_DGM1
 alpha explain baseline

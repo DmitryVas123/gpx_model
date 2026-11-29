@@ -22,12 +22,24 @@ from alpha.api.reports import (
     scenarios_json,
     stored_elevation_json,
 )
-from alpha.application.paths import path_view
+from alpha.application.paths import (
+    OsmDataMissingError,
+    path_comparison,
+    path_view,
+)
+from alpha.application.tracks import show_track
 from alpha.dem import DEFAULT_DATASET
 from alpha.domain.scenarios import din_assumptions
 from alpha.explain import explain
 from alpha.llm import OllamaRewriter
-from alpha.report import explanation_report, path_report, stored_track_ref
+from alpha.report import (
+    comparison_explanation_input,
+    explanation_report,
+    path_comparison_report,
+    path_report,
+    stored_track_ref,
+    stored_track_report,
+)
 
 router = APIRouter(tags=["explanations"])
 
@@ -52,7 +64,8 @@ def _explained(
     "/tracks/{track_id}/explanation",
     response_model=schemas.Explanation,
     responses=ERROR_RESPONSES,
-    summary="Plain-language explanation of scenarios, elevation check, or paths",
+    summary="Plain-language explanation of a track, its scenarios, elevation "
+    "check, or paths",
     description=(
         "Template text by default. llm=true asks the local Ollama model to "
         "reword it; its text is used only if every number matches the "
@@ -64,7 +77,7 @@ def track_explanation(
     context: ContextDep,
     ws: WorkspaceDep,
     params: ParamsDep,
-    topic: Literal["scenarios", "elevation", "paths"],
+    topic: Literal["track", "scenarios", "elevation", "paths"],
     llm: bool = False,
     language: str = "English",
     personal: bool = False,
@@ -72,7 +85,9 @@ def track_explanation(
     dataset: str = DEFAULT_DATASET,
     effort: str = DEFAULT_EFFORT,
 ) -> dict[str, Any]:
-    if topic == "elevation":
+    if topic == "track":
+        report = stored_track_report(show_track(ws, track_id, params))
+    elif topic == "elevation":
         report = stored_elevation_json(ws, track_id, require_dataset(dataset), params)
     elif topic == "paths":
         view = path_view(ws, context.base_dir, track_id, params)
@@ -128,5 +143,15 @@ def comparison_explanation(
     llm: bool = False,
     language: str = "English",
 ) -> dict[str, Any]:
-    report = comparison_json(ws, a, b, params)
+    try:
+        view = path_comparison(ws, context.base_dir, a, b, params)
+        ra, rb = view.a.record, view.b.record
+        paths: dict[str, Any] | None = path_comparison_report(
+            stored_track_ref(ra.id, ra.source_filename, ra.planned_track_id),
+            stored_track_ref(rb.id, rb.source_filename, rb.planned_track_id),
+            view,
+        )
+    except OsmDataMissingError:
+        paths = None  # explained without path type and surface
+    report = comparison_explanation_input(comparison_json(ws, a, b, params), paths)
     return _explained(context, "comparison", report, llm, language)

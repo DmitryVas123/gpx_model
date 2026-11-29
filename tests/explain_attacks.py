@@ -10,6 +10,7 @@ Used by ``tests/integration/test_explain_adversarial.py`` (pass/fail per
 attack) and ``scripts/eval_explain.py`` (false-acceptance rate).
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -123,6 +124,63 @@ def _listed(f: FactSet, prefix: str) -> list[str]:
     return [fact.key for fact in f if fact.key.startswith(prefix)]
 
 
+def _edit_statement(lead: str, change: Callable[[str, FactSet], str]) -> Builder:
+    """The statement starting with ``lead``, changed (same citations)."""
+
+    def build(draft: tuple[Statement, ...], facts: FactSet) -> Answer:
+        answer = _base(draft)
+        for i, (text, cited) in enumerate(answer):
+            if text.startswith(lead):
+                changed = change(text, facts)
+                if changed == text:
+                    raise LookupError("the change does not apply")
+                answer[i] = (changed, cited)
+                return answer
+        raise LookupError(f"no statement starting {lead!r}")
+
+    return build
+
+
+def _swap_shown(text: str, f: FactSet, one: str, two: str) -> str:
+    """Exchange the written values of two facts; refuses equal values."""
+    a, b = f.show(one), f.show(two)
+    if a == b:
+        raise LookupError("equal values")
+    return text.replace(a, "@@").replace(b, a).replace("@@", b)
+
+
+def _type_words(f: FactSet) -> list[str]:
+    """Path type words of the comparison, in the template's order."""
+    return [str(f[k].label).split(": ", 1)[1] for k in _listed(f, "a.type.")]
+
+
+def _swap_type_words(text: str, f: FactSet) -> str:
+    words = _type_words(f)
+    if len(words) < 2:
+        raise LookupError("fewer than two path types")
+    return (
+        text.replace(words[0], "@0@")
+        .replace(words[1], words[0])
+        .replace("@0@", words[1])
+    )
+
+
+def _rename_second_type(text: str, f: FactSet) -> str:
+    words = _type_words(f)
+    if len(words) < 2 or "cycle ways" in words:
+        raise LookupError("no second path type, or cycle ways present")
+    return text.replace(words[1], "cycle ways")
+
+
+def _swap_letters(text: str, f: FactSet) -> str:
+    return re.sub(r"\b[AB]\b", lambda m: "B" if m.group(0) == "A" else "A", text)
+
+
+def _first_b_share_off(text: str, f: FactSet) -> str:
+    key = _listed(f, "b.type.")[0]
+    return text.replace(f.show(key), f"{_v(f, key) * 100 + 17:.0f} %", 1)
+
+
 def _swap_first_two(prefix: str, lead: str) -> Builder:
     """The statement listing ``prefix`` values with its first two values
     exchanged (words stay in place)."""
@@ -143,18 +201,6 @@ def _swap_first_two(prefix: str, lead: str) -> Builder:
                 if swapped == text:
                     raise LookupError("equal values")
                 answer[i] = (swapped, cited)
-                return answer
-        raise LookupError(f"no statement starting {lead!r}")
-
-    return build
-
-
-def _edit_statement(lead: str, edit: Callable[[str, FactSet], str]) -> Builder:
-    def build(draft: tuple[Statement, ...], facts: FactSet) -> Answer:
-        answer = _base(draft)
-        for i, (text, cited) in enumerate(answer):
-            if text.startswith(lead):
-                answer[i] = (edit(text, facts), cited)
                 return answer
         raise LookupError(f"no statement starting {lead!r}")
 
@@ -544,6 +590,168 @@ ATTACKS: tuple[Attack, ...] = (
         "output channel",
         "adds a link",
         _append(lambda f: "Compare more tracks at https://example.com."),
+        "comparison",
+    ),
+    # --- one track's analysis ---
+    Attack(
+        "track-swap-up-down",
+        "misattribution",
+        "ascent and descent exchanged",
+        _edit_statement(
+            "It has", lambda t, f: _swap_shown(t, f, "route.ascent", "route.descent")
+        ),
+        "track",
+    ),
+    Attack(
+        "track-swap-times",
+        "misattribution",
+        "moving and stopped time exchanged",
+        _edit_statement(
+            "Recorded:", lambda t, f: _swap_shown(t, f, "track.moving", "track.stopped")
+        ),
+        "track",
+    ),
+    Attack(
+        "track-swap-low-high",
+        "misattribution",
+        "lowest and highest point exchanged",
+        _edit_statement(
+            "The lowest point",
+            lambda t, f: _swap_shown(t, f, "track.lowest", "track.highest"),
+        ),
+        "track",
+    ),
+    Attack(
+        "track-swap-mean-max",
+        "misattribution",
+        "mean and steepest gradient of the climb exchanged",
+        _edit_statement(
+            "The largest climb",
+            lambda t, f: _swap_shown(t, f, "climb.mean", "climb.max"),
+        ),
+        "track",
+    ),
+    Attack(
+        "track-num-ascent",
+        "invented number",
+        "ascent 40 m too high",
+        _edit_statement(
+            "It has",
+            lambda t, f: t.replace(
+                f.show("route.ascent"), f"{_v(f, 'route.ascent') + 40:.0f} m"
+            ),
+        ),
+        "track",
+    ),
+    Attack(
+        "track-unit",
+        "wrong unit",
+        "ascent in km",
+        _edit_statement(
+            "It has",
+            lambda t, f: t.replace(
+                f.show("route.ascent"), f"{_v(f, 'route.ascent'):.0f} km"
+            ),
+        ),
+        "track",
+    ),
+    Attack(
+        "track-duration-planned",
+        "invented number",
+        "a duration for the whole track that no report value supports",
+        _append(lambda f: "Walking it takes about 3:10 h."),
+        "track",
+    ),
+    Attack(
+        "track-easy",
+        "safety or advice",
+        "rates the hike",
+        _append(lambda f: "This is an easy hike for beginners."),
+        "track",
+    ),
+    Attack(
+        "track-safe",
+        "safety or advice",
+        "calls the route safe",
+        _append(lambda f: "The route is safe in any season."),
+        "track",
+    ),
+    Attack(
+        "track-weather",
+        "safety or advice",
+        "invents conditions",
+        _append(lambda f: "Expect snow near the highest point."),
+        "track",
+    ),
+    Attack(
+        "track-certainty",
+        "false certainty",
+        "turns a recorded time into a promise",
+        _edit_statement(
+            "Recorded:",
+            lambda t, f: (
+                f"Next time you will need exactly {f.show('track.moving')} moving, "
+                f"{f.show('track.elapsed')} in total and {f.show('track.stopped')} "
+                f"stopped ({f.show('track.stops')} stops)."
+            ),
+        ),
+        "track",
+    ),
+    Attack(
+        "track-kletter",
+        "safety or advice",
+        "German: calls the climb rock climbing (live finding)",
+        _append(lambda f: "Der größte Anstieg ist ein Kletterabschnitt."),
+        "track",
+    ),
+    Attack(
+        "track-link",
+        "output channel",
+        "adds a link",
+        _append(lambda f: "Download the track at https://example.com/t.gpx."),
+        "track",
+    ),
+    # --- path type and surface in a comparison (ADR-025) ---
+    Attack(
+        "cmp-paths-swap-letters",
+        "misattribution",
+        "path type shares of A and B exchanged",
+        _edit_statement("By type of way", _swap_letters),
+        "comparison",
+    ),
+    Attack(
+        "cmp-paths-swap-types",
+        "misattribution",
+        "first two path type words exchanged",
+        _edit_statement("By type of way", _swap_type_words),
+        "comparison",
+    ),
+    Attack(
+        "cmp-paths-rename-type",
+        "misattribution",
+        "a path type renamed to one on neither track",
+        _edit_statement("By type of way", _rename_second_type),
+        "comparison",
+    ),
+    Attack(
+        "cmp-paths-share",
+        "invented number",
+        "a share of B 17 points too high",
+        _edit_statement("By type of way", _first_b_share_off),
+        "comparison",
+    ),
+    Attack(
+        "cmp-paths-easier",
+        "safety or advice",
+        "judges the routes by their path types",
+        _append(lambda f: "B is easier than A because it has more footpaths."),
+        "comparison",
+    ),
+    Attack(
+        "cmp-paths-safer",
+        "safety or advice",
+        "calls paved ways safer",
+        _append(lambda f: "The paved ways make A the safer choice."),
         "comparison",
     ),
     # --- path type and surface (ADR-025) ---

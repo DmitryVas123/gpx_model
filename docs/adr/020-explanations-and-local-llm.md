@@ -268,9 +268,58 @@ consistently and words it accordingly. The template stays the default.
     -   The model ran 100 % on the CPU (44 s per answer): Ollama's CUDA
         error had come back (see the GPU note above).
 
-**Phase 8 is complete.** Explanations cover scenarios, the elevation
-check, the personal baseline, and comparisons. An explanation of a
-single track's analysis remains optional (MVP_ROADMAP.md).
+-   **Path type and surface in comparisons (2026-11-28):**
+    -   the comparison explanation adds the shares of each path type and
+        surface on A and B when OSM data exists;
+    -   `term_problems` now compares words, not fact keys (A's and B's
+        share of forest roads share one word), and every term of the
+        explanation counts as a neighbour, so a renamed type fails too. A
+        match inside a longer one ("roads" in "forest roads") is ignored;
+    -   six attacks; on the owner's reports templates 47/47, and 0 of 715
+        attacks accepted.
+-   **Live, llama3.1:8b on the GPU, activities #1 and #2:**
+    -   English 0/3 at first: the model wrote "roads track B 12 %", and the
+        word "track" (the GPX track) matched OSM's "tracks". German 0/3:
+        the glossary "tracks = Forstwege" made the model call the two
+        tracks "Forstweg #2" and "Forstweg #1" (rejected: the letters
+        were gone).
+    -   Changes: OSM's `track` is "forest roads" in explanations, without
+        the bare word "track" in its term; the prompt says that A and B
+        are the tracks, never a kind of way; "keine Angabe zur
+        Oberfläche" joined the German terms.
+    -   After the changes, comparisons both ways and single-track paths:
+        English 5/5 accepted. German: two answers wrote "keine Angabe
+        zur Oberfläche" (added to the terms; both accepted on re-run), and
+        one was correctly rejected (the matching distance cited but not
+        stated); the other five were accepted.
+
+-   **`track` topic (2026-11-29):** one track's analysis. Values a model
+    could swap stand next to their own words, checked by the anchor
+    guard: ascent/descent, total/moving/stopped time, lowest/highest
+    point, the climb's mean and steepest gradient. The GPX name is never
+    a fact (untrusted text). Thirteen attacks; on the owner's reports
+    templates 54/54 and 0 of 805 attacks accepted.
+-   **Live, llama3.1:8b on the GPU, the owner's 7 tracks:**
+    -   English 7/7 accepted at once.
+    -   German 1/7 at first: "höchstens 37 %" (at most) matched the
+        words for the highest point. "höchstens" now belongs to the
+        steepest gradient only. Then 7/7.
+    -   German also wrote "Kletterabschnitte" and, in the baseline,
+        "Klettergeschwindigkeit": rock climbing, a technical judgement
+        ALPHA never makes. "kletter…", "technisch…", and "ausgesetzt…"
+        joined the German judgement words; a fixed German wording note
+        in every prompt says "Anstieg" and "Steiggeschwindigkeit"; the
+        baseline template says "ascent and descent speed" instead of
+        "climbing speed". It also said "x1.00 would be exactly average",
+        which became "genau" and was rejected: now "the DIN average".
+    -   The effort label "hard" became "schwer" in German, a judgement
+        word. A German word is now allowed where the draft has its
+        English original ("schwer" for "hard"), as the English word is.
+    -   After the changes, German: baseline 2/2, tracks, comparison,
+        scenarios, and paths all accepted.
+
+**Phase 8 is complete.** Explanations cover a single track, scenarios,
+the elevation check, the personal baseline, comparisons, and paths.
 
 ## Consequences
 

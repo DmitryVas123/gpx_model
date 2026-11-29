@@ -290,7 +290,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /dem/datasets` | DEM datasets and whether downloads are available |
 | `POST /tracks/{id}/dem` | Sample, store, and compare DEM elevation (downloads missing tiles only) |
 | `GET /tracks/{id}/dem/{dataset}` | Elevation check from the stored profile (no network) |
-| `GET /tracks/{id}/explanation?topic=scenarios\|elevation` | Plain-language explanation; `llm=true` rewords locally |
+| `GET /tracks/{id}/explanation?topic=track\|scenarios\|elevation\|paths` | Plain-language explanation; `llm=true` rewords locally |
 | `GET /baseline/explanation` | The same for the personal speeds |
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |

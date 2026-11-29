@@ -889,10 +889,23 @@ are not part of `params_hash`. The baseline is fitted with the same
     (a fixed qualification, never sent to a model and shown verbatim).
 -   `explain(topic, report, rewrite=None, model=None, language="English")
     -> Explanation`:
-    -   `topic` is `scenarios`, `elevation`, `baseline`, `comparison`, or
-        `paths`;
+    -   `topic` is `track`, `scenarios`, `elevation`, `baseline`,
+        `comparison`, or `paths`;
     -   `report` is the JSON of `alpha scenarios`, `alpha enrich`,
-        `alpha baseline`, `alpha compare A B`, or `alpha paths` (`--json`).
+        `alpha baseline`, `alpha compare A B`, or `alpha paths` (`--json`);
+    -   for `comparison`, the entry points add the path comparison
+        (`alpha paths A B --json`) under `paths` when OSM data exists
+        (`report.comparison_explanation_input`), otherwise `paths` is
+        null.
+-   Track facts (`alpha show ID --json`): `track.id` (text), `route.distance`,
+    `route.ascent`, `route.descent`, `track.lowest`, `track.highest`; for
+    an activity `track.elapsed`, `track.moving`, `track.stopped`,
+    `track.stops` (observed); `gradient.label` and `gradient.most` (the
+    largest gradient band), `gradient.steep_up` / `gradient.steep_down`
+    (steeper than 25 %); `climb.count` and the largest climb's
+    `climb.from`, `climb.to`, `climb.gain`, `climb.mean`, `climb.max`.
+    The GPX name is never a fact. Caveats: the elevation series and the
+    analysis warnings, verbatim.
 -   Path facts (§5.9): `paths.total`, `paths.matched`, `paths.unmatched`
     with `paths.limit`, `paths.not_covered`, `type.<category>`,
     `surface.<group>`, and the longest climb's `climb.from`, `climb.to`,
@@ -905,6 +918,13 @@ are not part of `params_hash`. The baseline is fitted with the same
     `dir.*` (`longer`/`shorter`, `more`/`less`, `higher`/`lower`), and
     the track IDs as text. The report's `notes` become caveats. Each value
     is written after its letter ("B 554 m, A 1192 m").
+    -   With `paths`: `a.paths.on_ways` / `b.paths.on_ways`, and
+        `a.type.<category>`, `b.type.<category>`, `a.surface.<group>`,
+        `b.surface.<group>` as shares of each track's whole length, each
+        after its word and its letter ("forest roads B 46 %, A 31 %"),
+        plus the OSM caveat.
+    -   OSM's `track` category is "forest roads" in explanations: the bare
+        word "track" names the compared GPX tracks.
 -   `Explanation`:
     -   `topic`, `statements`;
     -   `source` (`template` | `model`), `model`;

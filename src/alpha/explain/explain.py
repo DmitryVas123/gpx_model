@@ -77,14 +77,23 @@ one statement per draft sentence, citing the keys of the facts each statement us
 
 
 # Fixed translations of named categories, so a model keeps them apart
-# ("tracks" must not become the generic "Wege"). ALPHA's own text, not user
-# input; only for languages in LANGUAGES.
+# ("forest roads" must not become the generic "Wege"). ALPHA's own text, not
+# user input; only for languages in LANGUAGES.
 GLOSSARY = {
     "German": (
-        "Keep these names, each next to its own value: tracks = Forstwege, "
+        "Keep these names, each next to its own value: forest roads = Forstwege, "
         "footpaths = Fußwege, roads = Straßen, steps = Treppen, cycle ways = "
         "Radwege, other ways = andere Wege, paved = befestigt, unpaved = "
         "unbefestigt, no surface mapped = ohne Angabe zur Oberfläche."
+    ),
+}
+# Always given for that language: wording a model got wrong in every topic.
+WORDING = {
+    "German": (
+        "A climb or climb section is an Anstieg, never Klettern or a "
+        "Kletterabschnitt; vertical speed is Steiggeschwindigkeit (Höhenmeter "
+        "pro Stunde), never Klettergeschwindigkeit. ALPHA says nothing about "
+        "rock climbing."
     ),
 }
 
@@ -99,9 +108,18 @@ def _user_prompt(facts: FactSet, draft: tuple[Statement, ...], language: str) ->
     )
     named = any(f.term for f in facts)
     glossary = GLOSSARY.get(language) if named else None
+    # In a comparison, "A" and "B" are the two tracks, never a kind of way.
+    pair = named and "a.track" in facts
     return (
         f"Language of the answer: {language}.\n\n"
         + (f"Words: {glossary}\n\n" if glossary else "")
+        + (f"Wording: {WORDING[language]}\n\n" if language in WORDING else "")
+        + (
+            "A and B are the two tracks being compared. Name them A and B, as "
+            "in the draft; never call them by a kind of way.\n\n"
+            if pair
+            else ""
+        )
         + f"Facts:\n{fact_lines}\n\n"
         f"Draft:\n{draft_lines}\n"
     )

@@ -26,7 +26,7 @@ from alpha.report import (
     path_report,
     record_report,
     stored_track_ref,
-    track_report,
+    stored_track_report,
 )
 
 router = APIRouter(tags=["tracks"])
@@ -80,12 +80,7 @@ def tracks(ws: WorkspaceDep) -> list[dict[str, Any]]:
     summary="Full analysis of a stored track",
 )
 def track(track_id: int, ws: WorkspaceDep, params: ParamsDep) -> dict[str, Any]:
-    view = show_track(ws, track_id, params)
-    r = view.record
-    return {
-        "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
-        **track_report(view.track, view.analysis, view.dem),
-    }
+    return stored_track_report(show_track(ws, track_id, params))
 
 
 @router.get(

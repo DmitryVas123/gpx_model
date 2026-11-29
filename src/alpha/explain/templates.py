@@ -539,7 +539,7 @@ def baseline(report: dict[str, Any]) -> Draft:
         out.append(
             _say(
                 f"Model 1 gives you a speed factor of {f.show(k)} against the DIN "
-                "standard hiker (x1.00 would be exactly average). "
+                "standard hiker (x1.00 is the DIN average). "
                 f"A single new hike may land anywhere between {f.show(klo)} and "
                 f"{f.show(khi)}; with one route left out, the predicted moving "
                 f"time was typically off by {f.show(e1)}.",
@@ -555,8 +555,8 @@ def baseline(report: dict[str, Any]) -> Draft:
     if two["horizontal_factor"] is None:
         out.append(
             _say(
-                f"Model 2, which separates flat speed from climbing speed, is not "
-                f"fitted yet: {two['reason']}.",
+                "Model 2, which separates flat speed from ascent and descent "
+                f"speed, is not fitted yet: {two['reason']}.",
                 need2,
             )
         )
@@ -570,7 +570,7 @@ def baseline(report: dict[str, Any]) -> Draft:
         )
         kv = f.add(
             "model2.vertical",
-            "climbing speed factor",
+            "ascent and descent speed factor",
             two["vertical_factor"],
             "factor",
             "fitted",
@@ -586,7 +586,8 @@ def baseline(report: dict[str, Any]) -> Draft:
         out.append(
             _say(
                 f"Model 2 separates the two: {f.show(kh)} on the flat and "
-                f"{f.show(kv)} when climbing, with a typical error of {f.show(e2)}.",
+                f"{f.show(kv)} for ascent and descent, with a typical error of "
+                f"{f.show(e2)}.",
                 kh,
                 kv,
                 e2,
@@ -770,10 +771,76 @@ def comparison(report: dict[str, Any]) -> Draft:
                 a,
             )
         )
+    if report.get("paths"):
+        out += _path_comparison(f, report["paths"])
     # ALPHA's own notes: unknown values, different sources, and that the
     # differences describe the tracks only. Shown verbatim, never reworded.
     out += [_caveat(note) for note in report["notes"]]
     return f, tuple(out)
+
+
+def _path_comparison(f: FactSet, paths: dict[str, Any]) -> list[Statement]:
+    """Path type and surface of B against A (ADR-025), as shares of each
+    track's whole length. Each share stands after its letter and its word
+    ("tracks B 46 %, A 31 %"): guards.pair_problems and term_problems."""
+    out: list[Statement] = []
+    cov = paths["coverage"]
+    on = {
+        side: f.add(
+            f"{side}.paths.on_ways",
+            f"share of track {side.upper()} on mapped ways",
+            cov[side]["matched_m"] / cov[side]["total_m"],
+            "percent",
+            "calculated",
+        )
+        for side in ("a", "b")
+        if cov[side]["total_m"] > 0
+    }
+    if on.get("a") and on.get("b"):
+        out.append(
+            _say(
+                f"On ways mapped in OpenStreetMap: B {f.show(on['b'] or '')}, "
+                f"A {f.show(on['a'] or '')} of the whole length.",
+                on["b"],
+                on["a"],
+            )
+        )
+    for rows, words, fallback, title, prefix in (
+        (paths["by_category"], PATH_WORDS, "other", "By type of way", "type"),
+        (paths["by_surface_group"], SURFACE_WORDS, "unknown", "By surface", "surface"),
+    ):
+        parts: list[str] = []
+        keys: list[str] = []
+        for r in rows:
+            word, term = words.get(r["key"], words[fallback])
+            a = f.add(
+                f"a.{prefix}.{r['key']}",
+                f"share of track A: {word}",
+                r["a_share"],
+                "percent",
+                "calculated",
+                term=term,
+            )
+            b = f.add(
+                f"b.{prefix}.{r['key']}",
+                f"share of track B: {word}",
+                r["b_share"],
+                "percent",
+                "calculated",
+                term=term,
+            )
+            if a and b:
+                parts.append(f"{word} B {f.show(b)}, A {f.show(a)}")
+                keys += [b, a]
+        if parts:
+            out.append(
+                _say(
+                    f"{title} (share of the whole length): " + "; ".join(parts) + ".",
+                    *keys,
+                )
+            )
+    out.append(_caveat(PATHS_CAVEAT))
+    return out
 
 
 # --- path type and surface (ADR-025) -----------------------------------------------
@@ -785,10 +852,12 @@ PATH_WORDS: dict[str, tuple[str, str]] = {
         "footpaths",
         r"foot ?paths?|paths?|trails?|Fu(?:ß|ss)wege?n?|Pfade?n?|Wanderwege?n?",
     ),
+    # OSM's highway=track. Not the bare word "track": that names the GPX
+    # tracks themselves ("track B 12 %"), so it would mislead term_problems.
     "track": (
-        "tracks",
-        r"tracks?|forest roads?|Forstwege?n?|Fahrwege?n?|Wirtschaftswege?n?|"
-        r"Feldwege?n?|Waldwege?n?|Schotterwege?n?",
+        "forest roads",
+        r"forest roads?|forest tracks?|farm tracks?|Forstwege?n?|Fahrwege?n?|"
+        r"Wirtschaftswege?n?|Feldwege?n?|Waldwege?n?|Schotterwege?n?",
     ),
     "road": ("roads", r"roads?|streets?|Stra(?:ß|ss)en?"),
     "steps": ("steps", r"steps|stairs|Stufen|Treppen?"),
@@ -801,7 +870,8 @@ SURFACE_WORDS: dict[str, tuple[str, str]] = {
     "unknown": (
         "no surface mapped",
         r"no surface(?: mapped)?|unknown|unbekannt\w*|"
-        r"ohne (?:Angabe\w*(?: zur Oberfl(?:ä|ae)che)?|Oberfl(?:ä|ae)che\w*|Belag\w*)",
+        r"(?:ohne|keine) (?:Angabe\w*(?: zur Oberfl(?:ä|ae)che)?|Oberfl(?:ä|ae)che\w*|"
+        r"Belag\w*)",
     ),
 }
 PATHS_CAVEAT = (
@@ -954,10 +1024,215 @@ def paths(report: dict[str, Any]) -> Draft:
     return f, tuple(out)
 
 
+# --- one track's analysis (alpha show ID) ---------------------------------------
+
+_KIND_NOUN = {"planned": "planned route", "activity": "activity"}
+STEEP_PERCENT = 25  # template wording: "steeper than 25 %", a band limit (§5.6)
+
+
+def track(report: dict[str, Any]) -> Draft:
+    """One stored track: size, times, gradient, and the largest climb. The
+    GPX name is not used: it is untrusted text and never enters a prompt.
+    Values that could be swapped stand next to their own words
+    (guards.anchor_problems: ascent/descent, moving/stopped, ...)."""
+    f = FactSet()
+    out: list[Statement] = []
+    s = {k: v["value"] for k, v in report["summary"].items()}
+    kind = report["track"]["kind"]["value"]
+    noun = _KIND_NOUN.get(kind, "track")
+    ref = f.add("track.id", "the track", f"#{report['stored']['id']}", "text", "label")
+    dist = f.add("route.distance", "distance", s["distance_m"], "km", "calculated")
+    assert ref and dist
+    out.append(_say(f"This {noun} ({f.show(ref)}) is {f.show(dist)} long.", ref, dist))
+
+    up = f.add("route.ascent", "ascent", s["ascent_m"], "m", "calculated")
+    down = f.add("route.descent", "descent", s["descent_m"], "m", "calculated")
+    low = f.add("track.lowest", "lowest point", s["min_elevation_m"], "m", "calculated")
+    high = f.add(
+        "track.highest", "highest point", s["max_elevation_m"], "m", "calculated"
+    )
+    if up and down:
+        out.append(
+            _say(
+                f"It has {f.show(up)} of ascent and {f.show(down)} of descent.",
+                up,
+                down,
+            )
+        )
+    else:
+        out.append(
+            _say("It has no usable elevation, so ascent and descent are unknown.")
+        )
+    if low and high:
+        out.append(
+            _say(
+                f"The lowest point is at {f.show(low)}, the highest at {f.show(high)}.",
+                low,
+                high,
+            )
+        )
+
+    if kind == "planned":
+        out.append(_say("A planned route has no recorded times."))
+    elif s["elapsed_time_s"] is not None and s["moving_time_s"] is not None:
+        total = f.add(
+            "track.elapsed", "elapsed time", s["elapsed_time_s"], "duration", "observed"
+        )
+        moving = f.add(
+            "track.moving", "moving time", s["moving_time_s"], "duration", "observed"
+        )
+        stopped = f.add(
+            "track.stopped", "stopped time", s["stopped_time_s"], "duration", "observed"
+        )
+        stops = f.add(
+            "track.stops", "number of stops", s["stop_count"], "count", "observed"
+        )
+        assert total and moving
+        text = f"Recorded: {f.show(total)} in total, of which {f.show(moving)} moving"
+        keys = [total, moving]
+        if stopped:
+            text += f" and {f.show(stopped)} stopped"
+            keys.append(stopped)
+            if stops:
+                text += f" ({f.show(stops)} stop{'' if s['stop_count'] == 1 else 's'})"
+                keys.append(stops)
+        out.append(_say(text + ".", *keys))
+
+    bands = report["gradient_distribution_m"]
+    known = {b: m for b, m in bands.items() if b in _BANDS and m}
+    if known:
+        band = max(known, key=lambda b: known[b])
+        label = f.add("gradient.label", "gradient band", _BANDS[band], "text", "label")
+        most = f.add(
+            "gradient.most", "distance in that band", known[band], "km", "calculated"
+        )
+        assert label and most
+        out.append(
+            _say(
+                f"By gradient, the largest part of the distance is {_BANDS[band]}: "
+                f"{f.show(most)}.",
+                label,
+                most,
+            )
+        )
+        steep_up = sum(bands.get(b, 0.0) for b in ("25..40", ">= 40"))
+        steep_down = bands.get("< -25", 0.0)
+        if steep_up or steep_down:
+            k_up = f.add(
+                "gradient.steep_up",
+                f"distance uphill steeper than {STEEP_PERCENT} %",
+                steep_up,
+                "km",
+                "calculated",
+            )
+            k_down = f.add(
+                "gradient.steep_down",
+                f"distance downhill steeper than {STEEP_PERCENT} %",
+                steep_down,
+                "km",
+                "calculated",
+            )
+            assert k_up and k_down
+            out.append(
+                _say(
+                    f"Steeper than {STEEP_PERCENT} %: {f.show(k_up)} uphill, "
+                    f"{f.show(k_down)} downhill.",
+                    k_up,
+                    k_down,
+                )
+            )
+
+    climbs = [c for c in report["climb_sections"] if c["direction"] == "up"]
+    if climbs:
+        count = f.add(
+            "climb.count",
+            "number of climb sections",
+            len(climbs),
+            "count",
+            "calculated",
+        )
+        c = max(climbs, key=lambda x: x["elevation_change_m"])
+        start = f.add(
+            "climb.from",
+            "where the largest climb starts",
+            c["start_distance_m"],
+            "km",
+            "calculated",
+        )
+        end = f.add(
+            "climb.to",
+            "where the largest climb ends",
+            c["end_distance_m"],
+            "km",
+            "calculated",
+        )
+        gain = f.add(
+            "climb.gain",
+            "ascent of the largest climb",
+            c["elevation_change_m"],
+            "m",
+            "calculated",
+        )
+        mean = f.add(
+            "climb.mean",
+            "mean gradient of the largest climb",
+            c["mean_gradient_percent"] / 100,
+            "percent",
+            "calculated",
+        )
+        steepest = f.add(
+            "climb.max",
+            "steepest 50 m bin of the largest climb",
+            c["max_bin_gradient_percent"] / 100,
+            "percent",
+            "calculated",
+        )
+        assert count and start and end and gain and mean and steepest
+        out.append(
+            _say(
+                f"ALPHA finds {f.show(count)} uphill climb section"
+                f"{'' if len(climbs) == 1 else 's'}.",
+                count,
+            )
+        )
+        out.append(
+            _say(
+                f"The largest climb runs from {f.show(start)} to {f.show(end)} "
+                f"along the track and gains {f.show(gain)}, on average "
+                f"{f.show(mean)}, at most {f.show(steepest)} over 50 m.",
+                start,
+                end,
+                gain,
+                mean,
+                steepest,
+            )
+        )
+
+    series = report.get("elevation_series") or {}
+    if series.get("source") == "dem":
+        out.append(
+            _caveat(
+                f"Elevation from the DEM {series['dataset_name']}. "
+                f"{series['attribution']}"
+            )
+        )
+    else:
+        out.append(
+            _caveat(
+                "Elevation as recorded in the GPX file: ascent and descent depend "
+                "on the device and on ALPHA's ascent threshold."
+            )
+        )
+    # ALPHA's own warnings about this track, shown verbatim.
+    out += [_caveat(w["message"]) for w in report.get("warnings", [])]
+    return f, tuple(out)
+
+
 TOPICS: dict[str, Callable[[dict[str, Any]], Draft]] = {
     "scenarios": scenarios,
     "elevation": elevation,
     "baseline": baseline,
     "comparison": comparison,
     "paths": paths,
+    "track": track,
 }

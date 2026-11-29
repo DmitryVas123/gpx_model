@@ -114,6 +114,7 @@
     <div class="row" id="detail-edit" style="margin-top:8px"></div>
     <h3>Summary <span class="tag">calculated</span></h3>
     <div class="metrics" id="detail-metrics"></div>
+    <div id="detail-explain"></div>
     <h3>Map</h3>
     <div class="row" style="margin-bottom:8px">
       <label>Colour the track by
@@ -315,6 +316,8 @@ async function showTrack(id) {
     el("span", {}, `algorithm ${t.analysis.algorithm_version}, params ${t.analysis.params_hash.slice(0, 12)}`),
     seriesNote(t.elevation_series));
   renderEdit(record);
+  $("detail-explain").replaceChildren(explainBlock(`/tracks/${id}/explanation`,
+    new URLSearchParams({ topic: "track", elevation: $("elevation").value }), "Explain this track"));
 
   const s = t.summary;
   const metric = (label, value, unknown) =>
