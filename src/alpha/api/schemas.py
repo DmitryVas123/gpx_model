@@ -736,3 +736,96 @@ class PathComparison(Strict):
     coverage: dict[Literal["a", "b"], PathCoverage]
     by_category: list[PathDifference]
     by_surface_group: list[PathDifference]
+
+
+# --- progress (Phase 11.3, ADR-026) ---------------------------------------------------
+
+
+class ProgressFitted(Strict):
+    status: str
+    provenance: Literal["fitted"] | None
+    effort: str
+    n_activities: int
+    n_routes: int
+    speed_multiplier: float | None
+    average_interval_95: list[float] | None
+    single_activity_interval_95: list[float] | None
+
+
+class ProgressActivity(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    effort: str | None
+    route: int = Field(description="route group: the linked plan's ID, else its own")
+    distance_m: float
+    ascent_m: float | None
+    moving_time_s: float | None
+    max_elevation_m: float | None
+    speed_factor: float | None = Field(
+        description="observed: DIN 33466 standard moving time / own moving time"
+    )
+    in_fit: bool
+
+
+class ProgressMonth(Strict):
+    month: str
+    activities: int
+    distance_m: float
+    ascent_m: float | None
+    ascent_known: int
+    moving_time_s: float | None
+    moving_known: int
+
+
+class ProgressClimb(Strict):
+    start_distance_m: float
+    end_distance_m: float
+    gain_m: float
+    elapsed_s: float
+
+
+class ProgressBest(Strict):
+    key: Literal["longest", "most_ascent", "highest", "longest_moving", "fastest_climb"]
+    value: float
+    unit: Literal["m", "s", "m/h"]
+    provenance: Literal["observed"]
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    climb: ProgressClimb | None
+
+
+class ProgressRouteActivity(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    moving_time_s: float | None
+    speed_factor: float | None
+
+
+class ProgressRoute(Strict):
+    route: int
+    activities: list[ProgressRouteActivity]
+
+
+class ProgressLeftOut(Strict):
+    track_id: int
+    name: str | None
+    reason: str
+
+
+class Progress(Strict):
+    """Activities over time (ADR-026): observed values, a fitted band."""
+
+    format_version: str
+    synthetic_data: bool
+    params: dict[str, float]
+    reference: str | None
+    fitted: ProgressFitted
+    activities: list[ProgressActivity]
+    months: list[ProgressMonth]
+    bests: list[ProgressBest]
+    repeated_routes: list[ProgressRoute]
+    left_out: list[ProgressLeftOut]
+    notes: list[str]

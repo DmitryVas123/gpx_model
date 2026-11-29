@@ -13,7 +13,10 @@ from alpha.api.context import (
 )
 from alpha.api.errors import ERROR_RESPONSES, invalid_params
 from alpha.api.reports import baseline_json, comparison_json, scenarios_json
+from alpha.application.progress import progress
+from alpha.domain.progress import ProgressParams
 from alpha.domain.scenarios import din_assumptions
+from alpha.report import progress_report
 
 router = APIRouter(tags=["analysis"])
 
@@ -116,3 +119,25 @@ def baseline(
     ] = DEFAULT_EFFORT,
 ) -> dict[str, Any]:
     return baseline_json(ws, params, baseline_params(effort))
+
+
+@router.get(
+    "/progress",
+    response_model=schemas.Progress,
+    responses=ERROR_RESPONSES,
+    summary="Your activities over time: speed factor, months, repeated routes, bests",
+)
+def progress_view(
+    ws: WorkspaceDep,
+    params: ParamsDep,
+    effort: Annotated[
+        str, Query(description="efforts of the fitted band: normal (default), ...")
+    ] = DEFAULT_EFFORT,
+    min_climb_gain_m: float = ProgressParams().min_climb_gain_m,
+) -> dict[str, Any]:
+    try:
+        progress_params = ProgressParams(min_climb_gain_m=min_climb_gain_m)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    view = progress(ws, params, baseline_params(effort), progress_params)
+    return progress_report(view)

@@ -88,4 +88,5 @@ nav:
       - adr/023-basemap-extract.md
       - adr/024-misspecification-study.md
       - adr/025-osm-path-type-and-surface.md
+      - adr/026-progress-view.md
   - For AI assistants: ai-assistants.md

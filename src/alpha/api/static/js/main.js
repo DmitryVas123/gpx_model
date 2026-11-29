@@ -10,7 +10,8 @@ import { renderCompare } from "./compare.js";
 import { invalidateDetail, renderDetail } from "./detail.js";
 import { t } from "./i18n.js";
 import { renderTrackList } from "./tracks.js";
-import { renderProgress, renderSpeeds } from "./views.js";
+import { renderProgress } from "./progress.js";
+import { renderSpeeds } from "./views.js";
 
 const VIEWS = ["tracks", "compare", "progress", "speeds"];
 

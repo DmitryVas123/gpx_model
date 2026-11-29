@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `17`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `18`, schema `4`.
 
 ## 1. Modelling principles
 
@@ -477,7 +477,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"17"`).
+(currently `"18"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -530,6 +530,7 @@ Format history:
 -   15 added the path report (§5.9, ADR-025).
 -   16 added `surface_group` to the path report's bins (for the map).
 -   17 added the path comparison report (§5.9).
+-   18 added the progress report (§7.9, ADR-026).
 
 The report itself contains:
 
@@ -999,6 +1000,36 @@ are not part of `params_hash`. The baseline is fitted with the same
     `GET /profiles` lists names and flags (no folder paths);
     `PUT /profile {"name"}` switches the active profile of the running
     server.
+
+### 7.9 Progress (ADR-026)
+
+``` python
+@dataclass(frozen=True)
+class ProgressParams:             # not part of AnalysisParams or its hash
+    min_climb_gain_m: float = 100.0  # > 0; climbs below it are no "best"
+```
+
+-   One point per activity of the personal models' types, by start time
+    (undated last):
+    -   `speed_factor` (observed) = DIN 33466 moving time at the standard
+        speeds / recorded moving time; null without moving time or
+        elevation;
+    -   `route` = the linked plan's ID, else the activity's own (the
+        route group of ADR-016); `in_fit` = used by model 1.
+-   Months: calendar month of the start in UTC; sums of known values with
+    `ascent_known` / `moving_known` counts; null if none is known.
+-   Bests (observed): `longest`, `most_ascent`, `highest`,
+    `longest_moving`, `fastest_climb`. Fastest climb = net ascent / time
+    spent in the climb's profile bins (stops included), over uphill climb
+    sections with at least `min_climb_gain_m`; every bin needs a time. Ties
+    go to the earlier activity.
+-   Repeated routes: route groups with two or more activities, in date
+    order.
+-   JSON (`alpha progress --json`, `GET /progress`): `format_version`,
+    `synthetic_data`, `params`, `reference`, `fitted` (model 1's status,
+    effort, counts, factor, 95 % intervals), `activities[]`, `months[]`,
+    `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
+    `left_out[]` with reasons, and `notes`. No trend is stated.
 
 ## 8. Data quality
 

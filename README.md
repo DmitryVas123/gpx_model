@@ -111,6 +111,7 @@ alpha scenarios 1 --break-min 30                                 # DIN 33466 sta
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
 alpha edit 2 --effort hard        # your judgement; personal speeds use normal efforts
 alpha baseline                    # personal speeds fitted from your hikes
+alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 ```
 

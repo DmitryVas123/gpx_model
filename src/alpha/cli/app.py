@@ -33,6 +33,7 @@ from alpha.application.profiles import (
     list_profiles,
     open_profile,
 )
+from alpha.application.progress import progress
 from alpha.application.scenarios import estimate_duration, estimate_personal
 from alpha.application.tracks import (
     DemProfileMissingError,
@@ -60,6 +61,7 @@ from alpha.dem import (
 )
 from alpha.domain.analysis import AnalysisParams, analyse
 from alpha.domain.paths import PathParams
+from alpha.domain.progress import ProgressParams
 from alpha.domain.scenarios import (
     DEFAULT_SPEED_MULTIPLIERS,
     DIN_33466_STANDARD,
@@ -86,6 +88,7 @@ from alpha.report import (
     file_report,
     path_comparison_report,
     path_report,
+    progress_report,
     scenario_report,
     stored_track_ref,
     stored_track_report,
@@ -274,6 +277,25 @@ def _parser() -> argparse.ArgumentParser:
         choices=sorted(EFFORT_SELECTIONS),
         default=BaselineParams().effort,
         help="which efforts to fit (default %(default)s: normal and not stated)",
+    )
+    _add_analysis_options(sub)
+
+    sub = command(
+        "progress",
+        "your activities over time: speed factor, months, repeated routes, bests",
+        _progress,
+    )
+    sub.add_argument(
+        "--effort",
+        choices=sorted(EFFORT_SELECTIONS),
+        default=BaselineParams().effort,
+        help="which efforts the fitted band uses (default %(default)s)",
+    )
+    sub.add_argument(
+        "--min-climb-gain-m",
+        type=float,
+        default=ProgressParams().min_climb_gain_m,
+        help="ascent a climb needs for 'fastest climb' (default %(default)s m)",
     )
     _add_analysis_options(sub)
 
@@ -849,6 +871,26 @@ def _baseline(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(baseline_report(view)))
         else:
             render.baseline(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _progress(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+        baseline_params = BaselineParams(effort=args.effort)
+        progress_params = ProgressParams(min_climb_gain_m=args.min_climb_gain_m)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        view = progress(ws, params, baseline_params, progress_params)
+        if args.json:
+            out.write(to_json(progress_report(view)))
+        else:
+            render.progress(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

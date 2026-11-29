@@ -91,7 +91,8 @@ gpx_model/
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
 │   │   ├── terrain.py             # terrain slope from DEM probes
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
-│   │   └── paths.py               # path type and surface matching (ADR-025)
+│   │   ├── paths.py               # path type and surface matching (ADR-025)
+│   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
@@ -146,7 +147,8 @@ gpx_model/
 │           ├── js/                # ES modules, no build step:
 │           │                      #   main (router), api (state), dom, i18n,
 │           │                      #   tracks (list), detail (tabs), profile,
-│           │                      #   paths, dem, scenarios, compare, explain, views
+│           │                      #   paths, dem, scenarios, compare, explain,
+│           │                      #   progress (charts), views
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -292,6 +294,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /comparisons?a=&b=` | Compare b against a |
 | `GET /tracks/{id}/scenarios` | Duration range and observed times; `assumptions=personal` for fitted speeds |
 | `GET /baseline` | Personal speed models |
+| `GET /progress` | Activities over time: speed factor, months, repeated routes, bests (ADR-026) |
 | `GET /dem/datasets` | DEM datasets and whether downloads are available |
 | `POST /tracks/{id}/dem` | Sample, store, and compare DEM elevation (downloads missing tiles only) |
 | `GET /tracks/{id}/dem/{dataset}` | Elevation check from the stored profile (no network) |

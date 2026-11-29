@@ -8,6 +8,8 @@
   --p-path: #1f7a4d; --p-steps: #6b3fa0; --p-track: #8a5a1c; --p-cycleway: #1f8a9a;
   --p-road: #4a4a46; --p-other: #b08900; --p-none: #a7a7a0;
   --s-paved: #4a4a46; --s-unpaved: #8a5a1c; --s-unknown: #7f9cbf;
+  /* effort as the user set it (ADR-018); a label, not a judgement */
+  --e-easy: #1f7a4d; --e-normal: #2b5c8f; --e-hard: #b3541e; --e-none: #8a8a84;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -18,6 +20,7 @@
     --p-path: #6fcf9a; --p-steps: #b99be0; --p-track: #d2a066; --p-cycleway: #6cc6d2;
     --p-road: #c8c8c0; --p-other: #e0c050; --p-none: #6b6d72;
     --s-paved: #c8c8c0; --s-unpaved: #d2a066; --s-unknown: #5d7a9c;
+    --e-easy: #6fcf9a; --e-normal: #7fb0e0; --e-hard: #e39a5c; --e-none: #9a9a93;
   }
 }
 
@@ -118,3 +121,9 @@ label input[type="number"] { width: 80px; margin-left: 4px; }
 .explain { margin-top: 12px; }
 .synthetic-banner { margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--warn);
                     border-radius: 6px; color: var(--warn); font-size: 13px; }
+
+/* --- progress (Phase 11.4) ------------------------------------------------------------ */
+.bests { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.bests .metric a { font-size: 12px; }
+svg a:hover circle { stroke-width: 3; }
+.chart-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }

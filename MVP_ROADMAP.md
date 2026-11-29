@@ -23,10 +23,10 @@
 | 8 AI explanation layer | ✅ | Template explanations (scenarios, elevation, baseline, comparison, paths); local Ollama model rewording with validation, English and German; CLI, API, page | 020 |
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
-| 11 Page redesign and progress view | in progress (11.1 built, browser check pending) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | — |
+| 11 Page redesign and progress view | in progress (11.1, 11.3 done; 11.4 built, browser check pending) | List + detail page with tabs and addresses, English/German, progress view (speed over time, volume, repeated routes, personal bests) | 026 |
 
-Versions: algorithm `0.3.0`, report format `17`, database schema `4`.
-The test suite has about 1,210 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `18`, database schema `4`.
+The test suite has about 1,230 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -394,7 +394,18 @@ framework and no build step.
     effort can be set on the page; a track links to the comparison with
     its plan (or its activities). Checked in headless Edge on the
     owner's data (every tab and view, no console errors); the owner's
-    browser check is pending.
+    browser check passed.
+-   **11.3 done (2026-11-29, ADR-026):** `alpha progress [--json]`,
+    `GET /progress`, report format 18. On the owner's data: 7 activities,
+    no fitted band (only 2 routes with effort "normal" since efforts were
+    set), no repeated routes (no activity is linked to a plan).
+-   **11.4 built (2026-11-29):** the Progress view (`js/progress.js`):
+    speed factor by date as SVG points coloured by effort (filled = used
+    by the fit), the fitted band and the DIN line; bests as cards linking
+    to the activity; months as bars with empty months shown; repeated
+    routes as tables; left-out activities and notes. Effort colours are
+    tokens in `app.css` (light and dark). Checked in headless Edge on the
+    owner's data, the `dev` profile, and a demo with a repeated route.
 -   **Exit criteria:** every feature of the old page is reachable without
     long scrolling; the progress view works on the owner's data and on
     the synthetic `dev` profile; browser checks by the owner after 11.1,

@@ -181,6 +181,18 @@ def test_path_colours_are_defined_in_both_themes() -> None:
     assert "export async function colourTrack" in (STATIC / "map.js").read_text("utf-8")
 
 
+def test_every_colour_token_of_the_modules_is_defined() -> None:
+    """Colours come from fixed tokens in app.css, in light and dark mode."""
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    light, dark = css.split("@media (prefers-color-scheme: dark)", 1)
+    used: set[str] = set()
+    for path in sorted((STATIC / "js").glob("*.js")):
+        used |= set(re.findall(r'"(--[a-z]-[a-z]+)"', path.read_text("utf-8")))
+    assert {"--e-easy", "--e-hard", "--e-none", "--p-path"} <= used
+    for token in used:
+        assert f"{token}:" in light and f"{token}:" in dark, token
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
 def test_page_scripts_parse(tmp_path: Path) -> None:
     """Syntax check of every page module (ES modules: checked as .mjs)."""

@@ -1,4 +1,4 @@
-// The smaller views: personal speeds, and progress (filled in step 11.4).
+// The personal speeds view.
 
 import { state } from "./api.js";
 import { el } from "./dom.js";
@@ -14,12 +14,4 @@ export function renderSpeeds(view) {
         + "activity in its details.")),
       explainBlock("/baseline/explanation", new URLSearchParams({ elevation: state.elevation }),
         t("Refresh"), { autoload: true }))));
-}
-
-export function renderProgress(view) {
-  view.replaceChildren(el("div", { class: "page" },
-    el("section", { class: "card" },
-      el("h2", {}, t("Progress")),
-      el("p", { class: "muted" }, t("Coming next: your speed over time, volume per month, repeated routes, and "
-        + "personal bests (Phase 11.3 and 11.4).")))));
 }
