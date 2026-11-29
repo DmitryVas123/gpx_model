@@ -148,7 +148,7 @@ gpx_model/
 │           │                      #   main (router), api (state), dom, i18n, i18n-de,
 │           │                      #   tracks (list), detail (tabs), profile,
 │           │                      #   paths, dem, scenarios, compare, explain,
-│           │                      #   progress (charts), views
+│           │                      #   progress (charts), infographics, views
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -185,6 +185,8 @@ gpx_model/
 | **Elevation series as a parameter** (`recorded` or `dem:<dataset>`) | Never a silent fallback; DEM values always carry attribution | 012 |
 | **Fitting outside the domain**, as pure functions on samples | Testable with synthetic data; the domain stays model-free | 016 |
 | **Templates first; a model may only reword**, validated against facts | No calculation, no invention, free and local | 020 |
+| **Progress shows points, not trends** | Few routes, varied terrain: a trend would be guesswork | 026 |
+| **The page as plain ES modules**, texts through `t()` with English keys | No build step to audit; German is checked for completeness by a test | 027 |
 
 Patterns are used only where they solve a present problem:
 -   adapters (`gpx`, `persistence`, `dem`, `llm`);
@@ -251,6 +253,13 @@ All in `alpha.application`; each use case owns its transaction.
         `osm/paths.npz`;
     -   `path_view` matches the profile bins to those ways offline, on
         every request; nothing is stored.
+-   **Progress (ADR-026):** fit the personal model (for the band), then
+    one point per activity with its observed speed factor and climb
+    rates; months, bests, and repeated routes are pure summaries in
+    `domain.progress`.
+-   **Page (ADR-027):** `index.html` loads `js/main.js`, which reads the
+    address (`#/track/4/map`) and renders that view from API calls; the
+    charts draw values of the reports.
 -   **Explain:**
     1.  The entry point builds the same JSON report as `--json`.
     2.  `alpha.explain` builds facts and the template; with `--llm`, it
@@ -268,6 +277,7 @@ All in `alpha.application`; each use case owns its transaction.
 | pmtiles | `basemap` only |
 | osmium (pyosmium) | `osm` only |
 | MapLibre GL JS, PMTiles JS, Protomaps basemap style (vendored, pinned) | `api/static` only |
+| Plain ES modules and SVG, no framework or build step (ADR-027) | `api/static/js` |
 | FastAPI, Pydantic v2, uvicorn | `api` only |
 | Ollama (external program, HTTP on loopback; no Python dependency) | `llm`, opt-in |
 | pytest, Ruff, mypy (strict) | development |

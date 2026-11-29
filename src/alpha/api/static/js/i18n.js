@@ -21,6 +21,7 @@ export const INDIRECT_KEYS = [
   "Distance", "Distance 3D", "Ascent", "Descent", "Lowest point", "Highest point",
   "Elapsed time", "Moving time",
   "Longest", "Most ascent", "Longest moving time", "Fastest climb",
+  "not enough data", "not identifiable",
 ];
 
 const STORAGE_KEY = "alpha.language";

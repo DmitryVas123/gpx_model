@@ -12,13 +12,12 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:**
--   Phases 0–9 are done: analysis, storage, comparison, scenarios, API
-    and page, terrain models, personal speeds, explanations, and an
-    offline map.
--   Phase 10, path type and surface from OpenStreetMap, works on the
-    command line and on the page: map colouring, per-climb shares, and
-    plan vs activity in the comparison.
+**Status:** Phases 0–11 are done:
+-   analysis, storage, comparison, scenarios, API and page;
+-   terrain models, personal speeds, and explanations;
+-   an offline map, and path type and surface from OpenStreetMap;
+-   a redesigned page (list and details, English and German) with a
+    progress view and charts.
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
@@ -228,7 +227,9 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 ```
 
 The page can:
--   import files, list and edit tracks, and link a hike to its plan;
+-   import files (button or drag and drop), list and edit tracks (one by
+    one, or kind and effort for many in the list's Edit mode), and link a
+    hike to its plan;
 -   draw the elevation and gradient profile, and the track on a map (the
     two follow each other's pointer);
 -   compare two tracks;

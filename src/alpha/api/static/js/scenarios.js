@@ -3,6 +3,7 @@
 import { api, state } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
+import { scenarioRange } from "./infographics.js";
 import { t } from "./i18n.js";
 
 // Kept while the page is open, so switching tracks keeps your inputs.
@@ -63,6 +64,7 @@ async function estimate(out, id) {
       name: s.method.name, version: s.method.version, source: a.source, label: a.label ? ": " + a.label : "",
       h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
       distance: km(s.inputs.distance_m), ascent: metres(s.inputs.ascent_m), descent: metres(s.inputs.descent_m) })),
+    scenarioRange(s) || el("span", {}),
     table([[t("Scenario")], [t("Speed"), true], [t("Horizontal"), true], [t("Vertical"), true], [t("Moving"), true],
       [t("Breaks + delay"), true], [t("Total"), true]], rows),
   ];

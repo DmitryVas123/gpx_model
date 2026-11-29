@@ -5,6 +5,7 @@ import { api, elevationQuery, state } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
 import { mapFailed, mapModule } from "./detail.js";
 import { explainBlock } from "./explain.js";
+import { gradientPairs, metricPairs, profileOverlay } from "./infographics.js";
 import { t } from "./i18n.js";
 import { renderPathComparison } from "./paths.js";
 
@@ -30,6 +31,8 @@ export function renderCompare(view, a, b) {
       el("h2", {}, t("Compare")),
       el("div", { class: "row" },
         el("label", {}, "A ", selectA), el("label", {}, "B ", selectB),
+        button("A ⇄ B", () => { location.hash = `#/compare/${selectB.value}/${selectA.value}`; },
+          { title: t("Swap A and B") }),
         button(t("Compare B against A"), () => { location.hash = `#/compare/${selectA.value}/${selectB.value}`; },
           { class: "primary" })),
       el("p", { class: "muted" }, t("A is the reference, e.g. the planned route; B is compared against it.")),
@@ -41,6 +44,9 @@ async function compare(out, a, b) {
   out.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   let c;
   try { c = await api(`/comparisons?a=${a}&b=${b}&${elevationQuery()}`); } catch (e) { showError(out, e); return; }
+  // Both profiles for the overlay; the comparison works without them.
+  const profiles = Promise.all([a, b].map((id) => api(`/tracks/${id}?${elevationQuery()}`)
+    .then((r) => r.profile).catch(() => null)));
   const metrics = table([[t("Metric")], ["A", true], ["B", true], ["B − A", true], ["B / A", true], [""]],
     c.metrics.map((m) => {
       const [label, fmt] = METRIC_LABELS[m.metric];
@@ -55,18 +61,26 @@ async function compare(out, a, b) {
   const pathsBox = el("div", {}, el("p", { class: "muted" }, t("Loading…")));
   const mapBox = el("div", { class: "map" });
   const mapNote = el("p", { class: "muted" });
+  const overlay = el("div", {}, el("p", { class: "muted" }, t("Loading…")));
+  const numbers = (table) => el("details", {}, el("summary", {}, t("Numbers")), el("div", { class: "scroll" }, table));
   out.replaceChildren(
     el("h3", {}, t("B #{b} against A #{a}", { a: c.a.id, b: c.b.id })),
-    el("div", { class: "scroll" }, metrics),
+    metricPairs(c.metrics, METRIC_LABELS) || el("p", { class: "muted" }, t("none")),
+    numbers(metrics),
     el("p", { class: "muted" }, t("“Large difference” is a display hint, not a verdict.")),
     explainBlock("/comparisons/explanation",
       new URLSearchParams({ a: String(c.a.id), b: String(c.b.id), elevation: state.elevation }),
       t("Explain this comparison")),
+    el("h3", {}, t("Elevation profiles")), overlay,
     el("h3", {}, t("Map")), mapBox, mapNote,
-    el("h3", {}, t("Gradient distribution")), el("div", { class: "scroll" }, bands),
+    el("h3", {}, t("Gradient distribution")), gradientPairs(c.gradient_bands_m) || el("p", { class: "muted" }, t("none")),
+    numbers(bands),
     el("h3", {}, t("Path type and surface") + " ", el("span", { class: "tag" }, t("as mapped"))), pathsBox,
     el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...c.notes.map((n) => el("li", {}, n))),
     seriesNote(c.elevation_series.a));
   mapModule.then((m) => m.showComparison(mapBox, mapNote, c.a.id, c.b.id)).catch((e) => mapFailed(mapNote, e));
   renderPathComparison(pathsBox, c.a.id, c.b.id);
+  const [pa, pb] = await profiles;
+  overlay.replaceChildren(pa && pb ? profileOverlay(pa, pb) || el("p", { class: "muted" }, t("No elevation: profile unknown."))
+    : el("p", { class: "muted" }, t("The profiles could not be loaded.")));
 }

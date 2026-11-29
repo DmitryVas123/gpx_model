@@ -9,7 +9,7 @@ import { $, el } from "./dom.js";
 import { renderCompare } from "./compare.js";
 import { invalidateDetail, renderDetail } from "./detail.js";
 import { LANGUAGE_NAMES, currentLanguage, languages, setLanguage, t } from "./i18n.js";
-import { renderTrackList } from "./tracks.js";
+import { focusSearch, neighbour, renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
 
@@ -41,7 +41,9 @@ async function render() {
   }
   $("main").classList.toggle("fill", route.view === "tracks");
   if (route.view === "tracks") {
-    renderTrackList($("track-list"), route.id, route.tab);
+    renderTrackList($("track-list"), route.id, route.tab, (edited) => {
+      if (edited === route.id) { invalidateDetail(); renderDetail($("detail"), route.id, route.tab, render); }
+    });
     await renderDetail($("detail"), route.id, route.tab, render);
   } else if (route.view === "compare") {
     renderCompare($("view-compare"), route.a, route.b);
@@ -96,23 +98,76 @@ $("profile-select").addEventListener("change", async (event) => {
   if (location.hash === "#/tracks") render(); else location.hash = "#/tracks";
 });
 
-$("files").addEventListener("change", async (event) => {
-  const lines = [];
-  let firstNew = null;
-  status(t("Importing…"));
-  for (const file of event.target.files) {
+// Import (button or drag and drop): one file after the other, with a count,
+// then a summary; failures are listed by name.
+async function importFiles(files) {
+  const gpx = [...files].filter((f) => /\.gpx$/i.test(f.name));
+  const skipped = files.length - gpx.length;
+  if (!gpx.length) { status(t("No GPX files among the dropped files."), true); return; }
+  let imported = 0, known = 0, firstNew = null;
+  const failed = [];
+  for (const [n, file] of gpx.entries()) {
+    status(t("Importing {n} of {all}: {name}", { n: n + 1, all: gpx.length, name: file.name }));
     try {
       const r = await api(`/files?filename=${encodeURIComponent(file.name)}`, {
         method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
       });
-      lines.push(`${file.name}: ${r.created ? t("imported") : t("already imported")}`);
+      if (r.created) imported += 1; else known += 1;
       if (r.created && firstNew == null && r.tracks.length) firstNew = r.tracks[0].id;
-    } catch (e) { lines.push(`${file.name}: ${e.message}`); }
+    } catch (e) { failed.push(`${file.name} (${e.message})`); }
   }
-  event.target.value = "";
-  status(lines.join(" · "));
+  status(t("Imported {imported}, already there {known}, failed {failed}.",
+    { imported, known, failed: failed.length })
+    + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
+    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
+}
+
+$("files").addEventListener("change", async (event) => {
+  const files = [...event.target.files];
+  event.target.value = "";
+  await importFiles(files);
+});
+
+// Drag and drop anywhere on the page.
+const dropzone = el("div", { class: "dropzone", hidden: true }, el("span", {}, t("Drop GPX files to import")));
+document.body.append(dropzone);
+let dragDepth = 0;
+const hasFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");
+window.addEventListener("dragenter", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth += 1;
+  dropzone.hidden = false;
+});
+window.addEventListener("dragover", (event) => { if (hasFiles(event)) event.preventDefault(); });
+window.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) dropzone.hidden = true;
+});
+window.addEventListener("drop", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dragDepth = 0;
+  dropzone.hidden = true;
+  importFiles(event.dataTransfer.files);
+});
+
+// Keyboard: ↑ / ↓ move through the track list, / jumps to the search.
+window.addEventListener("keydown", (event) => {
+  const target = event.target;
+  const typing = target instanceof HTMLElement
+    && (target.isContentEditable || ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName));
+  if (typing || event.altKey || event.ctrlKey || event.metaKey) return;
+  const route = parse();
+  if (route.view !== "tracks") return;
+  if (event.key === "/") { event.preventDefault(); focusSearch(); return; }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const next = neighbour(route.id, event.key === "ArrowDown" ? 1 : -1);
+  if (next == null || next === route.id) return;
+  event.preventDefault();
+  location.hash = `#/track/${next}/${route.tab}`;
 });
 
 // Language: the page is rebuilt in the new language (a reload keeps the address).

@@ -72,6 +72,14 @@ ul.track-list li a { display: block; padding: 8px 12px; border-bottom: 1px solid
                      color: var(--text); text-decoration: none; }
 ul.track-list li a:hover { background: var(--area); }
 ul.track-list li a.selected { background: var(--area); box-shadow: inset 3px 0 0 var(--accent); }
+.edit-row { padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.edit-row .row { margin-top: 6px; gap: 6px 8px; }
+.edit-row select { padding: 2px 6px; font-size: 13px; }
+.list-tools button[aria-pressed="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.dropzone { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+            background: var(--area); border: 3px dashed var(--accent); font-size: 20px; color: var(--text);
+            pointer-events: none; }
+.dropzone span { background: var(--panel); padding: 14px 22px; border-radius: 8px; border: 1px solid var(--line); }
 .track-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .list-foot { padding: 8px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
@@ -128,3 +136,13 @@ label input[type="number"] { width: 80px; margin-left: 4px; }
 .bests .metric a { font-size: 12px; }
 svg a:hover circle { stroke-width: 3; }
 .chart-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+
+/* --- infographics (Phase 11.6) -------------------------------------------------------- */
+details { margin: 6px 0; }
+details > summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.gates { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin: 8px 0; }
+.gate { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: var(--panel); }
+.gate .row { justify-content: space-between; }
+.gate-bar { height: 10px; border-radius: 5px; background: var(--bg); border: 1px solid var(--line); margin: 6px 0 4px; overflow: hidden; }
+.gate-fill { height: 100%; background: var(--accent); opacity: 0.6; }
+.gate-fill.done { background: var(--obs); opacity: 1; }

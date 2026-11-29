@@ -4,6 +4,7 @@ import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
 import { renderDem } from "./dem.js";
 import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
 import { explainBlock } from "./explain.js";
+import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
 import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
@@ -30,7 +31,7 @@ export async function renderDetail(panel, id, tab, refresh) {
   if (id == null) {
     panel.replaceChildren(el("div", { class: "empty" },
       el("p", {}, state.tracks.length ? t("Select a track in the list.") : t("No tracks yet."))
-      , el("p", {}, t("Import GPX files with the button at the top."))));
+      , el("p", {}, t("Import GPX files with the button at the top, or drop them anywhere on this page."))));
     return;
   }
   const item = trackItem(id);
@@ -75,6 +76,10 @@ function header(record, analysis, refresh) {
   kind.value = record.kind.value;
   kind.addEventListener("change", () => save({ kind: kind.value }));
   const edits = [el("label", {}, t("Kind") + " ", kind)];
+  if (record.kind.inferred_by === "heuristic") {
+    edits.push(button(t("Confirm kind"), () => save({ kind: kind.value }),
+      { title: t("The kind was guessed from the data; confirm it to drop the warning.") }));
+  }
   if (record.kind.value === "activity") {
     const effort = el("select", { "aria-label": t("Effort") }, el("option", { value: "" }, t("not stated")),
       ...["easy", "normal", "hard"].map((e) => el("option", { value: e }, t(e))));
@@ -120,6 +125,7 @@ function overview(body, item, analysis) {
       metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
       metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
     el("p", { class: "muted" }, t("All values calculated from the GPX file; times are unknown for a planned route.")),
+    ...pictures(analysis),
     explainBlock(`/tracks/${item.record.id}/explanation`,
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),
     el("h3", {}, t("Warnings")),
@@ -131,6 +137,22 @@ function overview(body, item, analysis) {
       source: analysis.track.elevation_source.value, by: analysis.track.elevation_source.inferred_by,
       version: analysis.analysis.algorithm_version, hash: analysis.analysis.params_hash.slice(0, 12) })),
     seriesNote(analysis.elevation_series));
+}
+
+// The overview's infographics (Phase 11.6); a picture is left out when its
+// values are unknown (a planned route has no times).
+function pictures(analysis) {
+  const s = analysis.summary;
+  const total = analysis.profile.length
+    ? analysis.profile[analysis.profile.length - 1].end_distance_m : s.distance_m.value;
+  const parts = [];
+  const time = timeSplit(s);
+  if (time) parts.push(el("h3", {}, t("Where the time went") + " ", el("span", { class: "tag observed" }, t("observed"))), time);
+  const gradient = gradientHistogram(analysis.gradient_distribution_m);
+  if (gradient) parts.push(el("h3", {}, t("Distance by gradient") + " ", el("span", { class: "tag" }, t("calculated"))), gradient);
+  const climbs = climbStrip(analysis.climb_sections, total);
+  if (climbs) parts.push(el("h3", {}, t("Climbs along the track")), climbs);
+  return parts;
 }
 
 async function mapTab(body, id, data) {
