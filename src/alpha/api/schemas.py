@@ -10,7 +10,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    Season,
+    TrackKind,
+)
 
 
 class Strict(BaseModel):
@@ -159,6 +166,9 @@ class TrackRecord(Strict):
     effort: Effort | None = Field(description="set by the user only (ADR-018)")
     conditions: list[Condition] = Field(description="noted by the user (Phase 12)")
     equipment: list[Equipment] = Field(description="noted by the user (Phase 12)")
+    season: Season | None = Field(
+        description="meteorological season of the start, by hemisphere (Phase 12)"
+    )
     imported_at_utc: str | None
     read_warnings: list[Warning]
 
@@ -789,6 +799,9 @@ class ProgressActivity(Strict):
         description="observed: DIN 33466 standard moving time / own moving time"
     )
     in_fit: bool
+    season: Season | None
+    conditions: list[Condition]
+    equipment: list[Equipment]
 
 
 class ProgressMonth(Strict):

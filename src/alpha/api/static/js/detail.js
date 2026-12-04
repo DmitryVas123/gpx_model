@@ -3,7 +3,7 @@
 import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
 import { renderDem } from "./dem.js";
 import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
-import { contextPicker } from "./context.js";
+import { contextPicker, seasonLabel } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
@@ -114,6 +114,7 @@ function header(record, analysis, refresh) {
     el("div", { class: "row muted meta" },
       el("span", {}, t(analysis.track.kind.value) + (analysis.track.kind.inferred_by === "heuristic" ? t(" (guessed)") : "")),
       date && el("span", {}, date),
+      record.season && el("span", { title: t("Meteorological season of the start") }, seasonLabel(record.season)),
       el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
       ...links),
     el("div", { class: "row", style: "margin-top:8px" }, ...edits),

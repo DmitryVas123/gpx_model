@@ -25,6 +25,7 @@ export const INDIRECT_KEYS = [
   "Colours: automatic", "Colours: light", "Colours: dark",
   "dry", "wet", "mud", "snow", "ice", "hot", "cold", "windy",
   "poles", "heavy boots", "trail shoes", "microspikes / crampons", "winter gear",
+  "winter", "spring", "summer", "autumn", "Season", "undated",
 ];
 
 const STORAGE_KEY = "alpha.language";

@@ -14,8 +14,21 @@ export const EQUIPMENT = [
   ["traction", "microspikes / crampons"], ["winter_gear", "winter gear"],
 ];
 
+export const SEASONS = [["winter", "winter"], ["spring", "spring"], ["summer", "summer"], ["autumn", "autumn"]];
+export const seasonColour = (s) => `var(--season-${s || "none"}, var(--e-none))`;
+
+export const seasonLabel = (value) => t((SEASONS.find(([v]) => v === value) || [, value])[1]);
 export const conditionLabel = (value) => t((CONDITIONS.find(([v]) => v === value) || [, value])[1]);
 export const equipmentLabel = (value) => t((EQUIPMENT.find(([v]) => v === value) || [, value])[1]);
+
+// The season and the user's notes as one short text ("" when there is none).
+export function contextText(record) {
+  return [
+    record.season ? seasonLabel(record.season) : null,
+    ...(record.conditions || []).map(conditionLabel),
+    ...(record.equipment || []).map(equipmentLabel),
+  ].filter(Boolean).join(" · ");
+}
 
 // save(body) -> Promise: sends { conditions: [...] } or { equipment: [...] }.
 export function contextPicker(record, save, { compact = false } = {}) {

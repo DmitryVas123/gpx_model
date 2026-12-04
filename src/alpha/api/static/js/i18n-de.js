@@ -302,4 +302,18 @@ export default {
   "{shown} of {all} tracks": "{shown} von {all} Touren",
   "— no plan —": "— kein Plan —",
   "“Large difference” is a display hint, not a verdict.": "„Großer Unterschied“ ist ein Anzeigehinweis, kein Urteil.",
+  // Phase 12.2: season and highlighting
+  "Colour by": "Farbe nach",
+  "Highlight": "Hervorheben",
+  "Highlighted: {n} of {m} plotted activities.": "Hervorgehoben: {n} von {m} gezeigten Aktivitäten.",
+  "Meteorological season of the start": "Meteorologische Jahreszeit des Starts",
+  "Season": "Jahreszeit",
+  "all activities": "alle Aktivitäten",
+  "effort": "Anstrengung",
+  "season": "Jahreszeit",
+  "winter": "Winter",
+  "spring": "Frühling",
+  "summer": "Sommer",
+  "autumn": "Herbst",
+  "{effort} effort": "Anstrengung {effort}",
 };

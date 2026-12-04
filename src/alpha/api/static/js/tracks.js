@@ -5,7 +5,7 @@
 
 import { loadTracks, patchTrack, state } from "./api.js";
 import { button, el, hm, km, metres, svgEl } from "./dom.js";
-import { contextPicker } from "./context.js";
+import { contextPicker, seasonLabel } from "./context.js";
 import { t } from "./i18n.js";
 
 const filters = { text: "", kind: "", editing: false }; // kept while the page is open
@@ -75,7 +75,7 @@ function summaryLine(r, s) {
   // Most rows are activities: say the kind only when it is not, or guessed.
   const kind = r.kind.value === "activity" && !guessed ? null : t(r.kind.value) + guessed;
   return [
-    date, kind, r.effort ? t(r.effort) : null,
+    date, r.season ? seasonLabel(r.season) : null, kind, r.effort ? t(r.effort) : null,
     km(s.distance_m.value), s.ascent_m.value == null ? null : "↑ " + metres(s.ascent_m.value),
     s.moving_time_s.value == null ? null : hm(s.moving_time_s.value),
   ].filter(Boolean).join(" · ");

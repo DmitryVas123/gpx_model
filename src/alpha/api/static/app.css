@@ -10,6 +10,8 @@
   --s-paved: #4a4a46; --s-unpaved: #8a5a1c; --s-unknown: #7f9cbf;
   /* effort as the user set it (ADR-018); a label, not a judgement */
   --e-easy: #1f7a4d; --e-normal: #2b5c8f; --e-hard: #b3541e; --e-none: #8a8a84;
+  /* meteorological season of the start (Phase 12) */
+  --season-winter: #2b6cb0; --season-spring: #3f8f3a; --season-summer: #c98a00; --season-autumn: #b3541e;
 }
 /* Dark: when the system prefers it (unless the page is set to light), or
    when the page is set to dark (the switch in the header, data-theme). */
@@ -26,6 +28,7 @@
     --p-road: #c8c8c0; --p-other: #e0c050; --p-none: #6b6d72;
     --s-paved: #c8c8c0; --s-unpaved: #d2a066; --s-unknown: #5d7a9c;
     --e-easy: #6fcf9a; --e-normal: #7fb0e0; --e-hard: #e39a5c; --e-none: #9a9a93;
+    --season-winter: #8ab8f0; --season-spring: #86d27e; --season-summer: #f0c850; --season-autumn: #e39a5c;
   }
 }
 :root[data-theme="dark"] {
@@ -37,6 +40,7 @@
     --p-road: #c8c8c0; --p-other: #e0c050; --p-none: #6b6d72;
     --s-paved: #c8c8c0; --s-unpaved: #d2a066; --s-unknown: #5d7a9c;
     --e-easy: #6fcf9a; --e-normal: #7fb0e0; --e-hard: #e39a5c; --e-none: #9a9a93;
+    --season-winter: #8ab8f0; --season-spring: #86d27e; --season-summer: #f0c850; --season-autumn: #e39a5c;
 }
 
 * { box-sizing: border-box; }
@@ -200,3 +204,8 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 .context.compact { margin-top: 6px; }
 .context.compact .chip-title { min-width: 0; width: 100%; font-size: 11px; }
 .context.compact button.chip { font-size: 11px; padding: 1px 7px; }
+
+/* season and notes (Phase 12.2) */
+.context-line { font-size: 13px; }
+.context-line .season { font-weight: 600; }
+.chart-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0; }

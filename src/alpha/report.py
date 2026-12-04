@@ -48,7 +48,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "21"
+REPORT_FORMAT_VERSION = "22"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -405,6 +405,7 @@ def record_report(r: TrackRecord) -> dict[str, Any]:
         "effort": None if r.effort is None else str(r.effort),
         "conditions": [str(c) for c in r.conditions],
         "equipment": [str(e) for e in r.equipment],
+        "season": None if r.season is None else str(r.season),
         "imported_at_utc": _iso(r.imported_at_utc),
         "read_warnings": [warning_report(w) for w in r.read_warnings],
     }
@@ -886,6 +887,9 @@ PROGRESS_NOTES = (
     "Fastest climb: net ascent over the time spent on the climb section, stops "
     "included.",
     "Months are calendar months of the start time in UTC.",
+    "Seasons are meteorological (whole months; winter is December to February "
+    "in the northern hemisphere, June to August in the southern one). "
+    "Conditions and equipment are your own notes; ALPHA does not judge them.",
 )
 
 
@@ -945,6 +949,9 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
                 "max_elevation_m": _round(a.max_elevation_m, 1),
                 "speed_factor": _round(a.speed_factor, 3),
                 "in_fit": a.in_fit,
+                "season": None if a.season is None else str(a.season),
+                "conditions": [str(c) for c in a.conditions],
+                "equipment": [str(e) for e in a.equipment],
             }
             for a in view.points
         ],

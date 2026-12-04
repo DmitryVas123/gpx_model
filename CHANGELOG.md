@@ -4,6 +4,17 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
+## Unreleased
+
+Phase 12, activity context. Report format `22`, database schema `5`.
+
+-   **Conditions and equipment** (12.1, ADR-028): the user's notes from
+    fixed lists, in `alpha edit`, `PATCH /tracks/{id}`, and as chips on
+    the page. Schema 5 adds the `track_tags` table automatically.
+-   **Season and highlighting** (12.2): the meteorological season of each
+    dated track; Progress colours by effort or season and highlights a
+    season, condition, or equipment; Compare and the list show the notes.
+
 ## 0.1.0 --- 2026-12-04
 
 The first release: Phases 0--11 of [MVP_ROADMAP.md](MVP_ROADMAP.md).

@@ -28,8 +28,10 @@ from alpha.domain.track import (
     ElevationSource,
     Equipment,
     Inference,
+    Season,
     Track,
     TrackKind,
+    season_of,
 )
 from alpha.persistence.schema import (
     ADDITIVE_UPGRADES,
@@ -113,6 +115,9 @@ class TrackRecord:
     # User annotations (Phase 12), in the order of their lists.
     conditions: tuple[Condition, ...] = ()
     equipment: tuple[Equipment, ...] = ()
+    # Meteorological season of the start (Phase 12): from the start time and
+    # the hemisphere of the first point, which is not kept on the record.
+    season: Season | None = None
 
 
 @dataclass(frozen=True)
@@ -361,7 +366,11 @@ class Repository:
     def list_tracks(self) -> list[TrackRecord]:
         rows = self.session.execute(self._track_query().order_by(TrackRow.id)).all()
         tags = self._tags()
-        return [self._track_record(t, s, a, tags.get(t.id, {})) for t, s, a in rows]
+        southern = self._southern_starts([t.id for t, _, _ in rows])
+        return [
+            self._track_record(t, s, a, tags.get(t.id, {}), t.id in southern)
+            for t, s, a in rows
+        ]
 
     def get_track(self, track_id: int) -> TrackRecord | None:
         row = self.session.execute(
@@ -370,8 +379,28 @@ class Repository:
         if row is None:
             return None
         return self._track_record(
-            row[0], row[1], row[2], self._tags(track_id).get(track_id, {})
+            row[0],
+            row[1],
+            row[2],
+            self._tags(track_id).get(track_id, {}),
+            track_id in self._southern_starts([track_id]),
         )
+
+    def _southern_starts(self, track_ids: Sequence[int]) -> set[int]:
+        """Tracks whose first point lies south of the equator (for the season
+        only; the latitude itself does not leave this method)."""
+        out: set[int] = set()
+        for start in range(0, len(track_ids), 500):
+            chunk = list(track_ids[start : start + 500])
+            rows = self.session.execute(
+                select(TrackPointRow.track_id).where(
+                    TrackPointRow.track_id.in_(chunk),
+                    TrackPointRow.idx == 0,
+                    TrackPointRow.lat_deg < 0,
+                )
+            )
+            out.update(tid for (tid,) in rows)
+        return out
 
     def _tags(self, track_id: int | None = None) -> dict[int, dict[str, set[str]]]:
         """track id -> category -> tags."""
@@ -705,7 +734,9 @@ class Repository:
         source: SourceFileRow,
         note: TrackAnnotationRow | None,
         tags: dict[str, set[str]],
+        southern: bool,
     ) -> TrackRecord:
+        started = _as_utc(row.started_at_utc)
         return TrackRecord(
             id=row.id,
             source_file_id=row.source_file_id,
@@ -722,7 +753,7 @@ class Repository:
             point_count=row.point_count,
             has_elevation=row.has_elevation,
             has_timestamps=row.has_timestamps,
-            started_at_utc=_as_utc(row.started_at_utc),
+            started_at_utc=started,
             imported_at_utc=source.imported_at_utc.replace(tzinfo=UTC),
             read_warnings=warnings_from_json(row.read_warnings_json),
             effort=Effort(note.effort) if note is not None and note.effort else None,
@@ -732,6 +763,7 @@ class Repository:
             equipment=tuple(
                 e for e in Equipment if e.value in tags.get("equipment", ())
             ),
+            season=None if started is None else season_of(started, southern),
         )
 
     @staticmethod

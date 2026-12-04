@@ -257,7 +257,8 @@ def warnings(items: Sequence[QualityWarning], out: TextIO, indent: str) -> None:
 
 
 def record_line(r: TrackRecord) -> str:
-    effort = f"  [{r.effort} effort]" if r.effort else ""
+    effort = f"  {r.season}" if r.season else ""
+    effort += f"  [{r.effort} effort]" if r.effort else ""
     noted = [str(c) for c in r.conditions] + [str(e) for e in r.equipment]
     effort += f"  [{', '.join(noted)}]" if noted else ""
     return (

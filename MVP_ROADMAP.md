@@ -26,7 +26,7 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
 Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`21`, database schema `5`.
+`22`, database schema `5`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -49,7 +49,7 @@ Since Phase 8:
     (ADR-026, ADR-027).
 
 Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
-built).
+and 12.2 built).
 
 ## Open items
 
@@ -500,7 +500,13 @@ go/no-go advice (PROJECT_VISION.md).
     owner's databases are backed up in `data/local/backup-schema4/`; the
     upgrade runs on first use and was rehearsed on a copy (all tracks and
     efforts kept).
--   **12.2 Season and grouping:**
+-   **12.2 built (2026-12-04):** `season` on track records and progress
+    activities (report format 22; meteorological, by the hemisphere of the
+    first point, which is not output). Progress colours its points by
+    effort or season and highlights one season, condition, or equipment;
+    repeated routes list the notes; Compare, the track header, and the
+    list show season and notes. `alpha` record lines show the season.
+-   **12.2 Season and grouping (plan):**
     -   season from the start date (meteorological: winter = December to
         February), by hemisphere of the start (computed inside, never
         output);

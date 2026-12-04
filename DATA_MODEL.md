@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `21`, schema `5`.
+Current versions: algorithm `0.3.0`, report format `22`, schema `5`.
 
 ## 1. Modelling principles
 
@@ -174,6 +174,19 @@ They live in `track_tags` (§10) and on `TrackRecord.conditions` /
 list replaces that category (an empty list clears it); without the field
 it stays. Only activities take them. They describe the activity; ALPHA
 does not judge them and does not use them in any model yet.
+
+The **season** of a dated track is calculated, not noted:
+
+``` python
+class Season(StrEnum):      # winter, spring, summer, autumn
+def season_of(started_at_utc: datetime, southern: bool) -> Season
+```
+
+Meteorological seasons in whole months: winter is December to February
+in the northern hemisphere and June to August in the southern one. The
+month is the UTC month of `started_at_utc`; the hemisphere is the sign of
+the first point's latitude, read by the repository and never output.
+`TrackRecord.season` is `None` without a start time.
 
 Kind and elevation-source heuristics (always overridable by the user and
 recorded as `HEURISTIC`):
@@ -492,7 +505,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"21"`).
+(currently `"22"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -555,6 +568,8 @@ Format history:
     coordinates.
 -   21 added `conditions` and `equipment` to track records (lists of
     values, possibly empty; ADR-028).
+-   22 added `season` to track records (null when undated) and `season`,
+    `conditions`, `equipment` to the progress report's activities.
 
 The report itself contains:
 
@@ -1039,7 +1054,9 @@ class ProgressParams:             # not part of AnalysisParams or its hash
         speeds / recorded moving time; null without moving time or
         elevation;
     -   `route` = the linked plan's ID, else the activity's own (the
-        route group of ADR-016); `in_fit` = used by model 1.
+        route group of ADR-016); `in_fit` = used by model 1;
+    -   `season`, `conditions`, `equipment` as on the track record, for
+        colouring and highlighting on the page (descriptive only).
 -   Months and years: calendar month or year of the start in UTC; sums
     of known values with `ascent_known` / `moving_known` counts; null if
     none is known.

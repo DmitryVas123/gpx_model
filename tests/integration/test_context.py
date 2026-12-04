@@ -2,14 +2,17 @@
 rules, the schema upgrade, CLI, and API."""
 
 import io
+import json
 import sqlite3
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from alpha.api import create_app
+from alpha.application.progress import progress
 from alpha.application.tracks import (
     InvalidEditError,
     Workspace,
@@ -18,10 +21,11 @@ from alpha.application.tracks import (
     import_file,
 )
 from alpha.cli import EXIT_BAD_PARAMS, EXIT_OK, main
-from alpha.domain.track import Condition, Effort, Equipment, TrackKind
+from alpha.domain.track import Condition, Effort, Equipment, Season, TrackKind
 from alpha.persistence import Database
 from alpha.persistence.schema import SCHEMA_VERSION
-from alpha.report import record_report
+from alpha.report import progress_report, record_report
+from tests.helpers import DEG_PER_METRE, LAT0, gpx_doc, trk, trkpt
 from tests.integration.test_baseline import add
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -140,3 +144,56 @@ def test_cli_and_api(tmp_path: Path) -> None:
         assert listed["conditions"] == ["snow", "cold"]
         bad = client.patch(f"/tracks/{track_id}", json={"conditions": ["foggy"]})
         assert bad.status_code == 422
+
+
+def _dated_hike(lat0: float, start: datetime) -> bytes:
+    points = [
+        trkpt(
+            lat0 + i * 10 * DEG_PER_METRE,
+            ele=500 + i,
+            time=(start + timedelta(seconds=10 * i)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        )
+        for i in range(30)
+    ]
+    return gpx_doc(trk(points, name="s", type_="hiking"))
+
+
+def test_season_from_start_date_and_hemisphere(ws: Workspace, tmp_path: Path) -> None:
+    july = datetime(2026, 7, 10, 8, 0, tzinfo=UTC)
+    north = import_file(ws, "n.gpx", _dated_hike(LAT0, july)).tracks[0].id
+    south = import_file(ws, "s.gpx", _dated_hike(-LAT0, july)).tracks[0].id
+    plan = import_file(ws, "plan.gpx", ROUTE).tracks[0].id  # no time
+    for tid in (north, south):
+        edit_track(ws, tid, kind=TrackKind.ACTIVITY, conditions=[Condition.HOT])
+    with ws.db.transaction() as repo:
+        listed = {r.id: r for r in repo.list_tracks()}
+        single = repo.get_track(south)
+    assert listed[north].season is Season.SUMMER
+    assert listed[south].season is Season.WINTER
+    assert single is not None and single.season is Season.WINTER
+    assert listed[plan].season is None  # undated
+    report = record_report(listed[south])
+    assert report["season"] == "winter"
+    assert "lat" not in json.dumps(report)  # the hemisphere is not output
+
+    # Progress carries the season and the notes for colouring and filtering.
+    view = progress(ws)
+    by_id = {a.track_id: a for a in view.points}
+    assert by_id[north].season is Season.SUMMER
+    assert by_id[south].conditions == (Condition.HOT,)
+    activity = {a["track_id"]: a for a in progress_report(view)["activities"]}[south]
+    assert (activity["season"], activity["conditions"], activity["equipment"]) == (
+        "winter",
+        ["hot"],
+        [],
+    )
+    with TestClient(create_app(tmp_path)) as client:
+        body = client.get("/progress").json()
+        assert {a["season"] for a in body["activities"]} == {"summer", "winter"}
+        listed_api = {
+            i["record"]["id"]: i["record"] for i in client.get("/tracks").json()
+        }
+        assert (listed_api[north]["season"], listed_api[plan]["season"]) == (
+            "summer",
+            None,
+        )

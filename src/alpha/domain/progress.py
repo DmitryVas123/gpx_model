@@ -20,7 +20,7 @@ from datetime import datetime
 
 from alpha.domain.climbs import ClimbSection, Direction
 from alpha.domain.profile import ProfileBin
-from alpha.domain.track import Effort
+from alpha.domain.track import Condition, Effort, Equipment, Season
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,10 @@ class ActivityPoint:
     speed_factor: float | None
     in_fit: bool  # used by the fitted personal speed model
     climbs: tuple[ClimbRate, ...] = ()
+    # Context (Phase 12): the season of the start and the user's notes.
+    season: Season | None = None
+    conditions: tuple[Condition, ...] = ()
+    equipment: tuple[Equipment, ...] = ()
 
 
 @dataclass(frozen=True)
