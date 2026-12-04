@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-11-29)
+## Current state (2026-12-04)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -25,7 +25,8 @@
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
-Versions: algorithm `0.3.0`, report format `20`, database schema `4`.
+Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
+`20`, database schema `4`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -47,7 +48,7 @@ Since Phase 8:
 -   the redesigned page with a progress view, in English and German
     (ADR-026, ADR-027).
 
-Work in progress: branch `phase-11-enhanced-UI`, to be merged.
+Phase 11 is merged (PR #7). Next: Phase 12, activity context.
 
 ## Open items
 
@@ -472,6 +473,42 @@ framework and no build step.
     long scrolling; the progress view works on the owner's data and on
     the synthetic `dev` profile; browser checks by the owner after 11.1,
     11.4, and 11.2.
+
+### Phase 12 --- Activity context (planned, 2026-12-04)
+
+**Owner's choices:** season, conditions, and equipment as context for past
+activities; a historical weather lookup later, as an opt-in step. No
+forecasts for planned tours: ALPHA is not a weather service and gives no
+go/no-go advice (PROJECT_VISION.md).
+
+-   **12.1 Annotations** (like effort, ADR-018: the user's notes, never
+    guessed):
+    -   `conditions`, several of a fixed list: dry, wet, mud, snow, ice,
+        hot, cold, windy;
+    -   `equipment`, several of a fixed list: poles, heavy boots, trail
+        shoes, microspikes or crampons, winter gear;
+    -   fixed lists, not free text: they group consistently, and nothing
+        the user types reaches an explanation prompt;
+    -   database schema 5 (migration), `PATCH /tracks/{id}`, `alpha edit
+        --conditions --equipment`, the track header, and the list's Edit
+        mode.
+-   **12.2 Season and grouping:**
+    -   season from the start date (meteorological: winter = December to
+        February), by hemisphere of the start (computed inside, never
+        output);
+    -   Progress colours and filters its points by season, conditions, or
+        equipment; Compare and the track overview show the notes;
+    -   descriptive only: no "wet costs you 10 %" until enough activities
+        support a fitted factor, validated like ADR-017 and ADR-018.
+-   **12.3 Historical weather (optional, later):** temperature,
+    precipitation, and wind for a past activity from a weather archive,
+    on explicit request only, with a coarse location; an ADR first on what
+    the service learns and on licences.
+-   **Explanations:** annotations reach explanations only with a template,
+    tests, and attacks (ADR-020); never as advice or a judgement.
+-   **Exit criteria:** annotations stored, editable on the page and in the
+    CLI, and shown in Progress, Compare, and the overview; season shown for
+    every dated activity; German for every new text.
 
 ### Later (only when a real need appears)
 
