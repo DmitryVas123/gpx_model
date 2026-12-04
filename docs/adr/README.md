@@ -31,6 +31,7 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [025](025-osm-path-type-and-surface.md) | Path type and surface from a local OpenStreetMap extract, no difficulty tags | 10 | Accepted |
 | [026](026-progress-view.md) | Progress over many activities: observed points, a fitted band, no trend claims | 11 | Accepted |
 | [027](027-page-modules-and-languages.md) | The page as plain ES modules, English and German texts, no-cache page files | 11 | Accepted |
+| [028](028-activity-context-annotations.md) | Conditions and equipment as the user's notes, from fixed lists, in a tag table | 12 | Accepted |
 
 Numbers not in the table were reserved during planning and never
 written:

@@ -18,12 +18,13 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 # Bump when tables change. Purely additive changes (new tables only) are
 # migrated automatically; anything else is rejected with an explanation
 # (ADR-002). 2: dem_profiles (ADR-012).
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 # Upgrades that only add tables: version -> tables new in version + 1.
 ADDITIVE_UPGRADES: dict[int, tuple[str, ...]] = {
     1: ("dem_profiles",),
     2: ("terrain_slopes",),
     3: ("track_annotations",),
+    4: ("track_tags",),
 }
 
 
@@ -215,4 +216,19 @@ class TrackAnnotationRow(Base):
         ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
     )
     effort: Mapped[str | None] = mapped_column(String, nullable=True)
+    updated_at_utc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TrackTagRow(Base):
+    """Several-valued user annotations of an activity (Phase 12): one row per
+    tag, ``category`` is ``condition`` or ``equipment``. Values come from the
+    fixed lists in ``alpha.domain.track``; never free text."""
+
+    __tablename__ = "track_tags"
+
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    category: Mapped[str] = mapped_column(String, primary_key=True)
+    tag: Mapped[str] = mapped_column(String, primary_key=True)
     updated_at_utc: Mapped[datetime] = mapped_column(DateTime)

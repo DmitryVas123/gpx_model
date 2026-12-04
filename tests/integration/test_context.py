@@ -1,0 +1,142 @@
+"""Conditions and equipment noted for an activity (Phase 12.1): storage, edit
+rules, the schema upgrade, CLI, and API."""
+
+import io
+import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from alpha.api import create_app
+from alpha.application.tracks import (
+    InvalidEditError,
+    Workspace,
+    delete_source_of_track,
+    edit_track,
+    import_file,
+)
+from alpha.cli import EXIT_BAD_PARAMS, EXIT_OK, main
+from alpha.domain.track import Condition, Effort, Equipment, TrackKind
+from alpha.persistence import Database
+from alpha.persistence.schema import SCHEMA_VERSION
+from alpha.report import record_report
+from tests.integration.test_baseline import add
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+ROUTE = (FIXTURES / "route_only.gpx").read_bytes()
+
+
+@pytest.fixture
+def ws(tmp_path: Path) -> Iterator[Workspace]:
+    workspace = Workspace(tmp_path)
+    yield workspace
+    workspace.close()
+
+
+def test_conditions_and_equipment_are_replaced_kept_and_cleared(ws: Workspace) -> None:
+    track_id = add(ws, "a", 1.0)
+    record = edit_track(
+        ws,
+        track_id,
+        conditions=[Condition.SNOW, Condition.WET, Condition.WET],  # duplicate once
+        equipment=[Equipment.TRACTION, Equipment.POLES],
+    )
+    # Stored once each, in the order of the lists.
+    assert record.conditions == (Condition.WET, Condition.SNOW)
+    assert record.equipment == (Equipment.POLES, Equipment.TRACTION)
+    report = record_report(record)
+    assert (report["conditions"], report["equipment"]) == (
+        ["wet", "snow"],
+        ["poles", "traction"],
+    )
+
+    # Other edits keep them; a new list replaces only its own category.
+    record = edit_track(ws, track_id, effort=Effort.HARD)
+    assert record.conditions == (Condition.WET, Condition.SNOW)
+    record = edit_track(ws, track_id, conditions=[Condition.DRY])
+    assert record.conditions == (Condition.DRY,)
+    assert record.equipment == (Equipment.POLES, Equipment.TRACTION)
+
+    # An empty list clears.
+    record = edit_track(ws, track_id, conditions=[], equipment=[])
+    assert (record.conditions, record.equipment) == ((), ())
+
+
+def test_only_activities_and_cascade(ws: Workspace) -> None:
+    plan = import_file(ws, "plan.gpx", ROUTE).tracks[0].id
+    edit_track(ws, plan, kind=TrackKind.PLANNED)
+    with pytest.raises(InvalidEditError, match="activities"):
+        edit_track(ws, plan, conditions=[Condition.WET])
+    with pytest.raises(InvalidEditError, match="activities"):
+        edit_track(ws, plan, equipment=[Equipment.POLES])
+    assert edit_track(ws, plan, conditions=[]).conditions == ()  # clearing is fine
+
+    track_id = add(ws, "b", 1.0)
+    edit_track(ws, track_id, conditions=[Condition.ICE])
+    delete_source_of_track(ws, track_id, confirm=True)  # tags cascade
+    with ws.db.transaction() as repo:
+        assert repo.get_track(track_id) is None
+
+
+def test_version_4_database_gains_the_tag_table(tmp_path: Path) -> None:
+    path = tmp_path / "alpha.db"
+    ws = Workspace(tmp_path)
+    track_id = add(ws, "c", 1.0)
+    edit_track(ws, track_id, effort=Effort.HARD)
+    ws.close()
+    connection = sqlite3.connect(path)
+    connection.execute("drop table track_tags")
+    connection.execute("update meta set value = '4'")
+    connection.commit()
+    connection.close()
+
+    Database(path).close()  # upgrades in place
+    connection = sqlite3.connect(path)
+    version = connection.execute("select value from meta").fetchone()[0]
+    tables = {r[0] for r in connection.execute("select name from sqlite_master")}
+    connection.close()
+    assert version == str(SCHEMA_VERSION) == "5" and "track_tags" in tables
+
+    ws = Workspace(tmp_path)
+    record = edit_track(ws, track_id, conditions=[Condition.MUD])
+    ws.close()
+    assert record.effort is Effort.HARD  # earlier annotations survive
+    assert record.conditions == (Condition.MUD,)
+
+
+def run(base: Path, *argv: str) -> tuple[int, str]:
+    out = io.StringIO()
+    return main(["--data-dir", str(base), *argv], out=out), out.getvalue()
+
+
+def test_cli_and_api(tmp_path: Path) -> None:
+    ws = Workspace(tmp_path)
+    track_id = add(ws, "d", 1.0)
+    ws.close()
+
+    code, text = run(tmp_path, "edit", str(track_id), "--conditions", "wet, Mud")
+    assert code == EXIT_OK, text
+    assert "[wet, mud]" in text
+    code, text = run(
+        tmp_path, "edit", str(track_id), "--equipment", "poles,heavy_boots"
+    )
+    assert code == EXIT_OK and "poles, heavy_boots" in text
+    code, text = run(tmp_path, "edit", str(track_id), "--conditions", "foggy")
+    assert code == EXIT_BAD_PARAMS and "'foggy' is not one of" in text
+    code, text = run(tmp_path, "edit", str(track_id), "--conditions", "none")
+    assert code == EXIT_OK and "wet" not in text
+
+    with TestClient(create_app(tmp_path)) as client:
+        r = client.patch(
+            f"/tracks/{track_id}",
+            json={"conditions": ["snow", "cold"], "equipment": []},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert (body["conditions"], body["equipment"]) == (["snow", "cold"], [])
+        listed = client.get("/tracks").json()[0]["record"]
+        assert listed["conditions"] == ["snow", "cold"]
+        bad = client.patch(f"/tracks/{track_id}", json={"conditions": ["foggy"]})
+        assert bad.status_code == 422

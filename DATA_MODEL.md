@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `20`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `21`, schema `5`.
 
 ## 1. Modelling principles
 
@@ -159,6 +159,21 @@ class QualityWarning:
 Effort is a property of a stored activity, not of the GPX. It lives in
 the `track_annotations` table (§10) and on `TrackRecord.effort`, not on
 `Track`.
+
+Conditions and equipment (Phase 12, ADR-028) are the same kind of
+annotation, several per activity, from fixed lists:
+
+``` python
+class Condition(StrEnum):   # dry, wet, mud, snow, ice, hot, cold, windy
+class Equipment(StrEnum):   # poles, heavy_boots, trail_shoes,
+                            # traction (microspikes or crampons), winter_gear
+```
+
+They live in `track_tags` (§10) and on `TrackRecord.conditions` /
+`TrackRecord.equipment` (tuples in the order of the lists). An edit with a
+list replaces that category (an empty list clears it); without the field
+it stays. Only activities take them. They describe the activity; ALPHA
+does not judge them and does not use them in any model yet.
 
 Kind and elevation-source heuristics (always overridable by the user and
 recorded as `HEURISTIC`):
@@ -477,7 +492,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"20"`).
+(currently `"21"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -538,6 +553,8 @@ Format history:
     the bin has no elevation, and for the whole track without elevation or
     without the requested DEM series. For the page's track list; no
     coordinates.
+-   21 added `conditions` and `equipment` to track records (lists of
+    values, possibly empty; ADR-028).
 
 The report itself contains:
 
@@ -1118,7 +1135,7 @@ Used consistently in code, API, and UI (matching PROJECT_VISION.md):
 
 ## 10. Persistence (SQLite, MVP; ADR-002)
 
-Implemented in `alpha.persistence.schema` (schema version 4; additive
+Implemented in `alpha.persistence.schema` (schema version 5; additive
 upgrades from older versions run automatically). The data
 directory of a profile (default `data/local/`, git-ignored; §7.8) holds
 `alpha.db` and `files/<sha256>.gpx`, an unmodified copy of every imported
@@ -1133,11 +1150,13 @@ source_files 1 ── * tracks 1 ── * track_points
                     tracks 1 ── * dem_profiles        (one per dataset)
                     tracks 1 ── * terrain_slopes      (one per dataset)
                     tracks 1 ── 0..1 track_annotations
+                    tracks 1 ── * track_tags          (conditions, equipment)
                     tracks (activity) * ── 0..1 tracks (planned)   via planned_track_id
 ```
 
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
-`terrain_slopes`; 4 added `track_annotations`. Each upgrade only adds
+`terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`.
+Each upgrade only adds
 tables and runs automatically on first use (ADR-002).
 
 ### `source_files`
@@ -1211,6 +1230,14 @@ user edits the track's kind or elevation source.
     `hard` | null), `updated_at_utc`
 -   User annotations that the GPX does not contain; set only by
     `alpha edit` / `PATCH`, never inferred.
+
+### `track_tags` (schema 5; ADR-028)
+
+-   Primary key `track_id` (cascade), `category` (`condition` |
+    `equipment`), `tag` (a value of `Condition` / `Equipment`);
+    `updated_at_utc`.
+-   One row per noted value; set only by `alpha edit --conditions /
+    --equipment` or `PATCH /tracks/{id}`, never inferred.
 
 DEM tiles themselves are cached as files in `<data dir>/dem/<dataset>/`
 with a JSON sidecar (bounds, retrieval time). Local tiles (`BY_DGM1`) are

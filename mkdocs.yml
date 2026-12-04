@@ -91,4 +91,5 @@ nav:
       - adr/025-osm-path-type-and-surface.md
       - adr/026-progress-view.md
       - adr/027-page-modules-and-languages.md
+      - adr/028-activity-context-annotations.md
   - For AI assistants: ai-assistants.md

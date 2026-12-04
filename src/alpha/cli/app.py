@@ -69,7 +69,7 @@ from alpha.domain.scenarios import (
     ScenarioInputError,
     din_assumptions,
 )
-from alpha.domain.track import Effort, ElevationSource, TrackKind
+from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
 from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter
@@ -208,6 +208,20 @@ def _parser() -> argparse.ArgumentParser:
         "--effort",
         choices=[*(e.value for e in Effort), "none"],
         help="how hard the activity was, in your judgement (none clears it)",
+    )
+    sub.add_argument(
+        "--conditions",
+        metavar="LIST",
+        help="conditions you noted, comma-separated, from: "
+        + ", ".join(c.value for c in Condition)
+        + " (none clears them)",
+    )
+    sub.add_argument(
+        "--equipment",
+        metavar="LIST",
+        help="equipment you used, comma-separated, from: "
+        + ", ".join(e.value for e in Equipment)
+        + " (none clears it)",
     )
 
     sub = command(
@@ -685,6 +699,23 @@ def _compare(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _tag_list[T: (Condition, Equipment)](
+    value: str | None, kind: type[T]
+) -> list[T] | None:
+    """'wet,mud' -> [wet, mud]; 'none' -> [] (clear); None -> None (keep)."""
+    if value is None:
+        return None
+    if value.strip().lower() == "none":
+        return []
+    allowed = {k.value: k for k in kind}
+    out = []
+    for part in (p.strip().lower() for p in value.split(",")):
+        if part not in allowed:
+            raise ValueError(f"'{part}' is not one of: {', '.join(allowed)}")
+        out.append(allowed[part])
+    return out
+
+
 def _edit(args: argparse.Namespace, out: TextIO) -> int:
     if not (
         args.kind
@@ -692,8 +723,16 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
         or args.planned_track
         or args.no_planned_track
         or args.effort
+        or args.conditions
+        or args.equipment
     ):
         print("error: nothing to change; see alpha edit --help", file=out)
+        return EXIT_BAD_PARAMS
+    try:
+        conditions = _tag_list(args.conditions, Condition)
+        equipment = _tag_list(args.equipment, Equipment)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
 
     def action(ws: Workspace) -> int:
@@ -710,6 +749,8 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
             clear_planned_track=args.no_planned_track,
             effort=Effort(args.effort) if args.effort not in (None, "none") else None,
             clear_effort=args.effort == "none",
+            conditions=conditions,
+            equipment=equipment,
         )
         link = (
             f", follows plan #{record.planned_track_id}"

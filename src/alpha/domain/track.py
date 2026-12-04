@@ -121,3 +121,27 @@ class Effort(StrEnum):
     EASY = "easy"
     NORMAL = "normal"
     HARD = "hard"
+
+
+class Condition(StrEnum):
+    """Conditions the user noted for an activity (Phase 12). Never inferred;
+    descriptive context, not a judgement of the route."""
+
+    DRY = "dry"
+    WET = "wet"
+    MUD = "mud"
+    SNOW = "snow"
+    ICE = "ice"
+    HOT = "hot"
+    COLD = "cold"
+    WINDY = "windy"
+
+
+class Equipment(StrEnum):
+    """Equipment the user noted for an activity (Phase 12). Never inferred."""
+
+    POLES = "poles"
+    HEAVY_BOOTS = "heavy_boots"
+    TRAIL_SHOES = "trail_shoes"
+    TRACTION = "traction"  # microspikes or crampons
+    WINTER_GEAR = "winter_gear"

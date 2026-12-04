@@ -48,7 +48,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "20"
+REPORT_FORMAT_VERSION = "21"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -403,6 +403,8 @@ def record_report(r: TrackRecord) -> dict[str, Any]:
         "has_timestamps": r.has_timestamps,
         "started_at_utc": _iso(r.started_at_utc),
         "effort": None if r.effort is None else str(r.effort),
+        "conditions": [str(c) for c in r.conditions],
+        "equipment": [str(e) for e in r.equipment],
         "imported_at_utc": _iso(r.imported_at_utc),
         "read_warnings": [warning_report(w) for w in r.read_warnings],
     }

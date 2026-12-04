@@ -109,6 +109,7 @@ alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepes
 alpha scenarios 1 --break-min 30                                 # DIN 33466 standard hiker
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
 alpha edit 2 --effort hard        # your judgement; personal speeds use normal efforts
+alpha edit 2 --conditions wet,mud --equipment poles   # your notes ("none" clears)
 alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds

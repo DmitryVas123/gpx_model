@@ -22,7 +22,15 @@ from alpha.domain.analysis import Analysis, AnalysisParams, TrackSummary
 from alpha.domain.climbs import ClimbSection, Direction
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityParams, QualityWarning, WarningCode
-from alpha.domain.track import Effort, ElevationSource, Inference, Track, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    Inference,
+    Track,
+    TrackKind,
+)
 from alpha.persistence.schema import (
     ADDITIVE_UPGRADES,
     SCHEMA_VERSION,
@@ -37,6 +45,7 @@ from alpha.persistence.schema import (
     TrackAnnotationRow,
     TrackPointRow,
     TrackRow,
+    TrackTagRow,
 )
 
 
@@ -101,6 +110,9 @@ class TrackRecord:
     imported_at_utc: datetime
     read_warnings: tuple[QualityWarning, ...]
     effort: Effort | None = None  # user annotation (ADR-018)
+    # User annotations (Phase 12), in the order of their lists.
+    conditions: tuple[Condition, ...] = ()
+    equipment: tuple[Equipment, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -348,13 +360,43 @@ class Repository:
 
     def list_tracks(self) -> list[TrackRecord]:
         rows = self.session.execute(self._track_query().order_by(TrackRow.id)).all()
-        return [self._track_record(t, s, a) for t, s, a in rows]
+        tags = self._tags()
+        return [self._track_record(t, s, a, tags.get(t.id, {})) for t, s, a in rows]
 
     def get_track(self, track_id: int) -> TrackRecord | None:
         row = self.session.execute(
             self._track_query().where(TrackRow.id == track_id)
         ).one_or_none()
-        return None if row is None else self._track_record(row[0], row[1], row[2])
+        if row is None:
+            return None
+        return self._track_record(
+            row[0], row[1], row[2], self._tags(track_id).get(track_id, {})
+        )
+
+    def _tags(self, track_id: int | None = None) -> dict[int, dict[str, set[str]]]:
+        """track id -> category -> tags."""
+        query = select(TrackTagRow.track_id, TrackTagRow.category, TrackTagRow.tag)
+        if track_id is not None:
+            query = query.where(TrackTagRow.track_id == track_id)
+        out: dict[int, dict[str, set[str]]] = {}
+        for tid, category, tag in self.session.execute(query):
+            out.setdefault(tid, {}).setdefault(category, set()).add(tag)
+        return out
+
+    def _set_tags(self, track_id: int, category: str, tags: Sequence[str]) -> None:
+        """Replace the track's tags of one category."""
+        self.session.execute(
+            delete(TrackTagRow).where(
+                TrackTagRow.track_id == track_id, TrackTagRow.category == category
+            )
+        )
+        now = _now()
+        for tag in dict.fromkeys(tags):
+            self.session.add(
+                TrackTagRow(
+                    track_id=track_id, category=category, tag=tag, updated_at_utc=now
+                )
+            )
 
     def load_track(self, track_id: int) -> Track:
         row = self.session.get(TrackRow, track_id)
@@ -397,10 +439,18 @@ class Repository:
         clear_planned_track: bool = False,
         effort: Effort | None = None,
         clear_effort: bool = False,
+        conditions: Sequence[Condition] | None = None,
+        equipment: Sequence[Equipment] | None = None,
     ) -> None:
+        """``conditions`` / ``equipment``: None keeps them, a sequence (also an
+        empty one) replaces them."""
         row = self.session.get(TrackRow, track_id)
         if row is None:
             raise KeyError(track_id)
+        if conditions is not None:
+            self._set_tags(track_id, "condition", [str(c) for c in conditions])
+        if equipment is not None:
+            self._set_tags(track_id, "equipment", [str(e) for e in equipment])
         if effort is not None or clear_effort:
             note = self.session.get(TrackAnnotationRow, track_id)
             if note is None:
@@ -651,7 +701,10 @@ class Repository:
 
     @staticmethod
     def _track_record(
-        row: TrackRow, source: SourceFileRow, note: TrackAnnotationRow | None
+        row: TrackRow,
+        source: SourceFileRow,
+        note: TrackAnnotationRow | None,
+        tags: dict[str, set[str]],
     ) -> TrackRecord:
         return TrackRecord(
             id=row.id,
@@ -673,6 +726,12 @@ class Repository:
             imported_at_utc=source.imported_at_utc.replace(tzinfo=UTC),
             read_warnings=warnings_from_json(row.read_warnings_json),
             effort=Effort(note.effort) if note is not None and note.effort else None,
+            conditions=tuple(
+                c for c in Condition if c.value in tags.get("condition", ())
+            ),
+            equipment=tuple(
+                e for e in Equipment if e.value in tags.get("equipment", ())
+            ),
         )
 
     @staticmethod

@@ -10,7 +10,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from alpha.domain.track import Effort, ElevationSource, TrackKind
+from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
 
 
 class Strict(BaseModel):
@@ -157,6 +157,8 @@ class TrackRecord(Strict):
     has_timestamps: bool
     started_at_utc: str | None = Field(description="ISO 8601, UTC")
     effort: Effort | None = Field(description="set by the user only (ADR-018)")
+    conditions: list[Condition] = Field(description="noted by the user (Phase 12)")
+    equipment: list[Equipment] = Field(description="noted by the user (Phase 12)")
     imported_at_utc: str | None
     read_warnings: list[Warning]
 
@@ -224,6 +226,12 @@ class TrackEdit(Strict):
         default=None, description="your own judgement of the activity (ADR-018)"
     )
     clear_effort: bool = False
+    conditions: list[Condition] | None = Field(
+        default=None, description="replaces the noted conditions; [] clears them"
+    )
+    equipment: list[Equipment] | None = Field(
+        default=None, description="replaces the noted equipment; [] clears it"
+    )
 
 
 class Deletion(Strict):

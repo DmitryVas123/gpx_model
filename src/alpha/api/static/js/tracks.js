@@ -5,6 +5,7 @@
 
 import { loadTracks, patchTrack, state } from "./api.js";
 import { button, el, hm, km, metres, svgEl } from "./dom.js";
+import { contextPicker } from "./context.js";
 import { t } from "./i18n.js";
 
 const filters = { text: "", kind: "", editing: false }; // kept while the page is open
@@ -169,9 +170,25 @@ function editItem(i, onChanged) {
     effort.addEventListener("change", () => save(effort.value ? { effort: effort.value } : { clear_effort: true }, effort));
     controls.push(effort);
   }
+  // Conditions and equipment: saved without redrawing the row (keeps focus).
+  const saveContext = async (body) => {
+    note.textContent = t("Saving…");
+    try {
+      await patchTrack(r.id, body);
+      await loadTracks();
+      const fresh = state.tracks.find((x) => x.record.id === r.id);
+      if (fresh) sub.textContent = summaryLine(fresh.record, fresh.summary);
+      note.textContent = t("saved");
+      onChanged(r.id);
+    } catch (e) {
+      note.textContent = String(e.message || e);
+      note.className = "error";
+    }
+  };
   row = el("li", {}, el("div", { class: "edit-row" },
     el("div", { class: "track-name" }, `#${r.id} ${r.name || t("(unnamed)")}`),
     sub,
-    el("div", { class: "row" }, ...controls, note)));
+    el("div", { class: "row" }, ...controls, note),
+    r.kind.value === "activity" ? contextPicker(r, saveContext, { compact: true }) : null));
   return row;
 }

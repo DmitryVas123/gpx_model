@@ -3,6 +3,7 @@
 import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
 import { renderDem } from "./dem.js";
 import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
+import { contextPicker } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
@@ -115,7 +116,8 @@ function header(record, analysis, refresh) {
       date && el("span", {}, date),
       el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
       ...links),
-    el("div", { class: "row", style: "margin-top:8px" }, ...edits));
+    el("div", { class: "row", style: "margin-top:8px" }, ...edits),
+    record.kind.value === "activity" ? contextPicker(record, save) : null);
 }
 
 function overview(body, item, analysis) {

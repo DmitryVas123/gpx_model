@@ -26,7 +26,7 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
 Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`20`, database schema `4`.
+`21`, database schema `5`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -48,7 +48,8 @@ Since Phase 8:
 -   the redesigned page with a progress view, in English and German
     (ADR-026, ADR-027).
 
-Phase 11 is merged (PR #7). Next: Phase 12, activity context.
+Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
+built).
 
 ## Open items
 
@@ -474,7 +475,7 @@ framework and no build step.
     the synthetic `dev` profile; browser checks by the owner after 11.1,
     11.4, and 11.2.
 
-### Phase 12 --- Activity context (planned, 2026-12-04)
+### Phase 12 --- Activity context (in progress, 2026-12-04)
 
 **Owner's choices:** season, conditions, and equipment as context for past
 activities; a historical weather lookup later, as an opt-in step. No
@@ -492,6 +493,13 @@ go/no-go advice (PROJECT_VISION.md).
     -   database schema 5 (migration), `PATCH /tracks/{id}`, `alpha edit
         --conditions --equipment`, the track header, and the list's Edit
         mode.
+-   **12.1 built (2026-12-04, ADR-028):** `track_tags` (schema 5, added
+    automatically), `conditions` / `equipment` on track records (report
+    format 21), `alpha edit --conditions --equipment`, `PATCH`, and
+    toggle chips in the track header and the list's Edit mode. The
+    owner's databases are backed up in `data/local/backup-schema4/`; the
+    upgrade runs on first use and was rehearsed on a copy (all tracks and
+    efforts kept).
 -   **12.2 Season and grouping:**
     -   season from the start date (meteorological: winter = December to
         February), by hemisphere of the start (computed inside, never

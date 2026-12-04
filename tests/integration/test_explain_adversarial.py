@@ -86,7 +86,7 @@ def _summary(total: float, unmatched: float, types: dict[str, float]) -> dict[st
 # A path report as alpha.report.path_report builds it (ADR-025); hand-made so
 # the attacks do not need OSM files.
 PATHS_REPORT: dict[str, Any] = {
-    "format_version": "20",
+    "format_version": "21",
     "track": {"id": 2, "source_filename": "x.gpx", "planned_track_id": None},
     "provenance": "as mapped",
     "source": {
@@ -125,7 +125,7 @@ def _row(key: str, a_m: float, b_m: float) -> dict[str, Any]:
 
 # The path comparison as alpha.report.path_comparison_report builds it.
 CMP_PATHS: dict[str, Any] = {
-    "format_version": "20",
+    "format_version": "21",
     "a": {"id": 1, "source_filename": "a.gpx", "planned_track_id": None},
     "b": {"id": 2, "source_filename": "b.gpx", "planned_track_id": None},
     "provenance": "as mapped",
