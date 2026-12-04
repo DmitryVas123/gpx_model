@@ -11,6 +11,7 @@ from alpha.persistence.repository import (
     SourceFileRecord,
     TerrainSlopeRecord,
     TrackRecord,
+    WeatherRecord,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "SourceFileRecord",
     "TerrainSlopeRecord",
     "TrackRecord",
+    "WeatherRecord",
 ]

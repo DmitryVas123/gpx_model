@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `20`, schema `4`.
+Current versions: algorithm `0.3.0`, report format `23`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -159,6 +159,34 @@ class QualityWarning:
 Effort is a property of a stored activity, not of the GPX. It lives in
 the `track_annotations` table (§10) and on `TrackRecord.effort`, not on
 `Track`.
+
+Conditions and equipment (Phase 12, ADR-028) are the same kind of
+annotation, several per activity, from fixed lists:
+
+``` python
+class Condition(StrEnum):   # dry, wet, mud, snow, ice, hot, cold, windy
+class Equipment(StrEnum):   # poles, heavy_boots, trail_shoes,
+                            # traction (microspikes or crampons), winter_gear
+```
+
+They live in `track_tags` (§10) and on `TrackRecord.conditions` /
+`TrackRecord.equipment` (tuples in the order of the lists). An edit with a
+list replaces that category (an empty list clears it); without the field
+it stays. Only activities take them. They describe the activity; ALPHA
+does not judge them and does not use them in any model yet.
+
+The **season** of a dated track is calculated, not noted:
+
+``` python
+class Season(StrEnum):      # winter, spring, summer, autumn
+def season_of(started_at_utc: datetime, southern: bool) -> Season
+```
+
+Meteorological seasons in whole months: winter is December to February
+in the northern hemisphere and June to August in the southern one. The
+month is the UTC month of `started_at_utc`; the hemisphere is the sign of
+the first point's latitude, read by the repository and never output.
+`TrackRecord.season` is `None` without a start time.
 
 Kind and elevation-source heuristics (always overridable by the user and
 recorded as `HEURISTIC`):
@@ -477,7 +505,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"20"`).
+(currently `"23"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -538,6 +566,12 @@ Format history:
     the bin has no elevation, and for the whole track without elevation or
     without the requested DEM series. For the page's track list; no
     coordinates.
+-   21 added `conditions` and `equipment` to track records (lists of
+    values, possibly empty; ADR-028).
+-   22 added `season` to track records (null when undated) and `season`,
+    `conditions`, `equipment` to the progress report's activities.
+-   23 added the weather report (`alpha weather --json`,
+    `GET`/`POST /tracks/{id}/weather`; ADR-029).
 
 The report itself contains:
 
@@ -904,7 +938,10 @@ are not part of `params_hash`. The baseline is fitted with the same
     -   for `comparison`, the entry points add the path comparison
         (`alpha paths A B --json`) under `paths` when OSM data exists
         (`report.comparison_explanation_input`), otherwise `paths` is
-        null.
+        null;
+    -   for `track` and `comparison`, the entry points add `context`
+        (`report.context_report`: `season`, `conditions`, `equipment`;
+        for a comparison under `a` and `b`; Phase 12).
 -   Track facts (`alpha show ID --json`): `track.id` (text), `route.distance`,
     `route.ascent`, `route.descent`, `track.lowest`, `track.highest`; for
     an activity `track.elapsed`, `track.moving`, `track.stopped`,
@@ -913,7 +950,14 @@ are not part of `params_hash`. The baseline is fitted with the same
     (steeper than 25 %); `climb.count` and the largest climb's
     `climb.from`, `climb.to`, `climb.gain`, `climb.mean`, `climb.max`.
     The GPX name is never a fact. Caveats: the elevation series and the
-    analysis warnings, verbatim.
+    analysis warnings, verbatim, and for an activity with a season or
+    notes a context caveat ("Context: summer (meteorological season of the
+    start date); conditions wet, mud; equipment poles. ...").
+-   Season and notes are never facts and never reach a model: only a
+    caveat names them, with fixed words for the fixed values
+    (`SEASON_WORDS`, `CONDITION_WORDS`, `EQUIPMENT_WORDS`); other values
+    are left out. The content guard rejects season, condition, and
+    equipment words in a model's text unless the reworded draft has them.
 -   Path facts (§5.9): `paths.total`, `paths.matched`, `paths.unmatched`
     with `paths.limit`, `paths.not_covered`, `type.<category>`,
     `surface.<group>`, and the longest climb's `climb.from`, `climb.to`,
@@ -924,8 +968,10 @@ are not part of `params_hash`. The baseline is fitted with the same
     descent, highest point, moving time, largest gradient-band
     difference, steepest climb), `diff.*` (absolute difference) with
     `dir.*` (`longer`/`shorter`, `more`/`less`, `higher`/`lower`), and
-    the track IDs as text. The report's `notes` become caveats. Each value
-    is written after its letter ("B 554 m, A 1192 m").
+    the track IDs as text. The report's `notes` become caveats, and with a
+    season or notes on either track a context caveat for B and A that says
+    ALPHA does not use them. Each value is written after its letter
+    ("B 554 m, A 1192 m").
     -   With `paths`: `a.paths.on_ways` / `b.paths.on_ways`, and
         `a.type.<category>`, `b.type.<category>`, `a.surface.<group>`,
         `b.surface.<group>` as shares of each track's whole length, each
@@ -1022,7 +1068,9 @@ class ProgressParams:             # not part of AnalysisParams or its hash
         speeds / recorded moving time; null without moving time or
         elevation;
     -   `route` = the linked plan's ID, else the activity's own (the
-        route group of ADR-016); `in_fit` = used by model 1.
+        route group of ADR-016); `in_fit` = used by model 1;
+    -   `season`, `conditions`, `equipment` as on the track record, for
+        colouring and highlighting on the page (descriptive only).
 -   Months and years: calendar month or year of the start in UTC; sums
     of known values with `ascent_known` / `moving_known` counts; null if
     none is known.
@@ -1039,6 +1087,42 @@ class ProgressParams:             # not part of AnalysisParams or its hash
     `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
     `left_out[]` with reasons, and `notes`. No trend is stated.
+
+### 7.10 Weather of a past activity (Phase 12.3, ADR-029)
+
+``` python
+GRID_DEG = 0.1                    # the location sent is snapped to this grid
+def coarse_location(lat_deg, lon_deg, grid_deg=GRID_DEG) -> tuple[float, float]
+
+@dataclass(frozen=True)
+class HourlyWeather:              # from the archive; None where it has none
+    time_utc_s: tuple[int, ...]   # hour t, UTC
+    temperature_c: tuple[float | None, ...]      # instant at t, 2 m
+    precipitation_mm: tuple[float | None, ...]   # sum over (t - 1 h, t]
+    snowfall_cm: tuple[float | None, ...]        # sum over (t - 1 h, t]
+    wind_speed_m_s: tuple[float | None, ...]     # instant, 10 m
+    wind_gusts_m_s: tuple[float | None, ...]
+
+def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
+```
+
+-   Location sent: the centre of the track's bounding box, snapped to
+    the 0.1 degree grid; dates: the UTC dates of the first and last
+    timestamp. Only activities with timestamps.
+-   Window: instant values at the hours from the one at or before the
+    start to the one at or after the end; sums over the hours whose
+    preceding hour overlaps the activity.
+-   `WeatherSummary`: `hours`, `temperature_min_c` / `_max_c` / `_mean_c`,
+    `precipitation_mm`, `wet_hours` (at least 0.1 mm), `snowfall_cm`,
+    `wind_max_m_s`, `gusts_max_m_s`. A value is null when any hour it
+    needs is missing, never zero.
+-   JSON (`alpha weather ID --json`, `GET`/`POST /tracks/{id}/weather`):
+    `format_version`, `track`, `request` (`host`, `first_date`,
+    `last_date`, `grid_deg`), `stored`, `source` (`name`, `model`,
+    `attribution`, `url`, `licence_url`, `retrieved_at_utc`,
+    `cell_elevation_m`), `provenance` (`estimated`), `summary`,
+    `hourly[]` (the window with an hour on each side), and `notes`. No
+    coordinates.
 
 ## 8. Data quality
 
@@ -1118,7 +1202,7 @@ Used consistently in code, API, and UI (matching PROJECT_VISION.md):
 
 ## 10. Persistence (SQLite, MVP; ADR-002)
 
-Implemented in `alpha.persistence.schema` (schema version 4; additive
+Implemented in `alpha.persistence.schema` (schema version 6; additive
 upgrades from older versions run automatically). The data
 directory of a profile (default `data/local/`, git-ignored; §7.8) holds
 `alpha.db` and `files/<sha256>.gpx`, an unmodified copy of every imported
@@ -1133,11 +1217,14 @@ source_files 1 ── * tracks 1 ── * track_points
                     tracks 1 ── * dem_profiles        (one per dataset)
                     tracks 1 ── * terrain_slopes      (one per dataset)
                     tracks 1 ── 0..1 track_annotations
+                    tracks 1 ── * track_tags          (conditions, equipment)
+                    tracks 1 ── 0..1 track_weather    (archive lookup, ADR-029)
                     tracks (activity) * ── 0..1 tracks (planned)   via planned_track_id
 ```
 
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
-`terrain_slopes`; 4 added `track_annotations`. Each upgrade only adds
+`terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`; 6
+added `track_weather`. Each upgrade only adds
 tables and runs automatically on first use (ADR-002).
 
 ### `source_files`
@@ -1211,6 +1298,22 @@ user edits the track's kind or elevation source.
     `hard` | null), `updated_at_utc`
 -   User annotations that the GPX does not contain; set only by
     `alpha edit` / `PATCH`, never inferred.
+
+### `track_tags` (schema 5; ADR-028)
+
+-   Primary key `track_id` (cascade), `category` (`condition` |
+    `equipment`), `tag` (a value of `Condition` / `Equipment`);
+    `updated_at_utc`.
+-   One row per noted value; set only by `alpha edit --conditions /
+    --equipment` or `PATCH /tracks/{id}`, never inferred.
+
+### `track_weather` (schema 6; ADR-029)
+
+-   Primary key `track_id` (cascade); `source` (`open-meteo`), `model`
+    (`best_match`), `grid_deg`, `cell_elevation_m`, `attribution`,
+    `hourly_json` (the `HourlyWeather` columns), `retrieved_at_utc`.
+-   Written only by `alpha weather ID --yes` or `POST
+    /tracks/{id}/weather`. The location that was sent is not stored.
 
 DEM tiles themselves are cached as files in `<data dir>/dem/<dataset>/`
 with a JSON sidecar (bounds, retrieval time). Local tiles (`BY_DGM1`) are

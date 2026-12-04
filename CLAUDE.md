@@ -82,13 +82,16 @@ in MVP_ROADMAP.md.
     output, log, explanation, or prompt.
 -   rasterio only in `alpha.dem`; pmtiles only in `alpha.basemap`;
     osmium only in `alpha.osm`. Network access only in `alpha.dem`,
-    `alpha.llm`, `alpha.basemap`, and `alpha.osm`, and only on explicit
-    user request:
+    `alpha.llm`, `alpha.basemap`, `alpha.osm`, and `alpha.weather`, and
+    only on explicit user request:
     -   `alpha enrich`, or `POST /tracks/{id}/dem` after a confirmation on
         the page;
     -   `alpha get-tiles --yes`;
     -   `alpha get-map --yes` (plans offline without `--yes`);
     -   `alpha get-osm --yes` (plans offline without `--yes`);
+    -   `alpha weather ID --yes`, or `POST /tracks/{id}/weather` after a
+        confirmation on the page (sends a location on a 0.1° grid and
+        dates, never the track; ADR-029);
     -   `alpha explain --llm`, or "Reword" on the page.
 -   `alpha.llm` talks only to an Ollama server on a loopback address.
     Model text is shown only after `alpha.explain` validated it against

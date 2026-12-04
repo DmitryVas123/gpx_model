@@ -109,6 +109,9 @@ def progress(
                     speed_factor=factor,
                     in_fit=record.id in in_fit,
                     climbs=climb_rates(analysis.profile, analysis.climbs),
+                    season=record.season,
+                    conditions=record.conditions,
+                    equipment=record.equipment,
                 )
             )
     points.sort(

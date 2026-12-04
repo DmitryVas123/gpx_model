@@ -22,7 +22,18 @@ from alpha.domain.analysis import Analysis, AnalysisParams, TrackSummary
 from alpha.domain.climbs import ClimbSection, Direction
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityParams, QualityWarning, WarningCode
-from alpha.domain.track import Effort, ElevationSource, Inference, Track, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    Inference,
+    Season,
+    Track,
+    TrackKind,
+    season_of,
+)
+from alpha.domain.weather import HourlyWeather
 from alpha.persistence.schema import (
     ADDITIVE_UPGRADES,
     SCHEMA_VERSION,
@@ -37,6 +48,8 @@ from alpha.persistence.schema import (
     TrackAnnotationRow,
     TrackPointRow,
     TrackRow,
+    TrackTagRow,
+    TrackWeatherRow,
 )
 
 
@@ -101,6 +114,26 @@ class TrackRecord:
     imported_at_utc: datetime
     read_warnings: tuple[QualityWarning, ...]
     effort: Effort | None = None  # user annotation (ADR-018)
+    # User annotations (Phase 12), in the order of their lists.
+    conditions: tuple[Condition, ...] = ()
+    equipment: tuple[Equipment, ...] = ()
+    # Meteorological season of the start (Phase 12): from the start time and
+    # the hemisphere of the first point, which is not kept on the record.
+    season: Season | None = None
+
+
+@dataclass(frozen=True)
+class WeatherRecord:
+    """Stored hourly weather of an activity (ADR-029)."""
+
+    track_id: int
+    source: str
+    model: str
+    grid_deg: float
+    cell_elevation_m: float | None
+    attribution: str
+    hourly: HourlyWeather
+    retrieved_at_utc: datetime
 
 
 @dataclass(frozen=True)
@@ -348,13 +381,67 @@ class Repository:
 
     def list_tracks(self) -> list[TrackRecord]:
         rows = self.session.execute(self._track_query().order_by(TrackRow.id)).all()
-        return [self._track_record(t, s, a) for t, s, a in rows]
+        tags = self._tags()
+        southern = self._southern_starts([t.id for t, _, _ in rows])
+        return [
+            self._track_record(t, s, a, tags.get(t.id, {}), t.id in southern)
+            for t, s, a in rows
+        ]
 
     def get_track(self, track_id: int) -> TrackRecord | None:
         row = self.session.execute(
             self._track_query().where(TrackRow.id == track_id)
         ).one_or_none()
-        return None if row is None else self._track_record(row[0], row[1], row[2])
+        if row is None:
+            return None
+        return self._track_record(
+            row[0],
+            row[1],
+            row[2],
+            self._tags(track_id).get(track_id, {}),
+            track_id in self._southern_starts([track_id]),
+        )
+
+    def _southern_starts(self, track_ids: Sequence[int]) -> set[int]:
+        """Tracks whose first point lies south of the equator (for the season
+        only; the latitude itself does not leave this method)."""
+        out: set[int] = set()
+        for start in range(0, len(track_ids), 500):
+            chunk = list(track_ids[start : start + 500])
+            rows = self.session.execute(
+                select(TrackPointRow.track_id).where(
+                    TrackPointRow.track_id.in_(chunk),
+                    TrackPointRow.idx == 0,
+                    TrackPointRow.lat_deg < 0,
+                )
+            )
+            out.update(tid for (tid,) in rows)
+        return out
+
+    def _tags(self, track_id: int | None = None) -> dict[int, dict[str, set[str]]]:
+        """track id -> category -> tags."""
+        query = select(TrackTagRow.track_id, TrackTagRow.category, TrackTagRow.tag)
+        if track_id is not None:
+            query = query.where(TrackTagRow.track_id == track_id)
+        out: dict[int, dict[str, set[str]]] = {}
+        for tid, category, tag in self.session.execute(query):
+            out.setdefault(tid, {}).setdefault(category, set()).add(tag)
+        return out
+
+    def _set_tags(self, track_id: int, category: str, tags: Sequence[str]) -> None:
+        """Replace the track's tags of one category."""
+        self.session.execute(
+            delete(TrackTagRow).where(
+                TrackTagRow.track_id == track_id, TrackTagRow.category == category
+            )
+        )
+        now = _now()
+        for tag in dict.fromkeys(tags):
+            self.session.add(
+                TrackTagRow(
+                    track_id=track_id, category=category, tag=tag, updated_at_utc=now
+                )
+            )
 
     def load_track(self, track_id: int) -> Track:
         row = self.session.get(TrackRow, track_id)
@@ -397,10 +484,18 @@ class Repository:
         clear_planned_track: bool = False,
         effort: Effort | None = None,
         clear_effort: bool = False,
+        conditions: Sequence[Condition] | None = None,
+        equipment: Sequence[Equipment] | None = None,
     ) -> None:
+        """``conditions`` / ``equipment``: None keeps them, a sequence (also an
+        empty one) replaces them."""
         row = self.session.get(TrackRow, track_id)
         if row is None:
             raise KeyError(track_id)
+        if conditions is not None:
+            self._set_tags(track_id, "condition", [str(c) for c in conditions])
+        if equipment is not None:
+            self._set_tags(track_id, "equipment", [str(e) for e in equipment])
         if effort is not None or clear_effort:
             note = self.session.get(TrackAnnotationRow, track_id)
             if note is None:
@@ -599,6 +694,46 @@ class Repository:
             )
         )
 
+    def save_weather(self, record: WeatherRecord) -> None:
+        """Insert or replace the track's weather."""
+        self.session.execute(
+            delete(TrackWeatherRow).where(TrackWeatherRow.track_id == record.track_id)
+        )
+        h = record.hourly
+        self.session.add(
+            TrackWeatherRow(
+                track_id=record.track_id,
+                source=record.source,
+                model=record.model,
+                grid_deg=record.grid_deg,
+                cell_elevation_m=record.cell_elevation_m,
+                attribution=record.attribution,
+                hourly_json=json.dumps(
+                    {f.name: list(getattr(h, f.name)) for f in fields(h)}
+                ),
+                retrieved_at_utc=record.retrieved_at_utc.astimezone(UTC).replace(
+                    tzinfo=None
+                ),
+            )
+        )
+
+    def get_weather(self, track_id: int) -> WeatherRecord | None:
+        row = self.session.get(TrackWeatherRow, track_id)
+        if row is None:
+            return None
+        data = json.loads(row.hourly_json)
+        hourly = HourlyWeather(**{k: tuple(v) for k, v in data.items()})
+        return WeatherRecord(
+            track_id=row.track_id,
+            source=row.source,
+            model=row.model,
+            grid_deg=row.grid_deg,
+            cell_elevation_m=row.cell_elevation_m,
+            attribution=row.attribution,
+            hourly=hourly,
+            retrieved_at_utc=row.retrieved_at_utc.replace(tzinfo=UTC),
+        )
+
     def save_dem_profile(self, profile: DemProfileRecord) -> None:
         """Insert or replace the profile for (track, dataset)."""
         self.session.execute(
@@ -651,8 +786,13 @@ class Repository:
 
     @staticmethod
     def _track_record(
-        row: TrackRow, source: SourceFileRow, note: TrackAnnotationRow | None
+        row: TrackRow,
+        source: SourceFileRow,
+        note: TrackAnnotationRow | None,
+        tags: dict[str, set[str]],
+        southern: bool,
     ) -> TrackRecord:
+        started = _as_utc(row.started_at_utc)
         return TrackRecord(
             id=row.id,
             source_file_id=row.source_file_id,
@@ -669,10 +809,17 @@ class Repository:
             point_count=row.point_count,
             has_elevation=row.has_elevation,
             has_timestamps=row.has_timestamps,
-            started_at_utc=_as_utc(row.started_at_utc),
+            started_at_utc=started,
             imported_at_utc=source.imported_at_utc.replace(tzinfo=UTC),
             read_warnings=warnings_from_json(row.read_warnings_json),
             effort=Effort(note.effort) if note is not None and note.effort else None,
+            conditions=tuple(
+                c for c in Condition if c.value in tags.get("condition", ())
+            ),
+            equipment=tuple(
+                e for e in Equipment if e.value in tags.get("equipment", ())
+            ),
+            season=None if started is None else season_of(started, southern),
         )
 
     @staticmethod

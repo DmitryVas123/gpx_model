@@ -4,6 +4,7 @@
 
 import { api, state } from "./api.js";
 import { el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
+import { CONDITIONS, EQUIPMENT, SEASONS, contextText, seasonColour } from "./context.js";
 import { t } from "./i18n.js";
 
 const EFFORT_COLOURS = { easy: "--e-easy", normal: "--e-normal", hard: "--e-hard" };
@@ -12,7 +13,9 @@ const BEST_LABELS = {
   longest: "Longest", most_ascent: "Most ascent", highest: "Highest point",
   longest_moving: "Longest moving time", fastest_climb: "Fastest climb",
 };
-const view = { effort: "normal", volume: "distance" }; // kept while the page is open
+// Kept while the page is open. colour: effort | season; only: "" or "season:winter",
+// "conditions:wet", "equipment:poles" (Phase 12.2).
+const view = { effort: "normal", volume: "distance", colour: "effort", only: "" };
 
 export async function renderProgress(container) {
   const page = el("div", { class: "page" });
@@ -42,7 +45,7 @@ export async function renderProgress(container) {
     r.years?.length ? el("h3", {}, t("Year in numbers") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
     r.years?.length ? years(r.years) : null,
     el("h3", {}, t("Speed factor by date") + " ", el("span", { class: "tag observed" }, t("observed"))),
-    speedChart(r),
+    speedSection(r),
     el("h3", {}, t("Personal bests") + " ", el("span", { class: "tag observed" }, t("observed"))),
     bests(r),
     volume(r),
@@ -75,6 +78,39 @@ function niceStep(range) {
   for (const s of [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2]) if (range / s <= 6) return s;
   return 5;
 }
+
+// Colour by effort or season; highlight one season, condition, or equipment
+// (the others stay as faint dots, so the picture keeps its scale).
+function speedSection(r) {
+  const colour = el("select", { "aria-label": t("Colour by") },
+    el("option", { value: "effort" }, t("effort")), el("option", { value: "season" }, t("season")));
+  colour.value = view.colour;
+  const group = (title, field, options) => el("optgroup", { label: t(title) },
+    ...options.map(([value, label]) => el("option", { value: `${field}:${value}` }, t(label))));
+  const only = el("select", { "aria-label": t("Highlight") },
+    el("option", { value: "" }, t("all activities")),
+    group("Season", "season", SEASONS), group("Conditions", "conditions", CONDITIONS),
+    group("Equipment", "equipment", EQUIPMENT));
+  only.value = view.only;
+  const chart = el("div", {});
+  const draw = () => {
+    view.colour = colour.value; view.only = only.value;
+    chart.replaceChildren(speedChart(r));
+  };
+  colour.addEventListener("change", draw);
+  only.addEventListener("change", draw);
+  draw();
+  return el("div", {}, el("div", { class: "chart-tools" },
+    el("label", {}, t("Colour by") + " ", colour), el("label", {}, t("Highlight") + " ", only)), chart);
+}
+
+function matches(a) {
+  if (!view.only) return true;
+  const [field, value] = view.only.split(":");
+  return field === "season" ? a.season === value : (a[field] || []).includes(value);
+}
+
+const dotColour = (a) => (view.colour === "season" ? seasonColour(a.season) : effortColour(a.effort));
 
 function speedChart(r) {
   const points = r.activities.filter((a) => a.started_at_utc && a.speed_factor != null);
@@ -131,17 +167,26 @@ function speedChart(r) {
   const din = svgEl("text", { x: W - R - 4, y: y(1) - 5, "text-anchor": "end" });
   din.textContent = t("DIN standard hiker (x1.00)"); svg.append(din);
 
-  for (const a of points) {
-    const colour = effortColour(a.effort);
+  // Faint (not highlighted) dots first, so the highlighted ones stay on top.
+  const shown = points.filter(matches);
+  for (const a of [...points.filter((p) => !matches(p)), ...shown]) {
+    const colour = dotColour(a);
     const link = svgEl("a", { href: `#/track/${a.track_id}/overview` });
     const dot = svgEl("circle", { cx: x(Date.parse(a.started_at_utc)), cy: y(a.speed_factor), r: 6,
-      fill: a.in_fit ? colour : "var(--panel)", stroke: colour, "stroke-width": "2" });
+      fill: a.in_fit ? colour : "var(--panel)", stroke: colour, "stroke-width": "2",
+      opacity: matches(a) ? "1" : "0.18" });
     const title = svgEl("title");
+    const context = contextText(a);
     title.textContent = `#${a.track_id} ${a.name || t("(unnamed)")}, ${a.started_at_utc.slice(0, 10)}: `
-      + `x${num(a.speed_factor, 2)} (${t(a.effort || "not stated")}${a.in_fit ? ", " + t("in the fit") : ""})`;
+      + `x${num(a.speed_factor, 2)} (${t(a.effort || "not stated")}${a.in_fit ? ", " + t("in the fit") : ""})`
+      + (context ? ` · ${context}` : "");
     dot.append(title); link.append(dot); svg.append(link);
   }
   box.append(svg, legend(r));
+  if (view.only) {
+    box.append(el("p", { class: "muted" }, t("Highlighted: {n} of {m} plotted activities.",
+      { n: shown.length, m: points.length })));
+  }
   if (missing.length) {
     box.append(el("p", { class: "muted" }, t("Not plotted (no date, moving time, or elevation): ")
       + missing.map((a) => `#${a.track_id}`).join(", ")));
@@ -163,8 +208,11 @@ function monthStarts(t0, t1) {
 
 function legend(r) {
   const fit = r.fitted;
-  const items = ["easy", "normal", "hard", null].map((e) => el("span", {},
-    el("span", { class: "swatch", style: `background: ${effortColour(e)}; border-radius: 50%` }), t(e || "not stated")));
+  const keys = view.colour === "season" ? [...SEASONS.map(([s]) => s), null] : ["easy", "normal", "hard", null];
+  const paint = view.colour === "season" ? seasonColour : effortColour;
+  const items = keys.map((k) => el("span", {},
+    el("span", { class: "swatch", style: `background: ${paint(k)}; border-radius: 50%` }),
+    t(k || (view.colour === "season" ? "undated" : "not stated"))));
   items.push(el("span", {}, t("filled = used by the fitted model")));
   const band = fit.single_activity_interval_95;
   const text = fit.speed_multiplier != null && band
@@ -269,14 +317,16 @@ function repeated(r) {
     return el("p", { class: "muted" }, t("None yet. Link activities to the planned route they followed "
       + "(Followed plan, in a track's header) to see them side by side here."));
   }
+  const byId = new Map(r.activities.map((a) => [a.track_id, a]));
   return el("div", {}, ...r.repeated_routes.map((route) => el("div", {},
     el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, t("Route #{id}", { id: route.route })),
       " · ", t("{n} activities", { n: route.activities.length })),
     el("div", { class: "scroll" }, table(
-      [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Speed factor"), true]],
+      [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Speed factor"), true], [t("Notes")]],
       route.activities.map((a) => el("tr", {},
         el("td", {}, el("a", { href: `#/track/${a.track_id}/overview` }, `#${a.track_id} ${a.name || t("(unnamed)")}`)),
         el("td", {}, a.started_at_utc ? a.started_at_utc.slice(0, 10) : t("undated")),
         el("td", { class: "num" }, hm(a.moving_time_s)),
-        el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2)))))))));
+        el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2)),
+        el("td", { class: "muted" }, contextText(byId.get(a.track_id) || {}) || "–"))))))));
 }

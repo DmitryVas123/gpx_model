@@ -17,9 +17,11 @@ from alpha.application.tracks import (
     InvalidEditError,
     TrackNotFoundError,
 )
+from alpha.application.weather import WeatherNotPossibleError
 from alpha.dem import DemDownloadError, DemUnavailableError
 from alpha.domain.scenarios import ScenarioInputError
 from alpha.gpx.reader import GpxReadError, ReadErrorCode
+from alpha.weather import WeatherDownloadError
 
 # Documented on every route that can fail with them (OpenAPI).
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -82,6 +84,8 @@ _MAPPED: tuple[tuple[type[Exception], int, str], ...] = (
     (ScenarioInputError, 422, "SCENARIO_INPUT"),
     (DemDownloadError, 502, "DEM_DOWNLOAD_FAILED"),  # the API key is already redacted
     (DemUnavailableError, 503, "DEM_UNAVAILABLE"),
+    (WeatherNotPossibleError, 409, "WEATHER_NOT_POSSIBLE"),
+    (WeatherDownloadError, 502, "WEATHER_DOWNLOAD_FAILED"),
 )
 
 

@@ -71,6 +71,81 @@ SYNTHETIC_CAVEAT = (
 )
 
 
+# --- season and the user's notes (Phase 12) ----------------------------------------
+
+# Fixed words for the fixed values of alpha.domain.track (Season, Condition,
+# Equipment). A value not listed here is left out: report text never becomes
+# explanation text. The notes are caveats only, so no model ever sees them.
+SEASON_WORDS = {
+    "winter": "winter",
+    "spring": "spring",
+    "summer": "summer",
+    "autumn": "autumn",
+}
+CONDITION_WORDS = {
+    "dry": "dry",
+    "wet": "wet",
+    "mud": "mud",
+    "snow": "snow",
+    "ice": "ice",
+    "hot": "hot",
+    "cold": "cold",
+    "windy": "windy",
+}
+EQUIPMENT_WORDS = {
+    "poles": "poles",
+    "heavy_boots": "heavy boots",
+    "trail_shoes": "trail shoes",
+    "traction": "microspikes or crampons",
+    "winter_gear": "winter gear",
+}
+
+
+def _context_parts(context: dict[str, Any] | None) -> list[str]:
+    """Parts such as "summer", "conditions wet, mud": known values only."""
+    if not context:
+        return []
+    parts = []
+    season = SEASON_WORDS.get(str(context.get("season")))
+    if season:
+        parts.append(f"{season} (meteorological season of the start date)")
+    for label, words, values in (
+        ("conditions", CONDITION_WORDS, context.get("conditions")),
+        ("equipment", EQUIPMENT_WORDS, context.get("equipment")),
+    ):
+        known = [words[v] for v in values or () if v in words]
+        if known:
+            parts.append(f"{label} {', '.join(known)}")
+    return parts
+
+
+def _context_caveat(context: dict[str, Any] | None) -> Statement | None:
+    parts = _context_parts(context)
+    if not parts:
+        return None
+    noted = len(parts) > 1 or not parts[0].endswith("start date)")
+    return _caveat(
+        f"Context: {'; '.join(parts)}. "
+        + ("The conditions and equipment are your own notes. " if noted else "")
+        + "ALPHA does not use them in the values above."
+    )
+
+
+def _pair_context_caveat(context: dict[str, Any] | None) -> Statement | None:
+    if not context:
+        return None
+    a = _context_parts(context.get("a"))
+    b = _context_parts(context.get("b"))
+    if not a and not b:
+        return None
+    return _caveat(
+        f"Context of B: {'; '.join(b) or 'no notes'}. "
+        f"Context of A: {'; '.join(a) or 'no notes'}. "
+        "ALPHA does not use the season or your notes in this comparison, so a "
+        "difference in them is not reflected in the values above."
+    )
+
+
 # --- scenarios ---------------------------------------------------------------------
 
 
@@ -776,6 +851,8 @@ def comparison(report: dict[str, Any]) -> Draft:
     # ALPHA's own notes: unknown values, different sources, and that the
     # differences describe the tracks only. Shown verbatim, never reworded.
     out += [_caveat(note) for note in report["notes"]]
+    if (noted := _pair_context_caveat(report.get("context"))) is not None:
+        out.append(noted)
     return f, tuple(out)
 
 
@@ -1225,6 +1302,11 @@ def track(report: dict[str, Any]) -> Draft:
         )
     # ALPHA's own warnings about this track, shown verbatim.
     out += [_caveat(w["message"]) for w in report.get("warnings", [])]
+    if (
+        kind == "activity"
+        and (noted := _context_caveat(report.get("context"))) is not None
+    ):
+        out.append(noted)
     return f, tuple(out)
 
 

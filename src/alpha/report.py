@@ -18,6 +18,7 @@ from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime
 from alpha.application.tracks import ProfilePreview, TrackView
+from alpha.application.weather import WeatherView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
     Analysis,
@@ -37,6 +38,9 @@ from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.modelling import Extrapolation, SampleResult, Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
+from alpha.weather import HOST as WEATHER_HOST
+from alpha.weather import LICENCE_URL as WEATHER_LICENCE_URL
+from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 
 # 2: summary gained distance_raw_m; distance_in_stops_m -> distance_while_stopped_m
 # 3: "elevation_series" (recorded or DEM, with provenance and attribution)
@@ -48,7 +52,7 @@ from alpha.persistence import DemProfileRecord, TrackRecord
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "20"
+REPORT_FORMAT_VERSION = "23"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -403,6 +407,9 @@ def record_report(r: TrackRecord) -> dict[str, Any]:
         "has_timestamps": r.has_timestamps,
         "started_at_utc": _iso(r.started_at_utc),
         "effort": None if r.effort is None else str(r.effort),
+        "conditions": [str(c) for c in r.conditions],
+        "equipment": [str(e) for e in r.equipment],
+        "season": None if r.season is None else str(r.season),
         "imported_at_utc": _iso(r.imported_at_utc),
         "read_warnings": [warning_report(w) for w in r.read_warnings],
     }
@@ -854,12 +861,37 @@ def path_comparison_report(
     }
 
 
+def context_report(r: TrackRecord) -> dict[str, Any]:
+    """The season and the user's notes of a track (fixed values only), for
+    explanations (Phase 12)."""
+    return {
+        "season": None if r.season is None else str(r.season),
+        "conditions": [str(c) for c in r.conditions],
+        "equipment": [str(e) for e in r.equipment],
+    }
+
+
 def comparison_explanation_input(
-    comparison: dict[str, Any], paths: dict[str, Any] | None
+    comparison: dict[str, Any],
+    paths: dict[str, Any] | None,
+    records: tuple[TrackRecord, ...] | None = None,
 ) -> dict[str, Any]:
-    """What the comparison explanation reads: the comparison report and, when
-    OSM data exists, the path comparison report under ``paths``."""
-    return {**comparison, "paths": paths}
+    """What the comparison explanation reads: the comparison report, when
+    OSM data exists the path comparison report under ``paths``, and the
+    season and notes of A and B under ``context``."""
+    out = {**comparison, "paths": paths}
+    if records is not None:
+        out["context"] = {
+            "a": context_report(records[0]),
+            "b": context_report(records[1]),
+        }
+    return out
+
+
+def track_explanation_input(view: TrackView) -> dict[str, Any]:
+    """What the track explanation reads: the stored track report and the
+    season and notes under ``context``."""
+    return {**stored_track_report(view), "context": context_report(view.record)}
 
 
 def stored_track_report(view: TrackView) -> dict[str, Any]:
@@ -884,6 +916,9 @@ PROGRESS_NOTES = (
     "Fastest climb: net ascent over the time spent on the climb section, stops "
     "included.",
     "Months are calendar months of the start time in UTC.",
+    "Seasons are meteorological (whole months; winter is December to February "
+    "in the northern hemisphere, June to August in the southern one). "
+    "Conditions and equipment are your own notes; ALPHA does not judge them.",
 )
 
 
@@ -943,6 +978,9 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
                 "max_elevation_m": _round(a.max_elevation_m, 1),
                 "speed_factor": _round(a.speed_factor, 3),
                 "in_fit": a.in_fit,
+                "season": None if a.season is None else str(a.season),
+                "conditions": [str(c) for c in a.conditions],
+                "equipment": [str(e) for e in a.equipment],
             }
             for a in view.points
         ],
@@ -1027,4 +1065,79 @@ def previews_report(
             }
             for pv in previews
         ],
+    }
+
+
+# --- weather of a past activity (Phase 12.3, ADR-029) -------------------------------
+
+WEATHER_NOTES = (
+    "Reanalysis: modelled weather for a grid cell of about 11 km around the "
+    "track, at the cell's own elevation. Weather on the trail can differ, "
+    "most of all in the mountains.",
+    "ALPHA shows the weather of a past activity only. It gives no forecast "
+    "and does not judge conditions; the values are not used in any other "
+    "calculation.",
+)
+
+
+def weather_report(view: WeatherView) -> dict[str, Any]:
+    """Stored weather of an activity, summarised over its time window. No
+    coordinates: the coarse location that was sent is not kept."""
+    r, q, w, s = view.record, view.request, view.stored, view.summary
+    hours: list[dict[str, Any]] = []
+    if w is not None and s is not None:
+        h = w.hourly
+        first = s.start_utc_s - 3600
+        last = s.end_utc_s + 3600
+        hours = [
+            {
+                "time_utc": _iso(datetime.fromtimestamp(t, UTC)),
+                "temperature_c": _round(h.temperature_c[i], 1),
+                "precipitation_mm": _round(h.precipitation_mm[i], 1),
+                "snowfall_cm": _round(h.snowfall_cm[i], 2),
+                "wind_speed_m_s": _round(h.wind_speed_m_s[i], 1),
+                "wind_gusts_m_s": _round(h.wind_gusts_m_s[i], 1),
+            }
+            for i, t in enumerate(h.time_utc_s)
+            if first <= t <= last
+        ]
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+        "request": {
+            "host": WEATHER_HOST,
+            "first_date": q.first_date.isoformat(),
+            "last_date": q.last_date.isoformat(),
+            "grid_deg": q.grid_deg,
+        },
+        "stored": w is not None,
+        "source": None
+        if w is None
+        else {
+            "name": w.source,
+            "model": w.model,
+            "attribution": w.attribution,
+            "url": WEATHER_SOURCE_URL,
+            "licence_url": WEATHER_LICENCE_URL,
+            "retrieved_at_utc": _iso(w.retrieved_at_utc),
+            "cell_elevation_m": _round(w.cell_elevation_m, 0),
+        },
+        "provenance": "estimated",
+        "summary": None
+        if s is None
+        else {
+            "start_utc": _iso(datetime.fromtimestamp(s.start_utc_s, UTC)),
+            "end_utc": _iso(datetime.fromtimestamp(s.end_utc_s, UTC)),
+            "hours": s.hours,
+            "temperature_min_c": _round(s.temperature_min_c, 1),
+            "temperature_max_c": _round(s.temperature_max_c, 1),
+            "temperature_mean_c": _round(s.temperature_mean_c, 1),
+            "precipitation_mm": _round(s.precipitation_mm, 1),
+            "wet_hours": s.wet_hours,
+            "snowfall_cm": _round(s.snowfall_cm, 1),
+            "wind_max_m_s": _round(s.wind_max_m_s, 1),
+            "gusts_max_m_s": _round(s.gusts_max_m_s, 1),
+        },
+        "hourly": hours,
+        "notes": list(WEATHER_NOTES),
     }

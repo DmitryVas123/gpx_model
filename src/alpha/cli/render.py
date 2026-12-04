@@ -16,6 +16,7 @@ from alpha.application.paths import (
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ScenarioView
 from alpha.application.tracks import TrackComparison, TrackListItem
+from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
 from alpha.domain.climbs import ClimbSection
@@ -28,6 +29,7 @@ from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
+from alpha.report import WEATHER_NOTES
 
 UNKNOWN = "unknown"
 
@@ -257,7 +259,10 @@ def warnings(items: Sequence[QualityWarning], out: TextIO, indent: str) -> None:
 
 
 def record_line(r: TrackRecord) -> str:
-    effort = f"  [{r.effort} effort]" if r.effort else ""
+    effort = f"  {r.season}" if r.season else ""
+    effort += f"  [{r.effort} effort]" if r.effort else ""
+    noted = [str(c) for c in r.conditions] + [str(e) for e in r.equipment]
+    effort += f"  [{', '.join(noted)}]" if noted else ""
     return (
         f"#{r.id} {r.kind}{_guess(r.kind_inferred_by)}  "
         f'"{r.name or "(unnamed)"}"  from {r.source_filename}{effort}'
@@ -1067,3 +1072,51 @@ def progress(v: ProgressView, out: TextIO) -> None:
         "Fastest climb includes stops on the climb.",
         file=out,
     )
+
+
+def weather(view: WeatherView, *, asked: bool, out: TextIO) -> None:
+    """Stored weather of an activity, or what a lookup would send."""
+    q, s, w = view.request, view.summary, view.stored
+    print(record_line(view.record), file=out)
+    if w is None or s is None:
+        days = (
+            q.first_date.isoformat()
+            if q.first_date == q.last_date
+            else f"{q.first_date.isoformat()} to {q.last_date.isoformat()}"
+        )
+        print(
+            f"No weather stored. A lookup sends a location snapped to a "
+            f"{q.grid_deg:g} degree grid (about 11 km) and the UTC date(s) {days} "
+            "to archive-api.open-meteo.com; never the track.",
+            file=out,
+        )
+        if not asked:
+            print("Nothing contacted yet. Repeat with --yes.", file=out)
+        return
+
+    def value(v: float | None, unit: str, digits: int = 1) -> str:
+        return "unknown" if v is None else f"{v:.{digits}f} {unit}"
+
+    print(
+        f"Weather during the activity ({s.hours} hours, estimated, grid cell "
+        f"about 11 km):",
+        file=out,
+    )
+    print(
+        f"  temperature   {value(s.temperature_min_c, 'C')} to "
+        f"{value(s.temperature_max_c, 'C')} (mean {value(s.temperature_mean_c, 'C')})",
+        file=out,
+    )
+    wet = "" if s.wet_hours is None else f" ({s.wet_hours} hours with >= 0.1 mm)"
+    print(f"  precipitation {value(s.precipitation_mm, 'mm')}{wet}", file=out)
+    print(f"  snowfall      {value(s.snowfall_cm, 'cm')}", file=out)
+    print(
+        f"  wind          up to {value(s.wind_max_m_s, 'm/s')}, gusts up to "
+        f"{value(s.gusts_max_m_s, 'm/s')}",
+        file=out,
+    )
+    if w.cell_elevation_m is not None:
+        print(f"  grid cell elevation {w.cell_elevation_m:.0f} m", file=out)
+    print(f"  {w.attribution}", file=out)
+    for note in WEATHER_NOTES:
+        print(f"  {note}", file=out)

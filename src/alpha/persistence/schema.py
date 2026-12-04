@@ -18,12 +18,14 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 # Bump when tables change. Purely additive changes (new tables only) are
 # migrated automatically; anything else is rejected with an explanation
 # (ADR-002). 2: dem_profiles (ADR-012).
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 6
 # Upgrades that only add tables: version -> tables new in version + 1.
 ADDITIVE_UPGRADES: dict[int, tuple[str, ...]] = {
     1: ("dem_profiles",),
     2: ("terrain_slopes",),
     3: ("track_annotations",),
+    4: ("track_tags",),
+    5: ("track_weather",),
 }
 
 
@@ -216,3 +218,37 @@ class TrackAnnotationRow(Base):
     )
     effort: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_at_utc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TrackTagRow(Base):
+    """Several-valued user annotations of an activity (Phase 12): one row per
+    tag, ``category`` is ``condition`` or ``equipment``. Values come from the
+    fixed lists in ``alpha.domain.track``; never free text."""
+
+    __tablename__ = "track_tags"
+
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    category: Mapped[str] = mapped_column(String, primary_key=True)
+    tag: Mapped[str] = mapped_column(String, primary_key=True)
+    updated_at_utc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TrackWeatherRow(Base):
+    """Hourly weather of an activity from a reanalysis archive (Phase 12.3,
+    ADR-029). Fetched only on request; the coarse location that was sent is
+    not stored."""
+
+    __tablename__ = "track_weather"
+
+    track_id: Mapped[int] = mapped_column(
+        ForeignKey("tracks.id", ondelete="CASCADE"), primary_key=True
+    )
+    source: Mapped[str] = mapped_column(String)  # "open-meteo"
+    model: Mapped[str] = mapped_column(String)  # e.g. "best_match"
+    grid_deg: Mapped[float] = mapped_column(Float)
+    cell_elevation_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    attribution: Mapped[str] = mapped_column(Text)
+    hourly_json: Mapped[str] = mapped_column(Text)
+    retrieved_at_utc: Mapped[datetime] = mapped_column(DateTime)

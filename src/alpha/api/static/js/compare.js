@@ -4,6 +4,7 @@
 import { api, elevationQuery, state } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
 import { mapFailed, mapModule } from "./detail.js";
+import { contextText } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { gradientPairs, metricPairs, profileOverlay } from "./infographics.js";
 import { t } from "./i18n.js";
@@ -65,6 +66,7 @@ async function compare(out, a, b) {
   const numbers = (table) => el("details", {}, el("summary", {}, t("Numbers")), el("div", { class: "scroll" }, table));
   out.replaceChildren(
     el("h3", {}, t("B #{b} against A #{a}", { a: c.a.id, b: c.b.id })),
+    notesOf("A", a), notesOf("B", b),
     metricPairs(c.metrics, METRIC_LABELS) || el("p", { class: "muted" }, t("none")),
     numbers(metrics),
     el("p", { class: "muted" }, t("“Large difference” is a display hint, not a verdict.")),
@@ -83,4 +85,14 @@ async function compare(out, a, b) {
   const [pa, pb] = await profiles;
   overlay.replaceChildren(pa && pb ? profileOverlay(pa, pb) || el("p", { class: "muted" }, t("No elevation: profile unknown."))
     : el("p", { class: "muted" }, t("The profiles could not be loaded.")));
+}
+
+// Date, season, and the user's notes of a compared track (Phase 12.2).
+function notesOf(letter, id) {
+  const r = state.tracks.find((i) => i.record.id === id)?.record;
+  if (!r) return null;
+  const parts = [r.started_at_utc ? r.started_at_utc.slice(0, 10) : null, contextText(r) || null,
+    r.effort ? t("{effort} effort", { effort: t(r.effort) }) : null].filter(Boolean);
+  return el("p", { class: "muted context-line" }, `${letter}: ${trackName(r)}`
+    + (parts.length ? " · " + parts.join(" · ") : ""));
 }

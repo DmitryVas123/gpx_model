@@ -137,7 +137,9 @@ The MVP answers one narrow question:
     gives no advice.
 -   ML prediction trained on personal activity. After the MVP, personal
     speeds are transparent fits with validation, not ML.
--   Weather and avalanche integrations.
+-   Weather and avalanche integrations. (Phase 12 adds only the
+    archived weather of a *past* activity, on request (ADR-029): no
+    forecasts, no avalanche data.)
 -   Live navigation or turn-by-turn guidance.
 -   Automatic route discovery.
 -   Social features or user accounts.

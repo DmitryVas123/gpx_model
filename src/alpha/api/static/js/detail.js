@@ -3,6 +3,7 @@
 import { api, loadTracks, patchTrack, state, trackItem } from "./api.js";
 import { renderDem } from "./dem.js";
 import { button, el, hm, km, metres, metric, seriesNote, showError, trackName } from "./dom.js";
+import { contextPicker, seasonLabel } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
@@ -10,6 +11,7 @@ import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { renderScenarios } from "./scenarios.js";
+import { weatherBlock } from "./weather.js";
 
 export const TABS = [
   ["overview", "Overview"], ["map", "Map & profile"], ["paths", "Paths"],
@@ -113,9 +115,11 @@ function header(record, analysis, refresh) {
     el("div", { class: "row muted meta" },
       el("span", {}, t(analysis.track.kind.value) + (analysis.track.kind.inferred_by === "heuristic" ? t(" (guessed)") : "")),
       date && el("span", {}, date),
+      record.season && el("span", { title: t("Meteorological season of the start") }, seasonLabel(record.season)),
       el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
       ...links),
-    el("div", { class: "row", style: "margin-top:8px" }, ...edits));
+    el("div", { class: "row", style: "margin-top:8px" }, ...edits),
+    record.kind.value === "activity" ? contextPicker(record, save) : null);
 }
 
 function overview(body, item, analysis) {
@@ -132,6 +136,7 @@ function overview(body, item, analysis) {
       metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
     el("p", { class: "muted" }, t("All values calculated from the GPX file; times are unknown for a planned route.")),
     ...pictures(analysis),
+    ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [weatherBlock(item.record)] : []),
     explainBlock(`/tracks/${item.record.id}/explanation`,
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),
     el("h3", {}, t("Warnings")),

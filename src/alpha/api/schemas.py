@@ -10,7 +10,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from alpha.domain.track import Effort, ElevationSource, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    Season,
+    TrackKind,
+)
 
 
 class Strict(BaseModel):
@@ -157,6 +164,11 @@ class TrackRecord(Strict):
     has_timestamps: bool
     started_at_utc: str | None = Field(description="ISO 8601, UTC")
     effort: Effort | None = Field(description="set by the user only (ADR-018)")
+    conditions: list[Condition] = Field(description="noted by the user (Phase 12)")
+    equipment: list[Equipment] = Field(description="noted by the user (Phase 12)")
+    season: Season | None = Field(
+        description="meteorological season of the start, by hemisphere (Phase 12)"
+    )
     imported_at_utc: str | None
     read_warnings: list[Warning]
 
@@ -224,6 +236,12 @@ class TrackEdit(Strict):
         default=None, description="your own judgement of the activity (ADR-018)"
     )
     clear_effort: bool = False
+    conditions: list[Condition] | None = Field(
+        default=None, description="replaces the noted conditions; [] clears them"
+    )
+    equipment: list[Equipment] | None = Field(
+        default=None, description="replaces the noted equipment; [] clears it"
+    )
 
 
 class Deletion(Strict):
@@ -781,6 +799,9 @@ class ProgressActivity(Strict):
         description="observed: DIN 33466 standard moving time / own moving time"
     )
     in_fit: bool
+    season: Season | None
+    conditions: list[Condition]
+    equipment: list[Equipment]
 
 
 class ProgressMonth(Strict):
@@ -854,4 +875,59 @@ class Progress(Strict):
     bests: list[ProgressBest]
     repeated_routes: list[ProgressRoute]
     left_out: list[ProgressLeftOut]
+    notes: list[str]
+
+
+# --- weather (Phase 12.3, ADR-029) ------------------------------------------------
+
+
+class WeatherRequestInfo(Strict):
+    host: str
+    first_date: str = Field(description="UTC date of the activity's start")
+    last_date: str
+    grid_deg: float = Field(description="the location sent is snapped to this grid")
+
+
+class WeatherSource(Strict):
+    name: str
+    model: str
+    attribution: str
+    url: str
+    licence_url: str
+    retrieved_at_utc: str | None
+    cell_elevation_m: float | None
+
+
+class WeatherSummary(Strict):
+    start_utc: str | None
+    end_utc: str | None
+    hours: int
+    temperature_min_c: float | None
+    temperature_max_c: float | None
+    temperature_mean_c: float | None
+    precipitation_mm: float | None
+    wet_hours: int | None
+    snowfall_cm: float | None
+    wind_max_m_s: float | None
+    gusts_max_m_s: float | None
+
+
+class WeatherHour(Strict):
+    time_utc: str | None
+    temperature_c: float | None
+    precipitation_mm: float | None = Field(description="sum of the preceding hour")
+    snowfall_cm: float | None = Field(description="sum of the preceding hour")
+    wind_speed_m_s: float | None
+    wind_gusts_m_s: float | None
+
+
+class Weather(Strict):
+    format_version: str
+    track: StoredRef
+    request: WeatherRequestInfo
+    stored: bool
+    source: WeatherSource | None
+    provenance: Literal["estimated"]
+    summary: WeatherSummary | None
+    hourly: list[WeatherHour]
     notes: list[str]

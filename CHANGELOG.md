@@ -1,0 +1,51 @@
+# Changelog
+
+Versions of the `alpha-gpx` package. The algorithm, report format, and
+database schema have their own versions (DATA_MODEL.md); they are listed
+with each release.
+
+## Unreleased
+
+Phase 12, activity context. Report format `23`, database schema `6`.
+
+-   **Conditions and equipment** (12.1, ADR-028): the user's notes from
+    fixed lists, in `alpha edit`, `PATCH /tracks/{id}`, and as chips on
+    the page. Schema 5 adds the `track_tags` table automatically.
+-   **Season and highlighting** (12.2): the meteorological season of each
+    dated track; Progress colours by effort or season and highlights a
+    season, condition, or equipment; Compare and the list show the notes.
+-   **Notes in explanations:** the track and comparison explanations name
+    the season and notes in a fixed caveat; a model never sees them.
+-   **Weather of a past activity** (12.3, ADR-029): `alpha weather ID
+    --yes` and "Look up weather…" on the page ask the Open-Meteo archive
+    (a location on a 0.1° grid and the dates); schema 6 adds
+    `track_weather` automatically.
+
+## 0.1.0 --- 2026-12-04
+
+The first release: Phases 0--11 of [MVP_ROADMAP.md](MVP_ROADMAP.md).
+Algorithm `0.3.0`, report format `20`, database schema `4`.
+
+-   **Analysis** (Phases 0--2): GPX tracks and routes, quality warnings,
+    distance, ascent, profile bins, time metrics, climb sections, a
+    versioned and parameterised `analyse()`.
+-   **Storage and comparison** (Phase 3): SQLite, original files by hash,
+    cached analyses, `import`, `list`, `show`, `edit`, `delete`,
+    `compare`.
+-   **Duration scenarios** (Phase 4): DIN 33466 with assumptions that carry
+    their source, ranges, and observed times.
+-   **API and page** (Phase 5): FastAPI, a local page, `alpha serve`.
+-   **Terrain** (Phase 6): Copernicus GLO-30 and Bavaria DGM1, analysis on
+    DEM elevation, elevation check, drift warning, terrain slope.
+-   **Personal speeds** (Phase 7): a fitted speed multiplier and
+    flat/vertical factors, validated by route; effort annotations;
+    simulation studies, trend checks, and extrapolation flags.
+-   **Explanations** (Phase 8): templates, optionally reworded by a local
+    Ollama model and validated against the report; English and German.
+-   **Offline map** (Phase 9) and **path type and surface** from
+    OpenStreetMap (Phase 10).
+-   **Page redesign and progress** (Phase 11): list and details with tabs,
+    English and German, a progress view, charts, drag and drop, list
+    editing, small profiles in the list, a light/dark switch.
+-   **Housekeeping:** the test client uses `httpx2`; dependencies are on
+    their current patch versions.

@@ -5,6 +5,7 @@ Each use case owns its transaction. Analyses are cached per
 """
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +22,14 @@ from alpha.domain.comparison import ComparisonResult, compare
 from alpha.domain.geometry import TrackGeometry, track_geometry
 from alpha.domain.profile import profile_preview
 from alpha.domain.reference_elevation import with_elevation
-from alpha.domain.track import Effort, ElevationSource, Track, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    Track,
+    TrackKind,
+)
 from alpha.gpx.reader import PARSER_NAME, PARSER_VERSION, read_gpx
 from alpha.persistence import (
     Database,
@@ -139,6 +147,12 @@ def import_file(
 
 def _records(repo: Repository, track_ids: tuple[int, ...]) -> tuple[TrackRecord, ...]:
     return tuple(require_track(repo, track_id) for track_id in track_ids)
+
+
+def track_records(ws: Workspace, *track_ids: int) -> tuple[TrackRecord, ...]:
+    """Stored metadata of the given tracks, in that order."""
+    with ws.db.transaction() as repo:
+        return _records(repo, track_ids)
 
 
 def require_track(repo: Repository, track_id: int) -> TrackRecord:
@@ -289,9 +303,12 @@ def edit_track(
     clear_planned_track: bool = False,
     effort: Effort | None = None,
     clear_effort: bool = False,
+    conditions: Sequence[Condition] | None = None,
+    equipment: Sequence[Equipment] | None = None,
 ) -> TrackRecord:
-    """Record user corrections and annotations (effort, ADR-018). Values set
-    here are marked ``inferred_by=user``.
+    """Record user corrections and annotations (effort, ADR-018; conditions
+    and equipment, Phase 12: a sequence replaces them, an empty one clears
+    them, None keeps them). Values set here are marked ``inferred_by=user``.
 
     Linking requires this track to be an activity and the target a planned
     route (after applying ``kind``). Cached analyses are dropped when kind or
@@ -329,6 +346,11 @@ def edit_track(
             raise InvalidEditError(
                 f"track {track_id} is '{new_kind}'; effort applies to activities"
             )
+        if (conditions or equipment) and new_kind is not TrackKind.ACTIVITY:
+            raise InvalidEditError(
+                f"track {track_id} is '{new_kind}'; conditions and equipment "
+                "apply to activities"
+            )
         repo.update_track(
             track_id,
             kind=kind,
@@ -337,6 +359,8 @@ def edit_track(
             clear_planned_track=clear_planned_track,
             effort=effort,
             clear_effort=clear_effort,
+            conditions=conditions,
+            equipment=equipment,
         )
         if kind is not None or elevation_source is not None:
             repo.delete_analyses(track_id)

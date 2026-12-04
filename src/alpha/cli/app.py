@@ -46,6 +46,12 @@ from alpha.application.tracks import (
     import_file,
     list_tracks,
     show_track,
+    track_records,
+)
+from alpha.application.weather import (
+    WeatherNotPossibleError,
+    fetch_weather,
+    weather_request,
 )
 from alpha.basemap import ExtractError, latest_build
 from alpha.basemap import ranges as build_ranges
@@ -69,7 +75,7 @@ from alpha.domain.scenarios import (
     ScenarioInputError,
     din_assumptions,
 )
-from alpha.domain.track import Effort, ElevationSource, TrackKind
+from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
 from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter
@@ -93,7 +99,10 @@ from alpha.report import (
     stored_track_ref,
     stored_track_report,
     to_json,
+    track_explanation_input,
+    weather_report,
 )
+from alpha.weather import WeatherDownloadError, fetch_hourly
 
 EXIT_OK = 0
 EXIT_READ_ERROR = 2
@@ -208,6 +217,20 @@ def _parser() -> argparse.ArgumentParser:
         "--effort",
         choices=[*(e.value for e in Effort), "none"],
         help="how hard the activity was, in your judgement (none clears it)",
+    )
+    sub.add_argument(
+        "--conditions",
+        metavar="LIST",
+        help="conditions you noted, comma-separated, from: "
+        + ", ".join(c.value for c in Condition)
+        + " (none clears them)",
+    )
+    sub.add_argument(
+        "--equipment",
+        metavar="LIST",
+        help="equipment you used, comma-separated, from: "
+        + ", ".join(e.value for e in Equipment)
+        + " (none clears it)",
     )
 
     sub = command(
@@ -480,6 +503,22 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("track_id", type=int)
     sub.add_argument("--yes", action="store_true", help="really delete")
+
+    sub = command(
+        "weather",
+        "weather of a past activity from the Open-Meteo archive (asks first)",
+        _weather,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "--yes",
+        action="store_true",
+        help="really look it up (sends a location on a 0.1 degree grid and the dates)",
+    )
+    sub.add_argument(
+        "--refresh", action="store_true", help="look it up again although stored"
+    )
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
     return parser
 
 
@@ -598,6 +637,29 @@ def _with_workspace(
         ws.close()
 
 
+def _weather(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        try:
+            view = weather_request(ws, args.track_id)
+            if args.yes and (view.stored is None or args.refresh):
+                view = fetch_weather(
+                    ws, args.track_id, fetch_hourly, refresh=args.refresh
+                )
+        except WeatherNotPossibleError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_INVALID
+        except WeatherDownloadError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
+        if args.json:
+            out.write(to_json(weather_report(view)))
+        else:
+            render.weather(view, asked=args.yes, out=out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
 def _import(args: argparse.Namespace, out: TextIO) -> int:
     def action(ws: Workspace) -> int:
         status = EXIT_OK
@@ -685,6 +747,23 @@ def _compare(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _tag_list[T: (Condition, Equipment)](
+    value: str | None, kind: type[T]
+) -> list[T] | None:
+    """'wet,mud' -> [wet, mud]; 'none' -> [] (clear); None -> None (keep)."""
+    if value is None:
+        return None
+    if value.strip().lower() == "none":
+        return []
+    allowed = {k.value: k for k in kind}
+    out = []
+    for part in (p.strip().lower() for p in value.split(",")):
+        if part not in allowed:
+            raise ValueError(f"'{part}' is not one of: {', '.join(allowed)}")
+        out.append(allowed[part])
+    return out
+
+
 def _edit(args: argparse.Namespace, out: TextIO) -> int:
     if not (
         args.kind
@@ -692,8 +771,16 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
         or args.planned_track
         or args.no_planned_track
         or args.effort
+        or args.conditions
+        or args.equipment
     ):
         print("error: nothing to change; see alpha edit --help", file=out)
+        return EXIT_BAD_PARAMS
+    try:
+        conditions = _tag_list(args.conditions, Condition)
+        equipment = _tag_list(args.equipment, Equipment)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
 
     def action(ws: Workspace) -> int:
@@ -710,6 +797,8 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
             clear_planned_track=args.no_planned_track,
             effort=Effort(args.effort) if args.effort not in (None, "none") else None,
             clear_effort=args.effort == "none",
+            conditions=conditions,
+            equipment=equipment,
         )
         link = (
             f", follows plan #{record.planned_track_id}"
@@ -1173,9 +1262,11 @@ def _report_for(
             )
         except OsmDataMissingError:
             paths = None  # explained without path type and surface
-        return comparison_explanation_input(_comparison_json(ws, a, b, params), paths)
+        return comparison_explanation_input(
+            _comparison_json(ws, a, b, params), paths, track_records(ws, a, b)
+        )
     if args.topic == "track":
-        return stored_track_report(show_track(ws, args.track_id, params))
+        return track_explanation_input(show_track(ws, args.track_id, params))
     if args.topic == "paths":
         paths_view = path_view(ws, args.base_dir, args.track_id, params)
         pr = paths_view.record

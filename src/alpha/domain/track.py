@@ -1,6 +1,7 @@
 """Track: one planned route or recorded activity, stored column-wise (ADR-008)."""
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 
 import numpy as np
@@ -121,3 +122,51 @@ class Effort(StrEnum):
     EASY = "easy"
     NORMAL = "normal"
     HARD = "hard"
+
+
+class Condition(StrEnum):
+    """Conditions the user noted for an activity (Phase 12). Never inferred;
+    descriptive context, not a judgement of the route."""
+
+    DRY = "dry"
+    WET = "wet"
+    MUD = "mud"
+    SNOW = "snow"
+    ICE = "ice"
+    HOT = "hot"
+    COLD = "cold"
+    WINDY = "windy"
+
+
+class Equipment(StrEnum):
+    """Equipment the user noted for an activity (Phase 12). Never inferred."""
+
+    POLES = "poles"
+    HEAVY_BOOTS = "heavy_boots"
+    TRAIL_SHOES = "trail_shoes"
+    TRACTION = "traction"  # microspikes or crampons
+    WINTER_GEAR = "winter_gear"
+
+
+class Season(StrEnum):
+    """Meteorological season of an activity's start (Phase 12)."""
+
+    WINTER = "winter"
+    SPRING = "spring"
+    SUMMER = "summer"
+    AUTUMN = "autumn"
+
+
+_NORTHERN_SEASONS = (Season.WINTER, Season.SPRING, Season.SUMMER, Season.AUTUMN)
+
+
+def season_of(started_at_utc: datetime, southern: bool) -> Season:
+    """Meteorological season: whole months, winter = December to February in
+    the northern hemisphere and June to August in the southern one. The month
+    is the UTC month of the start (a start within hours of a month boundary
+    may fall in the neighbouring month locally)."""
+    month = started_at_utc.astimezone(UTC).month
+    index = (month % 12) // 3  # Dec-Feb 0, Mar-May 1, Jun-Aug 2, Sep-Nov 3
+    if southern:
+        index = (index + 2) % 4
+    return _NORTHERN_SEASONS[index]

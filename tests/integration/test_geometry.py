@@ -91,6 +91,8 @@ def test_no_other_response_contains_coordinates(
         "/tracks/1/explanation?topic=scenarios",
         "/comparisons/explanation?a=1&b=2",
         "/baseline/explanation",
+        "/tracks/1/weather",
+        "/progress",
         "/openapi.json",
     ]
     for path in paths:

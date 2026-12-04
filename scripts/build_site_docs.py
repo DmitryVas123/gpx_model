@@ -25,6 +25,7 @@ PAGES = {
     "DATA_MODEL.md": "data-model.md",
     "ARCHITECTURE.md": "architecture.md",
     "MVP_ROADMAP.md": "roadmap.md",
+    "CHANGELOG.md": "changelog.md",
     "CLAUDE.md": "ai-assistants.md",
 }
 LINK = re.compile(r"\]\((?P<target>[^)#\s]+)(?P<anchor>#[^)\s]*)?\)")

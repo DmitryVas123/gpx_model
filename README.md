@@ -109,6 +109,7 @@ alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepes
 alpha scenarios 1 --break-min 30                                 # DIN 33466 standard hiker
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
 alpha edit 2 --effort hard        # your judgement; personal speeds use normal efforts
+alpha edit 2 --conditions wet,mud --equipment poles   # your notes ("none" clears)
 alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
@@ -180,6 +181,22 @@ alpha paths 1 3 [--json]             # the same, track 3 against track 1
 
 Geofabrik learns which regions are downloaded, never your tracks. Parts of
 a track outside the downloaded regions are reported as "not covered".
+
+### Weather of a past activity (optional)
+
+What the weather was during a recorded activity, from the Open-Meteo
+archive (reanalysis for a grid cell of about 11 km; CC BY 4.0). No
+forecasts.
+
+``` bash
+alpha weather 3                      # stored weather, or what a lookup would send
+alpha weather 3 --yes                # look it up: a location on a 0.1° grid and the dates
+alpha weather 3 --yes --refresh      # look it up again
+```
+
+Open-Meteo learns an 11 km cell and the dates, never your track; it keeps
+server logs for 90 days (ADR-029). On the page: "Look up weather…" in an
+activity's overview, after a confirmation.
 
 ### Explanations in plain language
 
