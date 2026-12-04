@@ -46,6 +46,12 @@ from alpha.application.tracks import (
     import_file,
     list_tracks,
     show_track,
+    track_records,
+)
+from alpha.application.weather import (
+    WeatherNotPossibleError,
+    fetch_weather,
+    weather_request,
 )
 from alpha.basemap import ExtractError, latest_build
 from alpha.basemap import ranges as build_ranges
@@ -93,7 +99,10 @@ from alpha.report import (
     stored_track_ref,
     stored_track_report,
     to_json,
+    track_explanation_input,
+    weather_report,
 )
+from alpha.weather import WeatherDownloadError, fetch_hourly
 
 EXIT_OK = 0
 EXIT_READ_ERROR = 2
@@ -494,6 +503,22 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("track_id", type=int)
     sub.add_argument("--yes", action="store_true", help="really delete")
+
+    sub = command(
+        "weather",
+        "weather of a past activity from the Open-Meteo archive (asks first)",
+        _weather,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "--yes",
+        action="store_true",
+        help="really look it up (sends a location on a 0.1 degree grid and the dates)",
+    )
+    sub.add_argument(
+        "--refresh", action="store_true", help="look it up again although stored"
+    )
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
     return parser
 
 
@@ -610,6 +635,29 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _weather(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        try:
+            view = weather_request(ws, args.track_id)
+            if args.yes and (view.stored is None or args.refresh):
+                view = fetch_weather(
+                    ws, args.track_id, fetch_hourly, refresh=args.refresh
+                )
+        except WeatherNotPossibleError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_INVALID
+        except WeatherDownloadError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_UNAVAILABLE
+        if args.json:
+            out.write(to_json(weather_report(view)))
+        else:
+            render.weather(view, asked=args.yes, out=out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _import(args: argparse.Namespace, out: TextIO) -> int:
@@ -1214,9 +1262,11 @@ def _report_for(
             )
         except OsmDataMissingError:
             paths = None  # explained without path type and surface
-        return comparison_explanation_input(_comparison_json(ws, a, b, params), paths)
+        return comparison_explanation_input(
+            _comparison_json(ws, a, b, params), paths, track_records(ws, a, b)
+        )
     if args.topic == "track":
-        return stored_track_report(show_track(ws, args.track_id, params))
+        return track_explanation_input(show_track(ws, args.track_id, params))
     if args.topic == "paths":
         paths_view = path_view(ws, args.base_dir, args.track_id, params)
         pr = paths_view.record

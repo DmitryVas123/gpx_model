@@ -33,6 +33,7 @@ from alpha.domain.track import (
     TrackKind,
     season_of,
 )
+from alpha.domain.weather import HourlyWeather
 from alpha.persistence.schema import (
     ADDITIVE_UPGRADES,
     SCHEMA_VERSION,
@@ -48,6 +49,7 @@ from alpha.persistence.schema import (
     TrackPointRow,
     TrackRow,
     TrackTagRow,
+    TrackWeatherRow,
 )
 
 
@@ -118,6 +120,20 @@ class TrackRecord:
     # Meteorological season of the start (Phase 12): from the start time and
     # the hemisphere of the first point, which is not kept on the record.
     season: Season | None = None
+
+
+@dataclass(frozen=True)
+class WeatherRecord:
+    """Stored hourly weather of an activity (ADR-029)."""
+
+    track_id: int
+    source: str
+    model: str
+    grid_deg: float
+    cell_elevation_m: float | None
+    attribution: str
+    hourly: HourlyWeather
+    retrieved_at_utc: datetime
 
 
 @dataclass(frozen=True)
@@ -676,6 +692,46 @@ class Repository:
                 TerrainSlopeRow.track_id == track_id,
                 TerrainSlopeRow.dataset_id == dataset_id,
             )
+        )
+
+    def save_weather(self, record: WeatherRecord) -> None:
+        """Insert or replace the track's weather."""
+        self.session.execute(
+            delete(TrackWeatherRow).where(TrackWeatherRow.track_id == record.track_id)
+        )
+        h = record.hourly
+        self.session.add(
+            TrackWeatherRow(
+                track_id=record.track_id,
+                source=record.source,
+                model=record.model,
+                grid_deg=record.grid_deg,
+                cell_elevation_m=record.cell_elevation_m,
+                attribution=record.attribution,
+                hourly_json=json.dumps(
+                    {f.name: list(getattr(h, f.name)) for f in fields(h)}
+                ),
+                retrieved_at_utc=record.retrieved_at_utc.astimezone(UTC).replace(
+                    tzinfo=None
+                ),
+            )
+        )
+
+    def get_weather(self, track_id: int) -> WeatherRecord | None:
+        row = self.session.get(TrackWeatherRow, track_id)
+        if row is None:
+            return None
+        data = json.loads(row.hourly_json)
+        hourly = HourlyWeather(**{k: tuple(v) for k, v in data.items()})
+        return WeatherRecord(
+            track_id=row.track_id,
+            source=row.source,
+            model=row.model,
+            grid_deg=row.grid_deg,
+            cell_elevation_m=row.cell_elevation_m,
+            attribution=row.attribution,
+            hourly=hourly,
+            retrieved_at_utc=row.retrieved_at_utc.replace(tzinfo=UTC),
         )
 
     def save_dem_profile(self, profile: DemProfileRecord) -> None:

@@ -108,6 +108,7 @@ gpx_model/
 │   │   └── sampling.py            # bilinear sampling
 │   ├── basemap/                   # tiles.py, extract.py (PMTiles), protomaps.py (ADR-023)
 │   ├── osm/                       # regions.py, geofabrik.py, reader.py (ADR-025)
+│   ├── weather/                   # openmeteo.py: archive lookup on request (ADR-029)
 │   ├── modelling/
 │   │   ├── baseline.py            # model 1: speed multiplier; effort helpers
 │   │   ├── split.py               # model 2: flat and vertical factors

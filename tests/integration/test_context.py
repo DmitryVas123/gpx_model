@@ -101,7 +101,7 @@ def test_version_4_database_gains_the_tag_table(tmp_path: Path) -> None:
     version = connection.execute("select value from meta").fetchone()[0]
     tables = {r[0] for r in connection.execute("select name from sqlite_master")}
     connection.close()
-    assert version == str(SCHEMA_VERSION) == "5" and "track_tags" in tables
+    assert version == str(SCHEMA_VERSION) and "track_tags" in tables
 
     ws = Workspace(tmp_path)
     record = edit_track(ws, track_id, conditions=[Condition.MUD])

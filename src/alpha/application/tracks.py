@@ -149,6 +149,12 @@ def _records(repo: Repository, track_ids: tuple[int, ...]) -> tuple[TrackRecord,
     return tuple(require_track(repo, track_id) for track_id in track_ids)
 
 
+def track_records(ws: Workspace, *track_ids: int) -> tuple[TrackRecord, ...]:
+    """Stored metadata of the given tracks, in that order."""
+    with ws.db.transaction() as repo:
+        return _records(repo, track_ids)
+
+
 def require_track(repo: Repository, track_id: int) -> TrackRecord:
     record = repo.get_track(track_id)
     if record is None:

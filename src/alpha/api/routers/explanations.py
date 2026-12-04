@@ -27,7 +27,7 @@ from alpha.application.paths import (
     path_comparison,
     path_view,
 )
-from alpha.application.tracks import show_track
+from alpha.application.tracks import show_track, track_records
 from alpha.dem import DEFAULT_DATASET
 from alpha.domain.scenarios import din_assumptions
 from alpha.explain import explain
@@ -38,7 +38,7 @@ from alpha.report import (
     path_comparison_report,
     path_report,
     stored_track_ref,
-    stored_track_report,
+    track_explanation_input,
 )
 
 router = APIRouter(tags=["explanations"])
@@ -86,7 +86,7 @@ def track_explanation(
     effort: str = DEFAULT_EFFORT,
 ) -> dict[str, Any]:
     if topic == "track":
-        report = stored_track_report(show_track(ws, track_id, params))
+        report = track_explanation_input(show_track(ws, track_id, params))
     elif topic == "elevation":
         report = stored_elevation_json(ws, track_id, require_dataset(dataset), params)
     elif topic == "paths":
@@ -153,5 +153,8 @@ def comparison_explanation(
         )
     except OsmDataMissingError:
         paths = None  # explained without path type and surface
-    report = comparison_explanation_input(comparison_json(ws, a, b, params), paths)
+    ra, rb = track_records(ws, a, b)
+    report = comparison_explanation_input(
+        comparison_json(ws, a, b, params), paths, (ra, rb)
+    )
     return _explained(context, "comparison", report, llm, language)

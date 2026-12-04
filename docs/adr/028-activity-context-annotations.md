@@ -47,6 +47,12 @@ advice, so context is about what was, never about what to do.
     season, condition, or equipment; Compare and the header show them.
     The hemisphere for the season is read from the first point and never
     output (ADR-022).
+-   In explanations (ADR-020), the season and the notes appear only as a
+    **caveat** of the track and comparison topics, with fixed words, so
+    no model sees them and none can turn them into a cause ("slower
+    because of the mud"). The content guard rejects season, condition,
+    and equipment words in a model's text; the attack category `notes`
+    covers it (0 accepted).
 -   On the page: toggle chips in the track header and in the list's Edit
     mode; every click saves that category.
 -   A future fitted factor (e.g. for wet trails) needs enough activities

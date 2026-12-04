@@ -182,6 +182,22 @@ alpha paths 1 3 [--json]             # the same, track 3 against track 1
 Geofabrik learns which regions are downloaded, never your tracks. Parts of
 a track outside the downloaded regions are reported as "not covered".
 
+### Weather of a past activity (optional)
+
+What the weather was during a recorded activity, from the Open-Meteo
+archive (reanalysis for a grid cell of about 11 km; CC BY 4.0). No
+forecasts.
+
+``` bash
+alpha weather 3                      # stored weather, or what a lookup would send
+alpha weather 3 --yes                # look it up: a location on a 0.1° grid and the dates
+alpha weather 3 --yes --refresh      # look it up again
+```
+
+Open-Meteo learns an 11 km cell and the dates, never your track; it keeps
+server logs for 90 days (ADR-029). On the page: "Look up weather…" in an
+activity's overview, after a confirmation.
+
 ### Explanations in plain language
 
 ``` bash

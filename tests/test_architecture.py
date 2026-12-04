@@ -150,14 +150,14 @@ def test_rasters_only_in_dem_adapter(path: Path) -> None:
         )
 
 
-NETWORK_ADAPTERS = ("dem", "llm", "basemap", "osm")
+NETWORK_ADAPTERS = ("dem", "llm", "basemap", "osm", "weather")
 
 
 @pytest.mark.parametrize("path", _python_files(SRC), ids=lambda p: p.name)
 def test_network_only_in_adapters(path: Path) -> None:
     """Network access only in the opt-in adapters: DEM downloads (ADR-012),
     the local language model (ADR-020), the basemap extract (ADR-023), and
-    OSM region downloads (ADR-025)."""
+    OSM region downloads (ADR-025), and the weather archive (ADR-029)."""
     if any((SRC / a) in path.parents for a in NETWORK_ADAPTERS):
         return
     for module, _ in _imports(path):

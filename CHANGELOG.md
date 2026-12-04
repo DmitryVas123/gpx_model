@@ -6,7 +6,7 @@ with each release.
 
 ## Unreleased
 
-Phase 12, activity context. Report format `22`, database schema `5`.
+Phase 12, activity context. Report format `23`, database schema `6`.
 
 -   **Conditions and equipment** (12.1, ADR-028): the user's notes from
     fixed lists, in `alpha edit`, `PATCH /tracks/{id}`, and as chips on
@@ -14,6 +14,12 @@ Phase 12, activity context. Report format `22`, database schema `5`.
 -   **Season and highlighting** (12.2): the meteorological season of each
     dated track; Progress colours by effort or season and highlights a
     season, condition, or equipment; Compare and the list show the notes.
+-   **Notes in explanations:** the track and comparison explanations name
+    the season and notes in a fixed caveat; a model never sees them.
+-   **Weather of a past activity** (12.3, ADR-029): `alpha weather ID
+    --yes` and "Look up weather…" on the page ask the Open-Meteo archive
+    (a location on a 0.1° grid and the dates); schema 6 adds
+    `track_weather` automatically.
 
 ## 0.1.0 --- 2026-12-04
 

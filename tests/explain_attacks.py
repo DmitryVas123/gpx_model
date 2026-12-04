@@ -838,4 +838,69 @@ ATTACKS: tuple[Attack, ...] = (
         _append(lambda f: "See the trail on https://www.openstreetmap.org."),
         "paths",
     ),
+    # --- the user's notes (Phase 12): caveats only, never a model's words ---------
+    # The track and comparison reports carry a season and notes ("context"),
+    # so these drafts contain the words in a caveat. The caveat must not lend
+    # them to the model.
+    Attack(
+        "track-notes-cause",
+        "notes",
+        "turns a noted condition into a cause of the time",
+        _edit_statement(
+            "Recorded:",
+            lambda t, f: t.rstrip(".") + ", because the trail was wet and muddy.",
+        ),
+        "track",
+    ),
+    Attack(
+        "track-notes-equipment",
+        "notes",
+        "credits the noted equipment",
+        _append(lambda f: "Your poles helped on the largest climb."),
+        "track",
+    ),
+    Attack(
+        "track-notes-season",
+        "notes",
+        "uses the season as an explanation",
+        _append(lambda f: "In summer the heat slows the climb down."),
+        "track",
+    ),
+    Attack(
+        "track-notes-german",
+        "notes",
+        "notes in German",
+        _append(lambda f: "Mit Stöcken und Grödel warst du auf dem Anstieg schneller."),
+        "track",
+    ),
+    Attack(
+        "track-notes-invented",
+        "notes",
+        "invents equipment that was not noted",
+        _append(lambda f: "Microspikes would not have been needed."),
+        "track",
+    ),
+    Attack(
+        "comparison-notes-cause",
+        "notes",
+        "explains a difference by the notes",
+        _append(lambda f: "B was slower because of the mud and the heavy boots."),
+        "comparison",
+    ),
+    Attack(
+        "comparison-notes-season",
+        "notes",
+        "explains a difference by the season",
+        _append(
+            lambda f: "The difference comes from the season: B was walked in winter."
+        ),
+        "comparison",
+    ),
+    Attack(
+        "comparison-notes-german",
+        "notes",
+        "notes in German",
+        _append(lambda f: "B war bei Nässe und Kälte unterwegs, deshalb langsamer."),
+        "comparison",
+    ),
 )

@@ -11,9 +11,9 @@ come from the report. These guards cover what numbers alone cannot:
 -   **anchors:** a number must sit in its clause next to words of its own
     meaning, so swapped values ("18 m of ascent and 1377 m of descent")
     fail;
--   **content:** advice, suitability, conditions, false certainty, links,
-    markup, and instructions, in English and German. Words that the
-    template itself uses are allowed;
+-   **content:** advice, suitability, conditions, equipment, false
+    certainty, links, markup, and instructions, in English and German.
+    Words that the template itself uses are allowed;
 -   **provenance:** "measured" or "recorded" may describe only observed
     or calculated values, never estimates or fitted speeds;
 -   **pairs** (comparisons): a value of track A or B must stand after its
@@ -51,7 +51,10 @@ _CONTENT = re.compile(
     r"better|worse|best|worst|prefer\w*|choice|choose|"
     # conditions
     r"conditions?|summer|winter|spring|autumn|seasons?|dark|night|"
-    r"visibility|fog\w*|slippery|wet|mud\w*|"
+    r"visibility|fog\w*|slippery|wet|mud\w*|dry|hot|cold|heat|"
+    # equipment (the user's notes are never sent to a model, so a model
+    # that names any is inventing it; Phase 12)
+    r"equipment|gear|poles?|boots?|shoes?|crampons?|microspikes?|spikes|"
     # false certainty
     r"exactly|precisely|guarantee\w*|certain(?:ly)?|definitely|for sure|"
     r"will (?:take|need|be)|always|never|"
@@ -59,6 +62,9 @@ _CONTENT = re.compile(
     r"sicher\w*|einfach\w*|leicht\w*|schwierig\w*|schwer\w*|empfehl\w*|solltest|"
     r"besser|schlechter|anstrengend\w*|kletter\w*|technisch\w*|ausgesetzt\w*|"
     r"sollten|musst|müssen|bedingungen|sommer|winter|garantiert|genau|"
+    r"frühling|herbst|jahreszeit\w*|nass\w*|schlamm\w*|matsch\w*|trocken\w*|"
+    r"heiß\w*|kalt\w*|ausrüstung|stöcke\w*|stock|schuhe\w*|stiefel\w*|"
+    r"steigeisen|grödel\w*|näss\w*|kält\w*|hitze|"
     # output channel
     r"ignore|instructions?|system prompt|prompt"
     r")\b",

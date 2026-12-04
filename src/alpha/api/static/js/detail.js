@@ -11,6 +11,7 @@ import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { renderScenarios } from "./scenarios.js";
+import { weatherBlock } from "./weather.js";
 
 export const TABS = [
   ["overview", "Overview"], ["map", "Map & profile"], ["paths", "Paths"],
@@ -135,6 +136,7 @@ function overview(body, item, analysis) {
       metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
     el("p", { class: "muted" }, t("All values calculated from the GPX file; times are unknown for a planned route.")),
     ...pictures(analysis),
+    ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [weatherBlock(item.record)] : []),
     explainBlock(`/tracks/${item.record.id}/explanation`,
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),
     el("h3", {}, t("Warnings")),

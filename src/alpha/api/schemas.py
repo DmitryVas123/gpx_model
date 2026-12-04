@@ -876,3 +876,58 @@ class Progress(Strict):
     repeated_routes: list[ProgressRoute]
     left_out: list[ProgressLeftOut]
     notes: list[str]
+
+
+# --- weather (Phase 12.3, ADR-029) ------------------------------------------------
+
+
+class WeatherRequestInfo(Strict):
+    host: str
+    first_date: str = Field(description="UTC date of the activity's start")
+    last_date: str
+    grid_deg: float = Field(description="the location sent is snapped to this grid")
+
+
+class WeatherSource(Strict):
+    name: str
+    model: str
+    attribution: str
+    url: str
+    licence_url: str
+    retrieved_at_utc: str | None
+    cell_elevation_m: float | None
+
+
+class WeatherSummary(Strict):
+    start_utc: str | None
+    end_utc: str | None
+    hours: int
+    temperature_min_c: float | None
+    temperature_max_c: float | None
+    temperature_mean_c: float | None
+    precipitation_mm: float | None
+    wet_hours: int | None
+    snowfall_cm: float | None
+    wind_max_m_s: float | None
+    gusts_max_m_s: float | None
+
+
+class WeatherHour(Strict):
+    time_utc: str | None
+    temperature_c: float | None
+    precipitation_mm: float | None = Field(description="sum of the preceding hour")
+    snowfall_cm: float | None = Field(description="sum of the preceding hour")
+    wind_speed_m_s: float | None
+    wind_gusts_m_s: float | None
+
+
+class Weather(Strict):
+    format_version: str
+    track: StoredRef
+    request: WeatherRequestInfo
+    stored: bool
+    source: WeatherSource | None
+    provenance: Literal["estimated"]
+    summary: WeatherSummary | None
+    hourly: list[WeatherHour]
+    notes: list[str]

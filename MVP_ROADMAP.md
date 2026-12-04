@@ -26,7 +26,7 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
 Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`22`, database schema `5`.
+`23`, database schema `6`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -49,7 +49,7 @@ Since Phase 8:
     (ADR-026, ADR-027).
 
 Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
-and 12.2 built).
+12.2, and 12.3 built, notes in explanations).
 
 ## Open items
 
@@ -506,6 +506,12 @@ go/no-go advice (PROJECT_VISION.md).
     effort or season and highlights one season, condition, or equipment;
     repeated routes list the notes; Compare, the track header, and the
     list show season and notes. `alpha` record lines show the season.
+-   **Notes in explanations built (2026-12-05):** the track and
+    comparison explanations end with a context caveat (season and notes,
+    fixed words, never sent to the model, "ALPHA does not use them").
+    Guard words for seasons, conditions, and equipment (English and
+    German); 8 attacks in a new category `notes`. On the owner's reports:
+    54/54 templates pass, 0/876 attacks accepted.
 -   **12.2 Season and grouping (plan):**
     -   season from the start date (meteorological: winter = December to
         February), by hemisphere of the start (computed inside, never
@@ -514,10 +520,27 @@ go/no-go advice (PROJECT_VISION.md).
         equipment; Compare and the track overview show the notes;
     -   descriptive only: no "wet costs you 10 %" until enough activities
         support a fitted factor, validated like ADR-017 and ADR-018.
--   **12.3 Historical weather (optional, later):** temperature,
+-   **12.3 built (2026-12-05, ADR-029):** `alpha weather ID [--yes]`,
+    `GET`/`POST /tracks/{id}/weather`, and a weather section in an
+    activity's overview with a confirmation before the lookup. Open-Meteo
+    archive, a location on a 0.1 degree grid and the dates; hourly values
+    in `track_weather` (schema 6); report format 23; shown as estimates
+    with the CC BY 4.0 attribution. Not used in models or explanations.
+    The owner's databases are backed up in `data/local/backup-schema5/`;
+    the upgrade was rehearsed on a copy (7 tracks, 7 efforts, 9 notes kept).
+-   **12.3 Historical weather (plan):** temperature,
     precipitation, and wind for a past activity from a weather archive,
     on explicit request only, with a coarse location; an ADR first on what
     the service learns and on licences.
+-   **12.4 Context factors, simulated first (planned):** in the synthetic
+    `dev` profile, generated hikes carry a season and notes with a known
+    effect (e.g. mud 15 % slower); a fit of one factor per note on top of
+    the personal speed factor, validated by route, must recover it. The
+    study measures how many noted activities and routes a factor needs and
+    how much overlapping notes (snow, winter, microspikes, heavy boots)
+    hurt; ADR-030 from the results, fitting in `alpha.modelling`. Real
+    profiles get a factor only above that minimum, otherwise "not enough
+    data"; synthetic results stay labelled (ADR-021).
 -   **Explanations:** annotations reach explanations only with a template,
     tests, and attacks (ADR-020); never as advice or a judgement.
 -   **Exit criteria:** annotations stored, editable on the page and in the

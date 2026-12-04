@@ -22,6 +22,7 @@ const SHAPES = {
   moon: [["path", "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"]],
   auto: [["circle", 12, 12, 8.5], ["path", "M12 3.5v17a8.5 8.5 0 0 0 0-17z", "fill"]],
   reword: [["path", "M4 12a8 8 0 0 1 14-5l2 2"], ["path", "M20 4v5h-5"], ["path", "M20 12a8 8 0 0 1-14 5l-2-2"], ["path", "M4 20v-5h5"]],
+  cloud: [["path", "M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10.5 3.8 3.8 0 0 0 7 18z"]],
 };
 
 const NS = "http://www.w3.org/2000/svg";
