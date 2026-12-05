@@ -4,9 +4,12 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
-## Unreleased
+## 0.2.0 --- 2026-12-05
 
-Phase 12, activity context. Report format `24`, database schema `6`.
+Phase 12, activity context. Algorithm `0.3.0` (unchanged), report format
+`24`, database schema `6`. A database from 0.1.0 (schema 4) is upgraded
+automatically on first use: the upgrades only add tables (`track_tags`,
+`track_weather`); back it up first.
 
 -   **Conditions and equipment** (12.1, ADR-028): the user's notes from
     fixed lists, in `alpha edit`, `PATCH /tracks/{id}`, and as chips on

@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-12-04)
+## Current state (2026-12-05)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -24,10 +24,11 @@
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
+| 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 
-Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
+Release `0.2.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
 `24`, database schema `6`.
-The test suite has about 1,235 tests, including architecture rules,
+The test suite has about 1,345 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -48,8 +49,9 @@ Since Phase 8:
 -   the redesigned page with a progress view, in English and German
     (ADR-026, ADR-027).
 
-Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
-12.2, 12.3, and 12.4 built, notes in explanations).
+Phase 12, activity context, is merged and released as `0.2.0`: notes
+(conditions, equipment), season, archived weather on request, and context
+factors (ADR-028 to ADR-030).
 
 ## Open items
 
@@ -475,7 +477,7 @@ framework and no build step.
     the synthetic `dev` profile; browser checks by the owner after 11.1,
     11.4, and 11.2.
 
-### Phase 12 --- Activity context (in progress, 2026-12-04)
+### Phase 12 --- Activity context (done, 0.2.0, 2026-12-05)
 
 **Owner's choices:** season, conditions, and equipment as context for past
 activities; a historical weather lookup later, as an opt-in step. No
