@@ -16,13 +16,19 @@ local pace changes, a few stops, and GPS and barometer noise. Some hikes are
 "hard" efforts (faster). Every file has the GPX type ``synthetic-hiking`` and
 a neutral name; start dates are invented (from 2030 on).
 
+``--note VALUE:SHARE:FACTOR`` (repeatable; Phase 12.4, ADR-030) gives a share
+of the hikes a condition or equipment note with a known pace factor, e.g.
+``--note mud:0.35:0.85`` (35 % of the hikes muddy, 15 % slower there).
+
 ``--import-into NAME`` stores them in a synthetic profile (created if
-missing) and sets kind and effort. A personal profile is refused: synthetic
+missing) and sets kind, effort, and notes. A personal profile is refused: synthetic
 hikes never enter real fits. ``manifest.json`` records the true speeds and
 draws, so a fit can be checked against the truth.
 
     python scripts/synthetic_hikes.py --invented --count 12 --import-into dev
     python scripts/synthetic_hikes.py --import-into dev        # your paths
+    python scripts/synthetic_hikes.py --invented --count 40 --import-into dev
+        --note mud:0.35:0.85 --note poles:0.4:1.0    # notes with known effects
     alpha --profile dev baseline
 """
 
@@ -45,6 +51,9 @@ GEOD = Geod(ellps="WGS84")
 EARTH_M_PER_DEG = 111_320.0
 H, U, D = 4000.0, 300.0, 500.0  # DIN 33466 reference speeds, m/h
 SYNTHETIC_TYPE = "synthetic-hiking"  # alpha.application.profiles
+# alpha.domain.track Condition and Equipment values (--note)
+CONDITIONS = {"dry", "wet", "mud", "snow", "ice", "hot", "cold", "windy"}
+EQUIPMENT = {"poles", "heavy_boots", "trail_shoes", "traction", "winter_gear"}
 VARIANTS = ("original", "reversed", "stretched", "steeper", "flatter", "one-way")
 
 
@@ -68,6 +77,7 @@ class Truth:
     stops_s: float
     distance_m: float  # of the generated path, before GPS noise
     ascent_m: float
+    notes: tuple[str, ...] = ()  # condition / equipment values (--note)
 
 
 # --- paths ------------------------------------------------------------------------
@@ -298,6 +308,7 @@ def generate(
     hard_share: float,
     interval_s: float,
     seed: int,
+    notes: Sequence[tuple[str, float, float]] = (),
 ) -> list[Truth]:
     rng = np.random.default_rng(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -312,6 +323,10 @@ def generate(
             number += 1
             hard = rng.random() < hard_share
             factor = math.exp(rng.normal(0, sigma)) / (1.15 if hard else 1.0)
+            had = tuple(value for value, share, _ in notes if rng.random() < share)
+            for value, _, pace in notes:
+                if value in had:
+                    factor /= pace  # pace 0.85: 15 % slower, longer moving time
             moving_at, dist, ascent, total = schedule(path, kh, kv, factor, rng)
             points, stops = sample_points(path, moving_at, interval_s, rng)
             label = f"Synthetic S{number:02d} ({name})"
@@ -331,6 +346,7 @@ def generate(
                     round(stops, 1),
                     round(dist, 1),
                     round(ascent, 1),
+                    had,
                 )
             )
     return truths
@@ -341,7 +357,7 @@ def import_into(
 ) -> None:
     from alpha.application.profiles import ProfileError, create_profile, open_profile
     from alpha.application.tracks import Workspace, edit_track, import_file
-    from alpha.domain.track import Effort, TrackKind
+    from alpha.domain.track import Condition, Effort, Equipment, TrackKind
 
     try:
         p = open_profile(base, profile)
@@ -359,7 +375,12 @@ def import_into(
             outcome = import_file(ws, t.file, (out_dir / t.file).read_bytes())
             for record in outcome.tracks:
                 edit_track(
-                    ws, record.id, kind=TrackKind.ACTIVITY, effort=Effort(t.effort)
+                    ws,
+                    record.id,
+                    kind=TrackKind.ACTIVITY,
+                    effort=Effort(t.effort),
+                    conditions=[Condition(n) for n in t.notes if n in CONDITIONS],
+                    equipment=[Equipment(n) for n in t.notes if n in EQUIPMENT],
                 )
     finally:
         ws.close()
@@ -384,7 +405,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--data-dir", type=Path, default=DATA)
     parser.add_argument("--out", type=Path, help="default: <data-dir>/synthetic")
     parser.add_argument("--import-into", metavar="PROFILE")
+    parser.add_argument(
+        "--note",
+        action="append",
+        default=[],
+        metavar="VALUE:SHARE:FACTOR",
+        help="a condition or equipment note on SHARE of the hikes, with a true "
+        "pace FACTOR (e.g. mud:0.35:0.85); repeatable",
+    )
     args = parser.parse_args(argv)
+    notes = []
+    for item in args.note:
+        try:
+            value, share, pace = item.split(":")
+            note = (value, float(share), float(pace))
+        except ValueError:
+            parser.error(f"--note {item!r}: expected VALUE:SHARE:FACTOR")
+        if value not in CONDITIONS | EQUIPMENT:
+            parser.error(f"--note {value!r} is not a condition or equipment value")
+        if not (0 < note[1] <= 1 and note[2] > 0):
+            parser.error(f"--note {item!r}: SHARE in (0, 1], FACTOR > 0")
+        notes.append(note)
     args.out = args.out or args.data_dir / "synthetic"
 
     if args.invented:
@@ -410,11 +451,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.hard_share,
         args.interval_s,
         args.seed,
+        notes,
     )
     manifest = {
         "note": "synthetic hikes; true speeds below. Derived from personal "
         "paths unless source is 'invented': never commit or share.",
         "reference_m_h": {"horizontal": H, "ascent": U, "descent": D},
+        "notes": [
+            {"value": v, "share": sh, "true_pace_factor": f} for v, sh, f in notes
+        ],
         "hikes": [asdict(t) for t in truths],
     }
     (args.out / "manifest.json").write_text(

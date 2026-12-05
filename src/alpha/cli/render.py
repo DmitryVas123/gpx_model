@@ -29,7 +29,7 @@ from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
-from alpha.report import WEATHER_NOTES
+from alpha.report import CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
 
 UNKNOWN = "unknown"
 
@@ -800,6 +800,50 @@ def baseline(v: BaselineView, out: TextIO) -> None:
             f"{s.validation.median_abs_error:.0%}; {better} predicts better.",
             file=out,
         )
+    _context(v, out)
+
+
+def _context(v: BaselineView, out: TextIO) -> None:
+    """Context factors from the user's notes (ADR-030)."""
+    c = v.context
+    if c is None or not c.factors:
+        return
+    p = CONTEXT_PARAMS
+    print(file=out)
+    print(
+        "Context factors (your notes; pace with / without, other notes equal)",
+        file=out,
+    )
+    for x in c.factors:
+        label = x.note.split(":", 1)[-1]
+        counts = f"{x.n_with} activities on {x.n_with_routes} routes"
+        if x.factor is not None and x.interval is not None:
+            lo, hi = x.interval
+            print(
+                f"  {label:<14}x{x.factor:.2f} ({lo:.2f}..{hi:.2f}, 95 %); {counts}",
+                file=out,
+            )
+        elif x.overlaps_with:
+            others = ", ".join(o.split(":", 1)[-1] for o in x.overlaps_with)
+            print(
+                f"  {label:<14}not identifiable: nearly always together with "
+                f"{others}; {counts}",
+                file=out,
+            )
+        else:
+            print(
+                f"  {label:<14}not enough data: {counts} (needs {p.min_with} "
+                f"activities on {p.min_with_routes} routes, and "
+                f"{p.min_without_routes} routes without it)",
+                file=out,
+            )
+    if c.validation is not None:
+        print(
+            f"  Leave-one-route-out median error {c.validation.median_abs_error:.0%} "
+            f"with the factors, {c.validation.median_abs_error_without:.0%} without.",
+            file=out,
+        )
+    print(f"  {CONTEXT_NOTE}", file=out)
 
 
 def _speeds(a: DinAssumptions) -> str:

@@ -36,7 +36,13 @@ from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
-from alpha.modelling import Extrapolation, SampleResult, Validation
+from alpha.modelling import (
+    ContextFit,
+    ContextParams,
+    Extrapolation,
+    SampleResult,
+    Validation,
+)
 from alpha.persistence import DemProfileRecord, TrackRecord
 from alpha.weather import HOST as WEATHER_HOST
 from alpha.weather import LICENCE_URL as WEATHER_LICENCE_URL
@@ -52,7 +58,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "23"
+REPORT_FORMAT_VERSION = "24"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -634,11 +640,67 @@ def baseline_report(view: BaselineView) -> dict[str, Any]:
                 for p in view.outside_effort
             ],
         },
+        "context_factors": _context_report(view.context),
         "activities": [activity(r) for r in f.samples],
         "excluded": [
             {"track_id": e.track_id, "name": e.name, "reason": e.reason}
             for e in view.excluded
         ],
+    }
+
+
+CONTEXT_PARAMS = ContextParams()  # the gates personal_baseline uses
+CONTEXT_NOTE = (
+    "A context factor compares the pace of your fitted activities with and "
+    "without a note, other notes held equal: 0.85 means 15 % slower with it. "
+    "It describes what went together, not a cause, and is not used in "
+    "scenarios. Notes on only some of the activities that had a condition "
+    "make the factor look weaker than it is."
+)
+
+
+def _context_report(c: ContextFit | None) -> dict[str, Any] | None:
+    """Context factors (Phase 12.4, ADR-030): fitted from the user's notes."""
+    if c is None:
+        return None
+
+    def interval(i: tuple[float, float] | None) -> list[float] | None:
+        return None if i is None else [round(i[0], 3), round(i[1], 3)]
+
+    v = c.validation
+    return {
+        "status": str(c.status),
+        "provenance": "fitted",
+        "n_activities": c.n_activities,
+        "n_routes": c.n_routes,
+        "requirements": {
+            "min_with": CONTEXT_PARAMS.min_with,
+            "min_with_routes": CONTEXT_PARAMS.min_with_routes,
+            "min_without_routes": CONTEXT_PARAMS.min_without_routes,
+            "max_overlap": CONTEXT_PARAMS.max_overlap,
+        },
+        "multiplier_without_notes": _round(c.multiplier, 3),
+        "factors": [
+            {
+                "note": x.note,
+                "status": str(x.status),
+                "n_with": x.n_with,
+                "n_with_routes": x.n_with_routes,
+                "n_without_routes": x.n_without_routes,
+                "factor": _round(x.factor, 3),
+                "interval_95": interval(x.interval),
+                "overlaps_with": list(x.overlaps_with),
+            }
+            for x in c.factors
+        ],
+        "validation": None
+        if v is None
+        else {
+            "folds": v.folds,
+            "median_abs_error": round(v.median_abs_error, 4),
+            "median_abs_error_without_notes": round(v.median_abs_error_without, 4),
+        },
+        "note": CONTEXT_NOTE,
     }
 
 

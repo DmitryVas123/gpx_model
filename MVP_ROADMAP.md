@@ -26,7 +26,7 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 
 Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`23`, database schema `6`.
+`24`, database schema `6`.
 The test suite has about 1,235 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -49,7 +49,7 @@ Since Phase 8:
     (ADR-026, ADR-027).
 
 Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
-12.2, and 12.3 built, notes in explanations).
+12.2, 12.3, and 12.4 built, notes in explanations).
 
 ## Open items
 
@@ -532,7 +532,17 @@ go/no-go advice (PROJECT_VISION.md).
     precipitation, and wind for a past activity from a weather archive,
     on explicit request only, with a coarse location; an ADR first on what
     the service learns and on licences.
--   **12.4 Context factors, simulated first (planned):** in the synthetic
+-   **12.4 built (2026-12-05, ADR-030):** `alpha.modelling.context`
+    fits a pace factor per note on top of model 1 (cluster-robust by
+    route, leave-one-route-out validation); gates from
+    `scripts/simulate_context.py`: 8 noted activities on 5 routes, 5
+    routes without, overlap below 0.7 (above them: median error under
+    4 %, coverage about 95 %, a 15 % effect detected in 82--100 %).
+    `synthetic_hikes.py --note mud:0.35:0.85` puts known effects into the
+    `dev` profile; end to end it recovered mud x0.86 and poles x1.00.
+    Shown in `alpha baseline`, `GET /baseline`, and Personal speeds; not
+    used in scenarios. The owner's profile: "not enough data" for now.
+-   **12.4 Context factors, simulated first (plan):** in the synthetic
     `dev` profile, generated hikes carry a season and notes with a known
     effect (e.g. mud 15 % slower); a fit of one factor per note on top of
     the personal speed factor, validated by route, must recover it. The

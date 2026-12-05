@@ -20,6 +20,9 @@ from alpha.domain.track import TrackKind
 from alpha.modelling import (
     ActivitySample,
     BaselineParams,
+    ContextFit,
+    ContextParams,
+    ContextSample,
     EffortGroup,
     Extrapolation,
     MultiplierFit,
@@ -27,6 +30,7 @@ from alpha.modelling import (
     SplitFit,
     TrendCheck,
     effort_groups,
+    fit_context_factors,
     fit_speed_multiplier,
     fit_split_speeds,
     pace_vs_models,
@@ -59,6 +63,9 @@ class BaselineView:
     synthetic_track_ids: tuple[int, ...] = ()
     # Does the per-route factor trend with steepness or length? (ADR-024)
     trends: tuple[TrendCheck, ...] = ()
+    # Context factors from the user's notes on the fitted activities
+    # (Phase 12.4, ADR-030); descriptive, not used in scenarios.
+    context: ContextFit | None = None
 
     @property
     def synthetic_data(self) -> bool:
@@ -69,12 +76,14 @@ def personal_baseline(
     ws: Workspace,
     params: AnalysisParams | None = None,
     baseline_params: BaselineParams | None = None,
+    context_params: ContextParams | None = None,
 ) -> BaselineView:
     p = params or AnalysisParams()
     bp = baseline_params or BaselineParams()
     if ws.synthetic and SYNTHETIC_ACTIVITY_TYPE not in bp.activity_types:
         bp = replace(bp, activity_types=(*bp.activity_types, SYNTHETIC_ACTIVITY_TYPE))
     samples: list[ActivitySample] = []
+    notes: dict[int, frozenset[str]] = {}
     synthetic: set[int] = set()
     other_effort: list[ActivitySample] = []
     excluded: list[ExcludedActivity] = []
@@ -97,6 +106,7 @@ def personal_baseline(
                 )
             else:
                 samples.append(outcome)
+                notes[record.id] = record_notes(record)
                 if record.activity_type == SYNTHETIC_ACTIVITY_TYPE:
                     synthetic.add(record.id)
     one = fit_speed_multiplier(samples, bp)
@@ -111,6 +121,19 @@ def personal_baseline(
         pace_vs_models(other_effort, one.assumptions, two.assumptions),
         tuple(sorted(synthetic)),
         trend_checks(one, two, bp),
+        fit_context_factors(
+            [ContextSample(x, notes[x.track_id]) for x in samples],
+            context_params or ContextParams(),
+            bp,
+        ),
+    )
+
+
+def record_notes(record: TrackRecord) -> frozenset[str]:
+    """The user's notes as context-factor keys ("condition:mud")."""
+    return frozenset(
+        [f"condition:{c}" for c in record.conditions]
+        + [f"equipment:{e}" for e in record.equipment]
     )
 
 

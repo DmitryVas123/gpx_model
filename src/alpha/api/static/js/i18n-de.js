@@ -338,4 +338,14 @@ export default {
   "temperature": "Temperatur",
   "the activity": "die Aktivität",
   "times in UTC": "Zeiten in UTC",
+  // Phase 12.4: context factors
+  "A factor below 1 means slower with that note. It describes what went together in your activities, not a cause, and is not used in the duration scenarios.": "Ein Faktor unter 1 heißt langsamer mit diesem Hinweis. Er beschreibt, was in deinen Aktivitäten zusammen auftrat, keine Ursache, und fließt nicht in die Dauer-Szenarien ein.",
+  "Pace with each note": "Tempo mit jedem Hinweis",
+  "Route left out: median error {a} % with the notes, {b} % without.": "Route ausgelassen: Median-Fehler {a} % mit den Hinweisen, {b} % ohne.",
+  "Your notes and your pace": "Deine Hinweise und dein Tempo",
+  "faster": "schneller",
+  "slower": "langsamer",
+  "{note}: nearly always noted together with {others}, so the two cannot be told apart.": "{note}: fast immer zusammen mit {others} notiert, daher nicht zu unterscheiden.",
+  "{note}: x{f} ({lo}–{hi}, 95 %); {n} activities on {r} routes": "{note}: x{f} ({lo}–{hi}, 95 %); {n} Aktivitäten auf {r} Routen",
+  "{note}: {n} activities on {r} routes; a factor needs {minN} on {minR} routes, and {minW} routes without it.": "{note}: {n} Aktivitäten auf {r} Routen; ein Faktor braucht {minN} auf {minR} Routen und {minW} Routen ohne den Hinweis.",
 };
