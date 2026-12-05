@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `23`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `24`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -505,7 +505,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"23"`).
+(currently `"24"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -572,6 +572,7 @@ Format history:
     `conditions`, `equipment` to the progress report's activities.
 -   23 added the weather report (`alpha weather --json`,
     `GET`/`POST /tracks/{id}/weather`; ADR-029).
+-   24 added `context_factors` to the baseline report (ADR-030).
 
 The report itself contains:
 
@@ -1088,7 +1089,34 @@ class ProgressParams:             # not part of AnalysisParams or its hash
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
     `left_out[]` with reasons, and `notes`. No trend is stated.
 
-### 7.10 Weather of a past activity (Phase 12.3, ADR-029)
+### 7.10 Context factors (Phase 12.4, ADR-030)
+
+``` python
+@dataclass(frozen=True)
+class ContextParams:              # gates, from the simulation study
+    min_with: int = 8             # activities with the note
+    min_with_routes: int = 5
+    min_without_routes: int = 5
+    max_overlap: float = 0.7      # |correlation| of two notes' indicators
+
+def fit_context_factors(samples: list[ContextSample], params, baseline) -> ContextFit
+```
+
+-   Notes as keys `condition:<value>` / `equipment:<value>`; the season
+    is not a note in the fit.
+-   Model: `ln k_i = ln k + sum_j b_j x_ij`, least squares on model 1's
+    fitted activities; factor `exp(b_j)` = pace with / without the note
+    (fitted); 95 % interval cluster-robust by route, t on routes - 1;
+    leave-one-route-out median error with and without the notes.
+-   Per note: `status` (`fitted`, `not enough data`, `not identifiable`),
+    `n_with`, `n_with_routes`, `n_without_routes`, `factor`,
+    `interval_95`, `overlaps_with`.
+-   JSON: `context_factors` in the baseline report (`status`,
+    `provenance` `fitted`, `n_activities`, `n_routes`, `requirements`,
+    `multiplier_without_notes`, `factors[]`, `validation`, `note`).
+    Descriptive; not used in scenarios or explanations.
+
+### 7.11 Weather of a past activity (Phase 12.3, ADR-029)
 
 ``` python
 GRID_DEG = 0.1                    # the location sent is snapped to this grid

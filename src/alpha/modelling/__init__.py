@@ -19,6 +19,14 @@ from alpha.modelling.baseline import (
     fit_speed_multiplier,
     pace_vs_models,
 )
+from alpha.modelling.context import (
+    ContextFactor,
+    ContextFit,
+    ContextParams,
+    ContextSample,
+    ContextValidation,
+    fit_context_factors,
+)
 from alpha.modelling.diagnostics import (
     Extrapolation,
     TrendCheck,
@@ -31,6 +39,11 @@ __all__ = [
     "EFFORT_SELECTIONS",
     "ActivitySample",
     "BaselineParams",
+    "ContextFactor",
+    "ContextFit",
+    "ContextParams",
+    "ContextSample",
+    "ContextValidation",
     "EffortGroup",
     "Extrapolation",
     "FitStatus",
@@ -43,6 +56,7 @@ __all__ = [
     "Validation",
     "effort_groups",
     "extrapolation",
+    "fit_context_factors",
     "fit_speed_multiplier",
     "fit_split_speeds",
     "pace_vs_models",

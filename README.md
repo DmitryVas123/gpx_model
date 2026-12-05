@@ -65,6 +65,8 @@ generated hikes.
 alpha profile create dev --synthetic
 python scripts/synthetic_hikes.py --import-into dev             # variants of your hikes, known pace
 python scripts/synthetic_hikes.py --invented --import-into dev  # or invented paths only
+python scripts/synthetic_hikes.py --invented --count 40 --note mud:0.35:0.85 --import-into dev
+                                               # hikes with notes of known effect (ADR-030)
 alpha --profile dev baseline                   # or set ALPHA_PROFILE=dev
 alpha profile list
 ```
@@ -118,7 +120,10 @@ alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 `alpha baseline` fits:
 -   one speed factor once you have 5 different routes;
 -   separate flat and climbing speeds once you have 8 routes that differ
-    in steepness.
+    in steepness;
+-   a pace factor for a condition or equipment note (e.g. mud x0.85: 15 %
+    slower) once 8 noted activities on 5 routes, and 5 routes without it,
+    support it (ADR-030). Descriptive only: not used in scenarios.
 
 Until then it says "not enough data" instead of guessing. It also shows
 whether your speed factor trends with how steep or how long your routes

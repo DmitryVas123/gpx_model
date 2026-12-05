@@ -613,8 +613,45 @@ class Baseline(Strict):
     models: BaselineModels
     diagnostics: "BaselineDiagnostics"
     effort: BaselineEffort
+    context_factors: "ContextFactors | None"
     activities: list[BaselineActivity]
     excluded: list[BaselineExcluded]
+
+
+class ContextRequirements(Strict):
+    min_with: int
+    min_with_routes: int
+    min_without_routes: int
+    max_overlap: float
+
+
+class ContextFactorItem(Strict):
+    note: str = Field(description='e.g. "condition:mud", "equipment:poles"')
+    status: Literal["fitted", "not enough data", "not identifiable"]
+    n_with: int
+    n_with_routes: int
+    n_without_routes: int
+    factor: float | None = Field(description="pace with / without the note")
+    interval_95: list[float] | None
+    overlaps_with: list[str]
+
+
+class ContextValidationReport(Strict):
+    folds: int
+    median_abs_error: float
+    median_abs_error_without_notes: float
+
+
+class ContextFactors(Strict):
+    status: Literal["fitted", "not enough data", "not identifiable"]
+    provenance: Literal["fitted"]
+    n_activities: int
+    n_routes: int
+    requirements: ContextRequirements
+    multiplier_without_notes: float | None
+    factors: list[ContextFactorItem]
+    validation: ContextValidationReport | None
+    note: str
 
 
 # --- explanations (Phase 8, ADR-020) ---------------------------------------------

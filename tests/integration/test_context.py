@@ -197,3 +197,48 @@ def test_season_from_start_date_and_hemisphere(ws: Workspace, tmp_path: Path) ->
             "summer",
             None,
         )
+
+
+def test_context_factors_in_the_baseline_report_cli_and_api(tmp_path: Path) -> None:
+    """Six routes, three muddy and 20 % slower (Phase 12.4): the fit, the
+    report, the CLI section, and the API schema."""
+    from alpha.application.baseline import personal_baseline
+    from alpha.modelling import BaselineParams, ContextParams
+    from alpha.report import baseline_report
+
+    ws = Workspace(tmp_path)
+    ids = []
+    for i in range(6):
+        muddy = i % 2 == 0
+        track_id = add(ws, f"r{i}", 1.0 * (0.8 if muddy else 1.0))
+        if muddy:
+            edit_track(ws, track_id, conditions=[Condition.MUD])
+        ids.append(track_id)
+    loose = ContextParams(min_with=2, min_with_routes=2, min_without_routes=2)
+    view = personal_baseline(
+        ws,
+        baseline_params=BaselineParams(min_groups=2, min_moving_s=0),
+        context_params=loose,
+    )
+    ws.close()
+    assert view.context is not None
+    (mud,) = view.context.factors
+    assert mud.note == "condition:mud" and mud.factor == pytest.approx(0.8, rel=0.03)
+    report = baseline_report(view)["context_factors"]
+    assert report["provenance"] == "fitted" and report["factors"][0]["n_with"] == 3
+
+    # The CLI section; the hikes are under 30 min, so here they come from the
+    # loose view (the CLI's defaults would leave them out).
+    from alpha.cli import render
+
+    out = io.StringIO()
+    render.baseline(view, out)
+    assert (
+        "Context factors" in out.getvalue() and "mud           x0.80" in out.getvalue()
+    )
+
+    # Defaults: not enough data. The API carries the section either way.
+    with TestClient(create_app(tmp_path)) as client:
+        r = client.get("/baseline")
+        assert r.status_code == 200, r.text
+        assert r.json()["context_factors"]["status"] == "not enough data"

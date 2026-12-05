@@ -6,7 +6,7 @@ with each release.
 
 ## Unreleased
 
-Phase 12, activity context. Report format `23`, database schema `6`.
+Phase 12, activity context. Report format `24`, database schema `6`.
 
 -   **Conditions and equipment** (12.1, ADR-028): the user's notes from
     fixed lists, in `alpha edit`, `PATCH /tracks/{id}`, and as chips on
@@ -20,6 +20,10 @@ Phase 12, activity context. Report format `23`, database schema `6`.
     --yes` and "Look up weather…" on the page ask the Open-Meteo archive
     (a location on a 0.1° grid and the dates); schema 6 adds
     `track_weather` automatically.
+-   **Context factors** (12.4, ADR-030): pace with / without each note,
+    fitted on top of the personal speed factor once a note has 8
+    activities on 5 routes (gates from `scripts/simulate_context.py`);
+    `synthetic_hikes.py --note` for the `dev` profile.
 
 ## 0.1.0 --- 2026-12-04
 
