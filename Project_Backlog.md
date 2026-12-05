@@ -1,0 +1,70 @@
+# Project Backlog
+
+Updated 2026-12-05. Ideas not yet scheduled, plus what is already planned.
+Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
+
+## Planned
+
+### Phase 13 --- Easier data, clearer feedback (in progress)
+
+- [x] **13.1 Folder import and duplicate warning**
+- [x] **13.2 Strava / Garmin export archives (GPX)**
+- [x] **13.3 Suggested plan for an activity**
+- [ ] **13.4 Annotate many activities at once**, with a "not noted yet" filter
+- [ ] **13.5 "What is still missing" panel** and a data-quality list
+- [ ] **13.6 Local model (Ollama) health message**
+- [ ] **13.7 Repeat the independent UX review**
+
+### Phase 14 --- Planning a hike
+
+- [ ] Timeline for a planned route (estimated times per climb section)
+- [ ] Printable plan sheet
+- [ ] Alternative plans side by side
+- [ ] Export a plan with estimated times as GPX waypoints
+
+## High Priority
+
+- [ ] **Segment-Level Pacing Analysis**
+  - **Summary:** Speed and pacing breakdown along an activity (climbs,
+    descents, flat parts, first against last third).
+  - **Possible now:** time per 50 m profile bin is already calculated.
+- [ ] **Automatic Repeated Route Detection**
+  - **Summary:** Group activities that follow the same line, with or
+    without a plan.
+  - **Possible now:** builds on the line overlap from 13.3. Today repeated
+    routes need a linked plan.
+
+## Medium Priority
+
+- [ ] **Climb Performance Analysis**
+  - **Summary:** Time and ascent rate per climb, and the same climb across
+    different hikes.
+  - **Partly there:** climb sections and the fastest climb. Recognising the
+    same climb needs the overlap on sections.
+- [ ] **Matched Activity Comparison**
+  - **Summary:** Side-by-side performance of activities on the same route.
+  - **Partly there:** Compare and the repeated-routes table.
+  - **Depends on:** Automatic Repeated Route Detection.
+- [ ] **Exportable Activity Reports**
+  - **Summary:** One page per activity to print or save as PDF.
+  - **Do together with:** the printable plan sheet (Phase 14).
+- [ ] **FIT File Import**
+  - **Summary:** Import `.fit` files (position, elevation, time). Most
+    Garmin export files are FIT.
+  - **Needs first:** a decision record (new parser library). Sensor data
+    (heart rate, cadence, power) is not part of this item.
+- [ ] **Backpack Weight Tracking**
+  - **Summary:** Note the carried weight per activity (your value, never
+    guessed).
+  - **Later:** a fitted weight factor only once enough activities with
+    different weights support it, as for context factors (ADR-030).
+
+## Dropped (not feasible for now)
+
+- **Weather Along the Route:** the weather archive has a grid of about
+  11 km, too coarse to show differences along a hike, and every extra
+  point would send more of the route's location to the service. The
+  weather per activity (12.3) stays.
+- **Training Load Overview:** "intensity" needs heart-rate or power data,
+  which ALPHA does not read. The volume part (distance, ascent, time per
+  month and year) is already on the Progress page.
