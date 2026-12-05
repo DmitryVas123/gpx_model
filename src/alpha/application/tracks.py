@@ -421,6 +421,65 @@ def edit_track(
         return require_track(repo, track_id)
 
 
+def edit_tracks(
+    ws: Workspace,
+    track_ids: Sequence[int],
+    *,
+    kind: TrackKind | None = None,
+    effort: Effort | None = None,
+    clear_effort: bool = False,
+    conditions: Sequence[Condition] | None = None,
+    equipment: Sequence[Equipment] | None = None,
+    add_conditions: Sequence[Condition] = (),
+    add_equipment: Sequence[Equipment] = (),
+) -> tuple[TrackRecord, ...]:
+    """The same edit for several tracks (Phase 13.4). Every track is checked
+    first, so an edit that does not fit one of them changes none.
+    ``add_conditions`` / ``add_equipment`` keep the notes a track has and add
+    these; ``conditions`` / ``equipment`` replace them, as in ``edit_track``."""
+    ids = list(dict.fromkeys(track_ids))
+    if not ids:
+        raise InvalidEditError("no tracks to edit")
+    with ws.db.transaction() as repo:
+        records = [require_track(repo, i) for i in ids]
+    notes = (
+        effort is not None
+        or bool(conditions)
+        or bool(equipment)
+        or bool(add_conditions)
+        or bool(add_equipment)
+    )
+    if notes:
+        wrong = [r.id for r in records if (kind or r.kind) is not TrackKind.ACTIVITY]
+        if wrong:
+            raise InvalidEditError(
+                f"not activities: {', '.join(f'#{i}' for i in wrong)}; effort, "
+                "conditions, and equipment apply to activities (nothing changed)"
+            )
+    edited = []
+    for r in records:
+        new_conditions = conditions
+        if add_conditions:
+            base = r.conditions if conditions is None else conditions
+            new_conditions = [*base, *add_conditions]
+        new_equipment = equipment
+        if add_equipment:
+            base_e = r.equipment if equipment is None else equipment
+            new_equipment = [*base_e, *add_equipment]
+        edited.append(
+            edit_track(
+                ws,
+                r.id,
+                kind=kind,
+                effort=effort,
+                clear_effort=clear_effort,
+                conditions=new_conditions,
+                equipment=new_equipment,
+            )
+        )
+    return tuple(edited)
+
+
 # --- deleting -----------------------------------------------------------------------
 
 

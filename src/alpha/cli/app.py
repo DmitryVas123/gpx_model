@@ -47,6 +47,7 @@ from alpha.application.tracks import (
     compare_tracks,
     delete_source_of_track,
     edit_track,
+    edit_tracks,
     import_file,
     list_tracks,
     show_track,
@@ -212,10 +213,11 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "edit",
-        "correct kind or elevation source, link to a plan, or note the effort",
+        "correct kind or elevation source, link to a plan, or note the effort; "
+        "several IDs: the same change for each",
         _edit,
     )
-    sub.add_argument("track_id", type=int)
+    sub.add_argument("track_ids", type=int, nargs="+", metavar="ID")
     sub.add_argument("--kind", choices=[k.value for k in TrackKind])
     sub.add_argument("--elevation-source", choices=[e.value for e in ElevationSource])
     link = sub.add_mutually_exclusive_group()
@@ -241,6 +243,16 @@ def _parser() -> argparse.ArgumentParser:
         help="equipment you used, comma-separated, from: "
         + ", ".join(e.value for e in Equipment)
         + " (none clears it)",
+    )
+    sub.add_argument(
+        "--add-conditions",
+        metavar="LIST",
+        help="add these conditions and keep the others (for several activities)",
+    )
+    sub.add_argument(
+        "--add-equipment",
+        metavar="LIST",
+        help="add this equipment and keep the rest (for several activities)",
     )
 
     sub = command(
@@ -884,20 +896,47 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
         or args.effort
         or args.conditions
         or args.equipment
+        or args.add_conditions
+        or args.add_equipment
     ):
         print("error: nothing to change; see alpha edit --help", file=out)
         return EXIT_BAD_PARAMS
     try:
         conditions = _tag_list(args.conditions, Condition)
         equipment = _tag_list(args.equipment, Equipment)
+        add_conditions = _tag_list(args.add_conditions, Condition) or []
+        add_equipment = _tag_list(args.add_equipment, Equipment) or []
     except ValueError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
+    single_only = args.elevation_source or args.planned_track or args.no_planned_track
+    if len(args.track_ids) > 1 and single_only:
+        print(
+            "error: elevation source and plan links are set one track at a time",
+            file=out,
+        )
+        return EXIT_BAD_PARAMS
 
     def action(ws: Workspace) -> int:
+        if len(args.track_ids) > 1 or add_conditions or add_equipment:
+            for edited in edit_tracks(
+                ws,
+                args.track_ids,
+                kind=TrackKind(args.kind) if args.kind else None,
+                effort=Effort(args.effort)
+                if args.effort not in (None, "none")
+                else None,
+                clear_effort=args.effort == "none",
+                conditions=conditions,
+                equipment=equipment,
+                add_conditions=add_conditions,
+                add_equipment=add_equipment,
+            ):
+                print(render.record_line(edited), file=out)
+            return EXIT_OK
         record = edit_track(
             ws,
-            args.track_id,
+            args.track_ids[0],
             kind=TrackKind(args.kind) if args.kind else None,
             elevation_source=(
                 ElevationSource(args.elevation_source)

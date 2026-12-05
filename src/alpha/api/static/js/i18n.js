@@ -26,6 +26,7 @@ export const INDIRECT_KEYS = [
   "dry", "wet", "mud", "snow", "ice", "hot", "cold", "windy",
   "poles", "heavy boots", "trail shoes", "microspikes / crampons", "winter gear",
   "winter", "spring", "summer", "autumn", "Season", "undated",
+  "+ Conditions", "+ Equipment",
   // texts the server writes (notes.js, scenarios)
   "Speed factor (observed): the DIN 33466 moving time at the standard speeds divided by your recorded moving time; above 1 is faster than the standard hiker. It compares activities on different routes, so terrain explains part of the differences.",
   "The band is your fitted personal factor and the 95 % range for one new hike (alpha baseline). ALPHA shows the points; it does not claim a trend over time.",

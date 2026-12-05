@@ -414,4 +414,21 @@ export default {
   // Phase 13.3: suggested plan
   "Seems to have followed {plan}: {a} % of this activity is on it, {b} % of the plan was walked.": "Scheint {plan} gefolgt zu sein: {a} % dieser Aktivität liegen darauf, {b} % des Plans wurden gegangen.",
   "Link to #{id}": "Mit #{id} verknüpfen",
+  // Phase 13.4: several at once
+  "Activities without effort, or without any condition or equipment": "Aktivitäten ohne Anstrengung oder ohne Bedingungen und Ausrüstung",
+  "All shown": "Alle gezeigten",
+  "Apply": "Anwenden",
+  "Choose an effort or notes to add.": "Wähle eine Anstrengung oder Hinweise zum Hinzufügen.",
+  "Effort for the selected": "Anstrengung für die ausgewählten",
+  "None": "Keine",
+  "Saved {n} activities.": "{n} Aktivitäten gespeichert.",
+  "Saving {n} of {all}…": "Speichere {n} von {all}…",
+  "Select #{id}": "#{id} auswählen",
+  "Select activities first.": "Zuerst Aktivitäten auswählen.",
+  "effort: keep": "Anstrengung: beibehalten",
+  "not noted yet": "noch ohne Hinweise",
+  "{n} planned or unknown tracks were left as they were.": "{n} geplante oder unbekannte Touren blieben unverändert.",
+  "{n} selected": "{n} ausgewählt",
+  "+ Conditions": "+ Bedingungen",
+  "+ Equipment": "+ Ausrüstung",
 };

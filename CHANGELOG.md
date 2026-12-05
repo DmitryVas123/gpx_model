@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **Several at once (13.4):** `alpha edit 3 4 5 --effort normal
+    --add-conditions mud` (all tracks checked first; `--add-…` keeps the
+    notes each activity has); on the page, tick rows in the list's Edit
+    mode and apply an effort and notes; a "not noted yet" list filter.
 -   **Suggested plan (13.3):** for an activity without a linked plan, ALPHA
     compares its line with the stored plans and suggests the best match
     (`alpha suggest-plan ID`, the track header's "Link to #N"); nothing

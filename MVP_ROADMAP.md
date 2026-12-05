@@ -600,7 +600,11 @@ extended list (UX review follow-up).
     with its overlap ("follows plan #15 for 92 % of its length"). The user
     confirms; nothing is linked automatically. Coordinates stay in the
     backend (ADR-022).
--   **13.4 Annotate many at once:** select several rows in the list's Edit
+-   **13.4 built (2026-12-05):** `edit_tracks` (every track checked first:
+    all or nothing), `alpha edit ID ID … --add-conditions/--add-equipment`;
+    on the page a checkbox per row in Edit mode with a bar for effort and
+    notes to add, and the list filter "not noted yet".
+-   **13.4 Annotate many at once (plan):** select several rows in the list's Edit
     mode and set effort, conditions, or equipment once; a filter for
     activities without effort or notes.
 -   **13.5 What is missing:** on Personal speeds, what each model and

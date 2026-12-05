@@ -85,7 +85,7 @@ main.fill { overflow: hidden; }
 /* --- track list -------------------------------------------------------------------- */
 .list-tools { display: flex; gap: 6px; padding: 10px; border-bottom: 1px solid var(--line); }
 .list-tools input { flex: 1; min-width: 0; }
-.list-tools select { width: 96px; flex: none; }
+.list-tools select { width: 124px; flex: none; }
 ul.track-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 ul.track-list li a { display: block; padding: 8px 12px; border-bottom: 1px solid var(--line);
                      color: var(--text); text-decoration: none; }
@@ -232,3 +232,10 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 /* suggested plan (Phase 13.3) */
 .suggestion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
 .suggestion:empty { display: none; }
+
+/* several at once (Phase 13.4) */
+.bulk { padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--area); display: grid; gap: 6px; font-size: 13px; }
+.bulk .row { gap: 6px; align-items: center; }
+.bulk .chip-title { min-width: 0; width: 100%; font-size: 12px; }
+.bulk button.chip { font-size: 12px; padding: 1px 8px; }
+.edit-row label.track-name { display: flex; gap: 6px; align-items: center; cursor: pointer; }
