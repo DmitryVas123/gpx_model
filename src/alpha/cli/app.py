@@ -28,6 +28,7 @@ from alpha.application.paths import (
     path_comparison,
     path_view,
 )
+from alpha.application.plans import suggest_plans
 from alpha.application.profiles import (
     DEFAULT_PROFILE,
     ProfileError,
@@ -97,6 +98,7 @@ from alpha.report import (
     file_report,
     path_comparison_report,
     path_report,
+    plan_suggestions_report,
     progress_report,
     scenario_report,
     stored_track_ref,
@@ -513,6 +515,15 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "suggest-plan",
+        "which stored planned route an activity seems to have followed "
+        "(nothing is linked)",
+        _suggest_plan,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
+
+    sub = command(
         "backup",
         "copy the database and original GPX files of this profile into its "
         "backups/ folder; --list, --restore NAME --yes",
@@ -655,6 +666,18 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _suggest_plan(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        view = suggest_plans(ws, args.track_id)
+        if args.json:
+            out.write(to_json(plan_suggestions_report(view)))
+        else:
+            render.plan_suggestions(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _backup(args: argparse.Namespace, out: TextIO) -> int:

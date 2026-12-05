@@ -982,3 +982,30 @@ class Weather(Strict):
     summary: WeatherSummary | None
     hourly: list[WeatherHour]
     notes: list[str]
+
+
+# --- suggested plan (Phase 13.3) --------------------------------------------------
+
+
+class PlanSuggestionItem(Strict):
+    plan_id: int
+    name: str | None
+    activity_on_plan: float = Field(description="share of the activity near the plan")
+    plan_walked: float = Field(description="share of the plan near the activity")
+    linked: bool
+
+
+class PlanSuggestionParams(Strict):
+    max_distance_m: float
+    sample_spacing_m: float
+    min_share: float
+
+
+class PlanSuggestions(Strict):
+    format_version: str
+    track_id: int
+    linked_plan_id: int | None
+    plans_compared: int
+    provenance: Literal["calculated"]
+    params: PlanSuggestionParams
+    suggestions: list[PlanSuggestionItem]

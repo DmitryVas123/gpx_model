@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `24`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `25`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -505,7 +505,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"24"`).
+(currently `"25"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -573,6 +573,8 @@ Format history:
 -   23 added the weather report (`alpha weather --json`,
     `GET`/`POST /tracks/{id}/weather`; ADR-029).
 -   24 added `context_factors` to the baseline report (ADR-030).
+-   25 added the plan-suggestion report (`alpha suggest-plan --json`,
+    `GET /tracks/{id}/plan-suggestions`).
 
 The report itself contains:
 
@@ -1152,6 +1154,30 @@ def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
     `cell_elevation_m`), `provenance` (`estimated`), `summary`,
     `hourly[]` (the window with an hour on each side), and `notes`. No
     coordinates.
+
+### 7.12 Suggested plan (Phase 13.3)
+
+``` python
+@dataclass(frozen=True)
+class OverlapParams:
+    max_distance_m: float = 50.0     # GPS error plus planning on a map
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.6           # both ways: a suggestion
+
+def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = min
+```
+
+-   Both lines are resampled every `sample_spacing_m` within each source
+    segment (never across a gap), in a local flat projection. A sample
+    follows the other line when it lies within `max_distance_m` of one of
+    its pieces; direction does not matter.
+-   `suggest_plans`: every stored planned route against the activity;
+    plans with both shares at least `min_share`, best `score` first, at
+    most 3. Nothing is linked; the user confirms (`alpha edit ID
+    --planned-track N`, or "Link to #N" on the page).
+-   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
+    (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
+    `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
 
 ## 8. Data quality
 

@@ -92,6 +92,7 @@ gpx_model/
 │   │   ├── terrain.py             # terrain slope from DEM probes
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
+│   │   ├── overlap.py             # how far two lines follow each other (13.3)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
@@ -124,6 +125,7 @@ gpx_model/
 │   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
+│   │   ├── plans.py               # suggest_plans: the plan an activity followed
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
@@ -319,6 +321,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `GET /comparisons/paths?a=&b=` | The same for track b against track a, e.g. plan and activity (ADR-025) |
 | `/static/...` | The page's modules, styles, map module, and the vendored map libraries |

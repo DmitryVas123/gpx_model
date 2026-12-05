@@ -15,6 +15,7 @@ from alpha.application.paths import (
     PathComparisonView,
     PathView,
 )
+from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ScenarioView
 from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
@@ -1287,5 +1288,31 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
         print(
             f"  not read: {kinds} files (ALPHA reads GPX only; export these "
             "activities as GPX, e.g. from the activity's page)",
+            file=out,
+        )
+
+
+def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:
+    p = v.params
+    if not v.suggestions:
+        print(
+            f"No stored plan follows activity #{v.track_id} (compared "
+            f"{v.plans_compared} planned routes; both ways at least "
+            f"{p.min_share:.0%} within {p.max_distance_m:g} m).",
+            file=out,
+        )
+        return
+    print(f"Activity #{v.track_id} seems to have followed:", file=out)
+    for s in v.suggestions:
+        note = "  (already linked)" if s.linked else ""
+        print(
+            f"  plan #{s.plan_id} {s.name or '(unnamed)'}: {s.activity_on_plan:.0%} "
+            f"of the activity on it, {s.plan_walked:.0%} of the plan walked{note}",
+            file=out,
+        )
+    best = v.suggestions[0]
+    if not best.linked:
+        print(
+            f"Link it with: alpha edit {v.track_id} --planned-track {best.plan_id}",
             file=out,
         )

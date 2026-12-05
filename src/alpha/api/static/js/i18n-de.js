@@ -411,4 +411,7 @@ export default {
   "Close": "Schließen",
   // Phase 13.2: export archives
   "{name} is an archive: import it in a terminal with alpha import \"{name}\" (Strava and Garmin exports are read in place).": "{name} ist ein Archiv: im Terminal mit alpha import \"{name}\" importieren (Strava- und Garmin-Exporte werden direkt gelesen).",
+  // Phase 13.3: suggested plan
+  "Seems to have followed {plan}: {a} % of this activity is on it, {b} % of the plan was walked.": "Scheint {plan} gefolgt zu sein: {a} % dieser Aktivität liegen darauf, {b} % des Plans wurden gegangen.",
+  "Link to #{id}": "Mit #{id} verknüpfen",
 };

@@ -9,6 +9,7 @@ from alpha.api import schemas
 from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
 from alpha.application.paths import path_comparison, path_view
+from alpha.application.plans import suggest_plans
 from alpha.application.tracks import (
     delete_source_of_track,
     edit_track,
@@ -25,6 +26,7 @@ from alpha.report import (
     list_item_report,
     path_comparison_report,
     path_report,
+    plan_suggestions_report,
     previews_report,
     record_report,
     stored_track_ref,
@@ -75,6 +77,16 @@ async def upload(
             for d in outcome.likely_duplicates
         ],
     }
+
+
+@router.get(
+    "/tracks/{track_id}/plan-suggestions",
+    response_model=schemas.PlanSuggestions,
+    responses=ERROR_RESPONSES,
+    summary="Planned routes this activity seems to have followed (nothing is linked)",
+)
+def plan_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
+    return plan_suggestions_report(suggest_plans(ws, track_id))
 
 
 @router.get("/tracks", response_model=list[schemas.TrackListItem])

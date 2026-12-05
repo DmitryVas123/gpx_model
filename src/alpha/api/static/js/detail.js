@@ -94,6 +94,22 @@ function demMissing(panel, record, id) {
       button(t("Add it in the Elevation tab…"), () => useRecorded(`#/track/${id}/elevation`), {}, "elevation"))));
 }
 
+// "Seems to have followed plan #15" (Phase 13.3): asked only when plans exist;
+// the user links it, nothing is linked automatically.
+function planSuggestion(record, save) {
+  const box = el("div", { class: "suggestion" });
+  if (!state.tracks.some((i) => i.record.kind.value === "planned")) return null;
+  api(`/tracks/${record.id}/plan-suggestions`).then((r) => {
+    const best = r.suggestions[0];
+    if (!best || best.linked) return;
+    box.append(icon("compare"), el("span", {}, t("Seems to have followed {plan}: {a} % of this activity is on it, "
+      + "{b} % of the plan was walked.", { plan: `#${best.plan_id} ${best.name || t("(unnamed)")}`,
+      a: Math.round(best.activity_on_plan * 100), b: Math.round(best.plan_walked * 100) })),
+    button(t("Link to #{id}", { id: best.plan_id }), () => save({ planned_track_id: best.plan_id }), {}, "check"));
+  }).catch(() => {}); // a suggestion is optional
+  return box;
+}
+
 // The header is redrawn after a save; this keeps "saved" visible once.
 let savedNotes = null;
 function noteStatus(id) {
@@ -158,6 +174,7 @@ function header(record, analysis, refresh) {
       el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
       ...links),
     el("div", { class: "row", style: "margin-top:8px" }, ...edits),
+    record.kind.value === "activity" && !record.planned_track_id ? planSuggestion(record, save) : null,
     record.kind.value === "activity" ? contextPicker(record, saveNotes, { status: noteStatus(record.id) }) : null);
 }
 

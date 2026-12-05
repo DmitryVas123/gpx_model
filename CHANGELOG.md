@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **Suggested plan (13.3):** for an activity without a linked plan, ALPHA
+    compares its line with the stored plans and suggests the best match
+    (`alpha suggest-plan ID`, the track header's "Link to #N"); nothing
+    is linked automatically. Report format `25`.
 -   **Export archives (13.2):** `alpha import export.zip` imports the GPX
     files of a Strava or Garmin data export in place (also gzipped and in
     nested ZIPs), with size limits; FIT and TCX files are counted.

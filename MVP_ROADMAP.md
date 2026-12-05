@@ -591,7 +591,11 @@ extended list (UX review follow-up).
     archive's activity list for names and types where it has them. Still a
     manual import, no account access (see "Later": automatic import is not
     wanted). FIT files only with a separate decision (ADR).
--   **13.3 Suggested plan:** for an activity without a linked plan, ALPHA
+-   **13.3 built (2026-12-05):** `domain.overlap` (both ways, 50 m,
+    resampled every 25 m within source segments), `alpha suggest-plan`,
+    `GET /tracks/{id}/plan-suggestions` (report format 25), and "Seems to
+    have followed #N … [Link to #N]" in an unlinked activity's header.
+-   **13.3 Suggested plan (plan):** for an activity without a linked plan, ALPHA
     compares its line with the stored plans and suggests the best match
     with its overlap ("follows plan #15 for 92 % of its length"). The user
     confirms; nothing is linked automatically. Coordinates stay in the

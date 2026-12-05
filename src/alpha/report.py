@@ -14,6 +14,7 @@ from typing import Any
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.elevation import ElevationView
 from alpha.application.paths import PathComparisonView, PathView
+from alpha.application.plans import PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime
@@ -58,7 +59,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "24"
+REPORT_FORMAT_VERSION = "25"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1202,4 +1203,33 @@ def weather_report(view: WeatherView) -> dict[str, Any]:
         },
         "hourly": hours,
         "notes": list(WEATHER_NOTES),
+    }
+
+
+# --- suggested plan (Phase 13.3) ------------------------------------------------
+
+
+def plan_suggestions_report(v: PlanSuggestions) -> dict[str, Any]:
+    """Plans the activity seems to have followed; shares, no coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track_id": v.track_id,
+        "linked_plan_id": v.linked_plan_id,
+        "plans_compared": v.plans_compared,
+        "provenance": "calculated",
+        "params": {
+            "max_distance_m": v.params.max_distance_m,
+            "sample_spacing_m": v.params.sample_spacing_m,
+            "min_share": v.params.min_share,
+        },
+        "suggestions": [
+            {
+                "plan_id": s.plan_id,
+                "name": s.name,
+                "activity_on_plan": round(s.activity_on_plan, 3),
+                "plan_walked": round(s.plan_walked, 3),
+                "linked": s.linked,
+            }
+            for s in v.suggestions
+        ],
     }

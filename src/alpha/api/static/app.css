@@ -228,3 +228,7 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
                     background: var(--panel); color: var(--text); font-size: 14px; }
 .statusbar.notice.warn { border-color: var(--warn); }
 .statusbar[hidden] { display: none; }
+
+/* suggested plan (Phase 13.3) */
+.suggestion { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+.suggestion:empty { display: none; }
