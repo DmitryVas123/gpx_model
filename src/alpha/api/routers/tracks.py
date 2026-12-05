@@ -65,6 +65,15 @@ async def upload(
             "size_bytes": outcome.source.size_bytes,
         },
         "tracks": [record_report(r) for r in outcome.tracks],
+        "likely_duplicates": [
+            {
+                "track_id": d.track_id,
+                "of_track_id": d.of_track_id,
+                "start_difference_s": round(d.start_difference_s),
+                "length_difference": round(d.length_difference, 4),
+            }
+            for d in outcome.likely_duplicates
+        ],
     }
 
 

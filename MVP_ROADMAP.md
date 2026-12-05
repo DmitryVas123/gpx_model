@@ -54,6 +54,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
+In progress: Phase 13, easier data and clearer feedback; Phase 14
+(planning a hike) is planned.
 
 ## Open items
 
@@ -560,6 +562,60 @@ go/no-go advice (PROJECT_VISION.md).
 -   **Exit criteria:** annotations stored, editable on the page and in the
     CLI, and shown in Progress, Compare, and the overview; season shown for
     every dated activity; German for every new text.
+
+### Phase 13 --- Easier data, clearer feedback (in progress, 2026-12-05)
+
+**Why:** every fitted number waits on real data (7 activities; the
+flat/vertical model needs 8 routes, a context factor 8 noted activities on
+5 routes). This phase makes it easier to get hikes in and to annotate them
+consistently, and says what is still missing. Chosen by the owner from an
+extended list (UX review follow-up).
+
+-   **13.1 built (2026-12-05):** `alpha import FOLDER` (recursive, one
+    summary), likely duplicates in the import result, the CLI, and the
+    page's import summary (which names the new tracks).
+-   **13.1 Folders and duplicates (plan):** `alpha import` takes folders (all
+    `*.gpx` inside, recursively) and prints one summary (new, already
+    stored, failed); a **likely duplicate** (another stored activity
+    starting within 2 minutes, length within 3 %) is flagged on import, in
+    the CLI and on the page, never merged or dropped on its own. The page
+    shows the import summary visibly and names the new tracks.
+-   **13.2 Export archives:** import the ZIP from Strava's or Garmin's
+    "download your data", locally: its GPX files (also `.gpx.gz`), with the
+    archive's activity list for names and types where it has them. Still a
+    manual import, no account access (see "Later": automatic import is not
+    wanted). FIT files only with a separate decision (ADR).
+-   **13.3 Suggested plan:** for an activity without a linked plan, ALPHA
+    compares its line with the stored plans and suggests the best match
+    with its overlap ("follows plan #15 for 92 % of its length"). The user
+    confirms; nothing is linked automatically. Coordinates stay in the
+    backend (ADR-022).
+-   **13.4 Annotate many at once:** select several rows in the list's Edit
+    mode and set effort, conditions, or equipment once; a filter for
+    activities without effort or notes.
+-   **13.5 What is missing:** on Personal speeds, what each model and
+    context factor still needs; a data-quality list (GPS jumps, gaps,
+    missing elevation, guessed kinds) with links to the tracks.
+-   **13.6 Local model health:** detect a failing Ollama (e.g. the CUDA
+    error after long uptime) and say clearly that it needs a restart; a
+    small status on the page.
+-   **13.7 UX review again:** the same reviewer set-up as before (demo
+    data, task list, browser driver), to measure the change.
+-   **Exit criteria:** a folder or an export archive imports in one step
+    with duplicates flagged; plan links can be confirmed from a
+    suggestion; many activities can be annotated at once; the page says
+    what data is missing; German for every new text.
+
+### Phase 14 --- Planning a hike (planned)
+
+-   A **timeline** for a planned route: estimated time at each climb
+    section (ranges, personal or DIN speeds); times only, never advice.
+-   A **printable plan sheet**: profile, climbs, path types, timeline.
+-   **Alternatives side by side**: two or three plans in one table, not
+    ranked.
+-   **Export** of a plan with estimated times as GPX waypoints.
+-   **"What if" with a note**, only once a real context factor passes its
+    gates (ADR-030).
 
 ### Later (only when a real need appears)
 

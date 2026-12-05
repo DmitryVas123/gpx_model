@@ -16,7 +16,7 @@ from alpha.application.paths import (
 )
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ScenarioView
-from alpha.application.tracks import TrackComparison, TrackListItem
+from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
@@ -1241,3 +1241,26 @@ def restored(o: RestoreOutcome, out: TextIO) -> None:
             f"  warning: {relative} is in neither files/ nor backups/files/", file=out
         )
     print("Restart alpha serve if it is running.", file=out)
+
+
+def import_summary(
+    files: int,
+    new: int,
+    known: int,
+    failed: int,
+    duplicates: Sequence[LikelyDuplicate],
+    out: TextIO,
+) -> None:
+    if files > 1:
+        print(
+            f"{files} files: {new} new, {known} already stored, {failed} failed",
+            file=out,
+        )
+    for d in duplicates:
+        print(
+            f"  likely duplicate: #{d.track_id} starts "
+            f"{d.start_difference_s / 60:.0f} min from #{d.of_track_id} and its "
+            f"length differs by {d.length_difference:.1%}. Keep both, or remove "
+            f"one with: alpha delete {d.track_id}",
+            file=out,
+        )

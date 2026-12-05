@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **Import (13.1):** `alpha import` takes folders (every `*.gpx` inside)
+    and ends with one summary; a new activity that starts within 2 minutes
+    of a stored one with about the same length is flagged as a likely
+    duplicate (CLI, `POST /files` `likely_duplicates`, the page's import
+    summary). Nothing is merged or dropped.
 -   **Backups:** `alpha backup` copies a profile's database (SQLite online
     backup, also while `alpha serve` runs) and its original GPX files into
     `backups/`; `--all`, `--list`, and `--restore NAME --yes` (the current

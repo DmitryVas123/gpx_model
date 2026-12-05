@@ -220,10 +220,21 @@ class SourceFileInfo(Strict):
     size_bytes: int
 
 
+class LikelyDuplicate(Strict):
+    track_id: int
+    of_track_id: int = Field(description="the stored track it looks like")
+    start_difference_s: float
+    length_difference: float = Field(description="relative, 0.01 = 1 %")
+
+
 class ImportResult(Strict):
     created: bool = Field(description="false: identical bytes were already imported")
     source_file: SourceFileInfo
     tracks: list[TrackRecord]
+    likely_duplicates: list[LikelyDuplicate] = Field(
+        description="new tracks starting within 2 min of a stored one, with a "
+        "length within 3 % (only flagged)"
+    )
 
 
 class TrackEdit(Strict):

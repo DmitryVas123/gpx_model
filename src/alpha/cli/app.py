@@ -39,6 +39,7 @@ from alpha.application.scenarios import estimate_duration, estimate_personal
 from alpha.application.tracks import (
     DemProfileMissingError,
     InvalidEditError,
+    LikelyDuplicate,
     TrackNotFoundError,
     Workspace,
     compare_tracks,
@@ -187,8 +188,12 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("file", type=Path)
     _add_analysis_options(sub, elevation=False)
 
-    sub = command("import", "store GPX files and analyse them", _import)
-    sub.add_argument("files", type=Path, nargs="+")
+    sub = command(
+        "import",
+        "store GPX files and analyse them (folders: every *.gpx inside)",
+        _import,
+    )
+    sub.add_argument("files", type=Path, nargs="+", metavar="FILE_OR_FOLDER")
 
     command("list", "list stored tracks", _list)
 
@@ -704,24 +709,49 @@ def _weather(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _gpx_files(paths: list[Path]) -> list[Path]:
+    """Files as given; folders: every *.gpx inside (recursively, sorted)."""
+    found: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            found += sorted(
+                p for p in path.rglob("*") if p.is_file() and p.suffix.lower() == ".gpx"
+            )
+        else:
+            found.append(path)
+    return found
+
+
 def _import(args: argparse.Namespace, out: TextIO) -> int:
+    files = _gpx_files(args.files)
+    if not files:
+        print("No GPX files found.", file=out)
+        return EXIT_READ_ERROR
+
     def action(ws: Workspace) -> int:
         status = EXIT_OK
-        for path in args.files:
+        new = known = failed = 0
+        duplicates: list[LikelyDuplicate] = []
+        for path in files:
             data = _read(path, out)
             if data is None:
                 status = EXIT_READ_ERROR
+                failed += 1
                 continue
             try:
                 outcome = import_file(ws, path.name, data)
             except GpxReadError as exc:
                 print(f"error: {path.name}: {exc.code}: {exc.message}", file=out)
                 status = EXIT_READ_ERROR
+                failed += 1
                 continue
             verb = "imported" if outcome.created else "already imported"
+            new, known = new + outcome.created, known + (not outcome.created)
             print(f"{path.name}: {verb}", file=out)
             for record in outcome.tracks:
                 print(f"  {render.record_line(record)}", file=out)
+            duplicates += outcome.likely_duplicates
+        render.import_summary(len(files), new, known, failed, duplicates, out)
         print(f"data directory: {args.data_dir}", file=out)
         return status
 

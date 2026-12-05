@@ -300,7 +300,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /health` | Liveness, version, active profile, whether it is synthetic, whether OSM path data is stored |
 | `GET /profiles` | Local profiles (names and synthetic flag only) |
 | `PUT /profile` | Switch the active profile: `{"name": "dev"}` (create profiles with the CLI) |
-| `POST /files?filename=` | Import GPX sent as the raw body (201 new / 200 already imported) |
+| `POST /files?filename=` | Import GPX sent as the raw body (201 new / 200 already imported); `likely_duplicates` lists new tracks that look like stored ones |
 | `GET /tracks` | Stored tracks with summaries and `dem_datasets` |
 | `GET /tracks/{id}` | Full analysis; analysis options as query parameters |
 | `PATCH /tracks/{id}` | `kind`, `elevation_source`, `planned_track_id`, `clear_planned_track`, `effort`, `clear_effort` |

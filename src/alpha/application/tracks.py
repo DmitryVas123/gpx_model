@@ -88,10 +88,61 @@ class Workspace:
 
 
 @dataclass(frozen=True)
+class LikelyDuplicate:
+    """A new track that looks like one already stored: the same hike,
+    exported twice (e.g. from the watch and from an app). Only flagged."""
+
+    track_id: int
+    of_track_id: int
+    start_difference_s: float
+    length_difference: float  # relative, |a - b| / max(a, b)
+
+
+# A likely duplicate starts within this many seconds of a stored track and
+# its length differs by at most this share (Phase 13.1). Import heuristics,
+# not analysis parameters: they change no calculated value.
+DUPLICATE_MAX_START_S = 120.0
+DUPLICATE_MAX_LENGTH_DIFFERENCE = 0.03
+
+
+@dataclass(frozen=True)
 class ImportOutcome:
     source: SourceFileRecord
     created: bool  # False: identical bytes were already imported
     tracks: tuple[TrackRecord, ...]
+    likely_duplicates: tuple[LikelyDuplicate, ...] = ()
+
+
+def likely_duplicates(
+    repo: Repository, track_ids: Sequence[int], params: AnalysisParams
+) -> tuple[LikelyDuplicate, ...]:
+    """Stored tracks that start at about the same time and have about the
+    same length as the given ones (never compared with each other twice)."""
+    summaries = repo.summaries(ALGORITHM_VERSION, params_hash(params))
+    records = {r.id: r for r in repo.list_tracks()}
+    found: list[LikelyDuplicate] = []
+    for track_id in track_ids:
+        new = records.get(track_id)
+        new_summary = summaries.get(track_id)
+        if new is None or new.started_at_utc is None or new_summary is None:
+            continue
+        for other in records.values():
+            other_summary = summaries.get(other.id)
+            if (
+                (other.id in track_ids and other.id >= track_id)
+                or other.started_at_utc is None
+                or other_summary is None
+            ):
+                continue
+            start = abs((new.started_at_utc - other.started_at_utc).total_seconds())
+            a, b = new_summary.distance_m, other_summary.distance_m
+            length = abs(a - b) / max(a, b) if max(a, b) > 0 else 0.0
+            if (
+                start <= DUPLICATE_MAX_START_S
+                and length <= DUPLICATE_MAX_LENGTH_DIFFERENCE
+            ):
+                found.append(LikelyDuplicate(track_id, other.id, start, length))
+    return tuple(found)
 
 
 def import_file(
@@ -138,11 +189,14 @@ def import_file(
             ):
                 repo.save_analysis(track_id, analyse(source_track.track, params))
             tracks = _records(repo, source.track_ids)
+            duplicates = likely_duplicates(
+                repo, source.track_ids, params or AnalysisParams()
+            )
     except BaseException:
         if written:
             ws.files.delete(stored_path)
         raise
-    return ImportOutcome(source, True, tracks)
+    return ImportOutcome(source, True, tracks, duplicates)
 
 
 def _records(repo: Repository, track_ids: tuple[int, ...]) -> tuple[TrackRecord, ...]:

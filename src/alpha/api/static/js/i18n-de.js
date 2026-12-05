@@ -405,4 +405,8 @@ export default {
   "Not stored yet. A terrain model gives elevation independent of the device. Downloads are off: put OPENTOPOGRAPHY_API_KEY in .env and restart `alpha serve`, or in a terminal:": "Noch nicht gespeichert. Ein Geländemodell liefert Höhen unabhängig vom Gerät. Downloads sind aus: OPENTOPOGRAPHY_API_KEY in .env eintragen und `alpha serve` neu starten, oder im Terminal:",
   "downloads them.": "lädt sie herunter.",
   "shows which regions (nothing is sent);": "zeigt, welche Regionen (es wird nichts gesendet);",
+  // Phase 13.1: import summary
+  "New: {list}.": "Neu: {list}.",
+  "#{id} looks like a duplicate of #{of} (same start and length): keep both, or delete one.": "#{id} sieht aus wie ein Duplikat von #{of} (gleicher Start, gleiche Länge): beide behalten oder eine löschen.",
+  "Close": "Schließen",
 };

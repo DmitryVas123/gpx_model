@@ -55,10 +55,17 @@ async function render() {
   }
 }
 
-function status(text, warn = false) {
+// notice: a result to read (import summary), with a close button.
+function status(text, warn = false, notice = false) {
   const bar = $("status");
-  bar.textContent = text;
+  bar.replaceChildren(el("span", {}, text));
+  if (notice && text) {
+    const close = el("button", { type: "button", class: "icon-button", title: t("Close"), "aria-label": t("Close") }, "×");
+    close.addEventListener("click", () => { bar.hidden = true; });
+    bar.append(close);
+  }
   bar.classList.toggle("warn", warn);
+  bar.classList.toggle("notice", notice);
   bar.hidden = !text;
 }
 
@@ -111,7 +118,7 @@ async function importFiles(files) {
   const skipped = files.length - gpx.length;
   if (!gpx.length) { status(t("No GPX files among the dropped files."), true); return; }
   let imported = 0, known = 0, firstNew = null;
-  const failed = [];
+  const failed = [], added = [], duplicates = [];
   for (const [n, file] of gpx.entries()) {
     status(t("Importing {n} of {all}: {name}", { n: n + 1, all: gpx.length, name: file.name }));
     try {
@@ -119,13 +126,19 @@ async function importFiles(files) {
         method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
       });
       if (r.created) imported += 1; else known += 1;
+      if (r.created) added.push(...r.tracks.map((x) => `#${x.id} ${x.name || t("(unnamed)")}`));
+      duplicates.push(...(r.likely_duplicates || []));
       if (r.created && firstNew == null && r.tracks.length) firstNew = r.tracks[0].id;
     } catch (e) { failed.push(`${file.name} (${e.message})`); }
   }
   status(t("Imported {imported}, already there {known}, failed {failed}.",
     { imported, known, failed: failed.length })
+    + (added.length ? " " + t("New: {list}.", { list: added.slice(0, 5).join(", ")
+      + (added.length > 5 ? ", …" : "") }) : "")
+    + duplicates.map((d) => " " + t("#{id} looks like a duplicate of #{of} (same start and length): keep both, "
+      + "or delete one.", { id: d.track_id, of: d.of_track_id })).join("")
     + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
-    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0);
+    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0 || duplicates.length > 0, true);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
   refreshPreviews();

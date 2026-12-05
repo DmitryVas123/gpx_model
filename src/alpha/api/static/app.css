@@ -221,3 +221,10 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 .cmd { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .cmd code { background: var(--area); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
 .cmd button.copy { padding: 0 6px; font-size: 11px; }
+
+/* import summary (Phase 13.1): a result to read, not a passing hint */
+.statusbar.notice { display: flex; gap: 12px; align-items: center; justify-content: space-between;
+                    margin: 8px 16px 0; border: 1px solid var(--line); border-radius: 8px;
+                    background: var(--panel); color: var(--text); font-size: 14px; }
+.statusbar.notice.warn { border-color: var(--warn); }
+.statusbar[hidden] { display: none; }
