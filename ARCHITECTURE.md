@@ -145,7 +145,7 @@ gpx_model/
 │       ├── errors.py              # ApiError, exception -> status mapping
 │       ├── request_log.py         # one privacy-preserving log line per request
 │       ├── reports.py             # use case -> report, shared by routes
-│       ├── routers/               # meta, tracks, analysis, elevation, explanations
+│       ├── routers/               # meta, tracks, analysis, elevation, explanations, weather
 │       ├── schemas.py             # Pydantic models (extra="forbid")
 │       ├── server.py              # uvicorn runner (alpha serve)
 │       └── static/
@@ -154,9 +154,12 @@ gpx_model/
 │           ├── map.js             # map module (MapLibre), ADR-022
 │           ├── js/                # ES modules, no build step:
 │           │                      #   main (router), api (state), dom, i18n, i18n-de,
-│           │                      #   tracks (list), detail (tabs), profile,
-│           │                      #   paths, dem, scenarios, compare, explain,
-│           │                      #   progress (charts), infographics, views
+│           │                      #   tracks (list, Edit mode), detail (tabs), profile,
+│           │                      #   paths, dem, scenarios (timeline), compare, explain,
+│           │                      #   progress (charts), infographics, views (speeds),
+│           │                      #   context (notes, season), weather, check (data
+│           │                      #   check, what would help), notes (server texts in
+│           │                      #   German), icons
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -170,6 +173,7 @@ gpx_model/
 │   ├── simulate_baseline.py       # simulation study of the speed models (ADR-021)
 │   ├── simulate_misspecification.py # the models under other time models (ADR-024)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
+│   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml

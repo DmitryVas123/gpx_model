@@ -63,6 +63,7 @@ nav:
   - Data model: data-model.md
   - Architecture: architecture.md
   - Roadmap: roadmap.md
+  - Backlog: backlog.md
   - Changelog: changelog.md
   - Decisions:
       - adr/index.md

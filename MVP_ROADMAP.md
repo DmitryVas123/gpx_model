@@ -25,10 +25,12 @@
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
+| 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
+| 14 Planning a hike | 🔄 | Timeline per planned route, plan against activity in Compare; next: alternatives side by side, printable sheet, GPX export | — |
 
-Release `0.2.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`24`, database schema `6`.
-The test suite has about 1,345 tests, including architecture rules,
+Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 so far are unreleased.
+Versions: algorithm `0.3.0`, report format `29`, database schema `6`.
+The test suite has about 1,425 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -54,8 +56,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-In progress: Phase 13 (easier data, clearer feedback) is done; in progress: Phase 14
-(planning a hike).
+Phase 13 (easier data, clearer feedback) is merged (PR #10). In progress:
+Phase 14 (planning a hike), on the branch `ph-14`.
 
 ## Open items
 
