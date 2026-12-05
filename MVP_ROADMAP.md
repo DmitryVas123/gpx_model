@@ -54,8 +54,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-In progress: Phase 13 (easier data, clearer feedback) is done; Phase 14
-(planning a hike) is next.
+In progress: Phase 13 (easier data, clearer feedback) is done; in progress: Phase 14
+(planning a hike).
 
 ## Open items
 
@@ -638,19 +638,36 @@ extended list (UX review follow-up).
     suggestion; many activities can be annotated at once; the page says
     what data is missing; German for every new text.
 
-### Phase 14 --- Planning a hike (planned)
+### Phase 14 --- Planning a hike (in progress, 2026-12-05)
 
--   A **timeline** for a planned route: estimated time at each climb
-    section (ranges, personal or DIN speeds); times only, never advice.
--   A **printable plan sheet**: profile, climbs, path types, timeline.
--   **Alternatives side by side**: two or three plans in one table, not
-    ranked.
--   **Export** of a plan with estimated times as GPX waypoints.
--   **Plan against activity in Compare**: the plan's estimated time next
-    to the activity's recorded time (UX review 2), so Compare answers
-    "how did the hike differ from the plan".
--   **"What if" with a note**, only once a real context factor passes its
-    gates (ADR-030).
+**Why:** ALPHA pays off before a hike: how long, where the time goes,
+how alternatives compare, and what to take along on paper or on the
+watch. Estimates only, never advice (PROJECT_VISION.md).
+
+-   **14.1 built (2026-12-05):** a **timeline** in every scenario report
+    (report format 28): moving time from the start to the end of each
+    climb section, the highest point, and the end, per scenario
+    (faster / baseline / slower; DIN or personal speeds). Distance,
+    ascent, and descent up to a point come from the profile bins, scaled
+    to the route's totals, so the end equals the scenario. Shown in
+    `alpha scenarios` and on the Scenarios tab.
+-   **14.2 Plan against activity in Compare:** the plan's estimated time
+    next to the activity's recorded time (UX review 2), so Compare
+    answers "how did the hike differ from the plan".
+-   **14.3 Alternatives side by side:** two or three planned routes in
+    one table (distance, ascent, steep share, path types, estimated
+    time), not ranked.
+-   **14.4 Printable plan sheet:** profile, climbs, path types, and the
+    timeline on one page (print styles; print or save as PDF).
+-   **14.5 Export:** a planned route with estimated times as GPX
+    waypoints (e.g. "Top of climb 2, about 2:40 h"), for a watch or an
+    app.
+-   **Later, gated:** "what if" with a note, only once a real context
+    factor passes its gates (ADR-030).
+-   **Exit criteria:** for a planned route, the page and the CLI show
+    where the time goes, compare it with what was walked and with
+    alternatives, and give a printable sheet and a GPX with times; every
+    time is labelled as an estimate; German for every new text.
 
 ### Later (only when a real need appears)
 

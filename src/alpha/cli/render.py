@@ -450,6 +450,25 @@ def scenarios(v: ScenarioView, out: TextIO) -> None:
                     file=out,
                 )
 
+    if r.timeline:
+        print(file=out)
+        labels = [s.label for s in r.scenarios]
+        print(
+            "  Timeline (moving time from the start, estimated): " + " / ".join(labels),
+            file=out,
+        )
+        for p in r.timeline:
+            ele = "" if p.elevation_m is None else f"{p.elevation_m:>6.0f} m"
+            times = " / ".join(hm(m) for m in p.moving_s)
+            print(
+                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<8} {times}",
+                file=out,
+            )
+        print(
+            "    Breaks are not placed along the route; times are not a schedule.",
+            file=out,
+        )
+
     print(file=out)
     print("  Notes", file=out)
     for note in r.uncertainty_notes:

@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `27`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `28`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"27"`).
+(currently `"28"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -582,6 +582,7 @@ Format history:
 -   27 added `elapsed_s` and `rate_m_h` to climb sections (observed time in
     the section's bins, stops included; null for a plan) and
     `related_track_id` to data-check issues.
+-   28 added `timeline` to scenario reports (Phase 14.1).
 
 The report itself contains:
 
@@ -750,7 +751,24 @@ class ScenarioResult:
     inputs: ScenarioInputs
     scenarios: tuple[DurationScenario, ...]
     uncertainty_notes: tuple[str, ...]
+    timeline: tuple[TimelinePoint, ...]   # Phase 14.1; empty without elevation
+
+@dataclass(frozen=True)
+class TimelinePoint:
+    distance_m: float                 # along the profile
+    elevation_m: float | None
+    kind: str                         # start | top | bottom | highest | end
+    moving_s: tuple[float, ...]       # one per speed multiplier
 ```
+
+**Timeline** (Phase 14.1): the method applied to the route from the start
+up to the end of each climb section (`top` for a climb, `bottom` for a
+descent), the highest point, and the end. Distance, ascent, and descent up
+to a point come from the profile bins, scaled so their totals equal the
+route's (hysteresis ascent), so the last point equals the scenario's moving
+time exactly. Breaks and delay are not placed along the route. JSON:
+`timeline` with `provenance` `estimated`, `note`, and `points[]`
+(`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
 
 **Uncertainty notes**:
 

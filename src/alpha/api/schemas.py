@@ -401,10 +401,24 @@ class Scenarios(Strict):
     scenarios: list[DurationScenario]
     observed: list[Observed]
     uncertainty_notes: list[str]
+    timeline: "Timeline"
     elevation_series: ElevationSeries
     personal: PersonalInfo | None = Field(
         description="what fitted personal speeds rest on (ADR-019)"
     )
+
+
+class TimelinePoint(Strict):
+    distance_m: float
+    elevation_m: float | None
+    kind: Literal["start", "top", "bottom", "highest", "end"]
+    moving_s: dict[str, float] = Field(description="per scenario label")
+
+
+class Timeline(Strict):
+    provenance: Literal["estimated"]
+    note: str
+    points: list[TimelinePoint] = Field(description="empty without complete elevation")
 
 
 # --- DEM elevation (ADR-012) ------------------------------------------------------

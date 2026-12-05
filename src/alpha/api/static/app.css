@@ -146,7 +146,7 @@ svg text { fill: var(--muted); font-size: 11px; }
 ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .scroll { overflow-x: auto; }
 label { color: var(--muted); font-size: 13px; }
-label input[type="number"] { width: 80px; margin-left: 4px; }
+label input[type="number"] { width: 92px; margin-left: 4px; }
 .map { height: 420px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .explain { margin-top: 12px; }
 .synthetic-banner { margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--warn);

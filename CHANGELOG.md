@@ -6,6 +6,9 @@ with each release.
 
 ## Unreleased
 
+-   **Timeline (14.1):** every estimate shows the moving time from the
+    start to the top of each climb, the bottom of each descent, the
+    highest point, and the end, per scenario (report format `28`).
 -   **From the second UX review (13.7):** delete a GPX file from the
     track header (showing its tracks first); likely duplicates named in
     "What would help"; time and m/h per climb section (report format

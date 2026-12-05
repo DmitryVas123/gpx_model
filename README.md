@@ -132,6 +132,14 @@ alpha progress                    # speed factor by date, months, repeated route
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 ```
 
+Every estimate ends with a **timeline**: the moving time from the start to
+the top of each climb, the bottom of each descent, the highest point, and
+the end, for the faster, baseline, and slower scenario (breaks not
+included). It is an estimate, not a schedule.
+
+``` bash
+```
+
 `alpha baseline` fits:
 -   one speed factor once you have 5 different routes;
 -   separate flat and climbing speeds once you have 8 routes that differ

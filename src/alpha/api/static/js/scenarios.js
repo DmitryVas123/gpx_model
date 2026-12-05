@@ -77,6 +77,21 @@ async function estimate(out, id) {
       model: p.model, n: p.n_activities, routes: p.n_routes, effort: p.effort,
       error: Math.round(100 * p.loo_median_abs_error), meaning: p.range_meaning })));
   }
+  // Phase 14.1: moving time from the start to points of the route.
+  const points = s.timeline?.points || [];
+  if (points.length > 2) {
+    const labels = s.scenarios.map((x) => x.label);
+    const kinds = { start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point", end: "end" };
+    parts.push(el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
+      el("div", { class: "scroll" }, table(
+        [[t("km"), true], [t("Elevation"), true], [t("Point")], ...labels.map((l) => [t(l), true])],
+        points.map((p) => el("tr", { class: p.kind === "end" ? "total" : null },
+          el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
+          el("td", { class: "num" }, metres(p.elevation_m)),
+          el("td", {}, t(kinds[p.kind] || p.kind)),
+          ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))))))),
+      el("p", { class: "muted" }, noteText(s.timeline.note)));
+  }
   if (s.observed.length) {
     parts.push(el("h3", { class: "observed" }, t("Observed (recorded, not estimated)")));
     parts.push(el("ul", { class: "notes" }, ...s.observed.map((o) => el("li", { class: "observed" },

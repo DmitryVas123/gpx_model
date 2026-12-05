@@ -504,4 +504,14 @@ export default {
   "{n} steps faster than {limit} m/s, together {m} m: possible GPS jumps or motorised transport.": "{n} Schritte schneller als {limit} m/s, zusammen {m} m: mögliche GPS-Sprünge oder Fahrt mit einem Fahrzeug.",
   "{wind}, gusts {gusts}": "{wind}, Böen {gusts}",
   "Tick activities to edit them together.": "Hake Aktivitäten an, um sie gemeinsam zu bearbeiten.",
+  // Phase 14.1: timeline
+  "start": "Start",
+  "top of a climb": "Ende eines Anstiegs",
+  "bottom of a descent": "Ende eines Abstiegs",
+  "highest point": "höchster Punkt",
+  "end": "Ziel",
+  "Moving time from the start, by the same method and speeds as the scenarios, applied to the route up to each point. Breaks and delay are not placed along the route; add your own. Times are estimates, not a schedule to keep.": "Gehzeit ab dem Start, mit derselben Methode und denselben Geschwindigkeiten wie die Szenarien, angewandt auf die Route bis zu jedem Punkt. Pausen und Verzögerung sind nicht entlang der Route verteilt; rechne deine eigenen dazu. Die Zeiten sind Schätzungen, kein Zeitplan.",
+  "Timeline": "Zeitverlauf",
+  "km": "km",
+  "Point": "Punkt",
 };

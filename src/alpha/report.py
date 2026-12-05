@@ -62,7 +62,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "27"
+REPORT_FORMAT_VERSION = "28"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -395,9 +395,34 @@ def scenario_report(
             for o in observed
         ],
         "uncertainty_notes": list(result.uncertainty_notes),
+        # Phase 14.1: moving time from the start to points of the route.
+        "timeline": {
+            "provenance": "estimated",
+            "note": TIMELINE_NOTE,
+            "points": [
+                {
+                    "distance_m": round(p.distance_m, 0),
+                    "elevation_m": _round(p.elevation_m, 0),
+                    "kind": p.kind,
+                    "moving_s": {
+                        s.label: round(m, 0)
+                        for s, m in zip(result.scenarios, p.moving_s, strict=True)
+                    },
+                }
+                for p in result.timeline
+            ],
+        },
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
     }
+
+
+TIMELINE_NOTE = (
+    "Moving time from the start, by the same method and speeds as the "
+    "scenarios, applied to the route up to each point. Breaks and delay are "
+    "not placed along the route; add your own. Times are estimates, not a "
+    "schedule to keep."
+)
 
 
 def _iso(value: datetime | None) -> str | None:
