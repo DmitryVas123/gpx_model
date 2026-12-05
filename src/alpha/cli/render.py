@@ -18,7 +18,7 @@ from alpha.application.paths import (
 )
 from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
-from alpha.application.scenarios import ScenarioView
+from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
 from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
@@ -1399,3 +1399,28 @@ def model_status(s: OllamaStatus, out: TextIO) -> None:
             "error after long uptime is the usual cause.",
             file=out,
         )
+
+
+def plan_against_activity(p: PlanAgainstActivity | None, out: TextIO) -> None:
+    if p is None:
+        return
+    print(file=out)
+    print(
+        f"Plan #{p.plan_id} against activity #{p.activity_id} (moving time, no breaks)",
+        file=out,
+    )
+    print(
+        f"  recorded on #{p.activity_id}: {hm(p.recorded_moving_s)} (observed)",
+        file=out,
+    )
+    for e in p.estimates:
+        lo, hi = e.range_s
+        print(
+            f"  estimated, {e.label}: {hm(e.moving_s)} ({hm(lo)}-{hm(hi)})",
+            file=out,
+        )
+    print(
+        "  The activity may have taken another line or met other conditions; the "
+        "difference is what happened, not a judgement.",
+        file=out,
+    )

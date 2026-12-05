@@ -38,7 +38,11 @@ from alpha.application.profiles import (
     open_profile,
 )
 from alpha.application.progress import progress
-from alpha.application.scenarios import estimate_duration, estimate_personal
+from alpha.application.scenarios import (
+    estimate_duration,
+    estimate_personal,
+    plan_against_activity,
+)
 from alpha.application.tracks import (
     DemProfileMissingError,
     InvalidEditError,
@@ -884,6 +888,7 @@ def _comparison_json(
         c.result,
         c.dem_a,
         c.dem_b,
+        plan_against_activity(ws, a, b, params),
     )
 
 
@@ -900,6 +905,9 @@ def _compare(args: argparse.Namespace, out: TextIO) -> int:
             return EXIT_OK
         c = compare_tracks(ws, args.track_a, args.track_b, params)
         render.comparison(c, out)
+        render.plan_against_activity(
+            plan_against_activity(ws, args.track_a, args.track_b, params), out
+        )
         return EXIT_OK
 
     return _with_workspace(args, out, action)

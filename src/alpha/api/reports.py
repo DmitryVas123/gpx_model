@@ -10,6 +10,7 @@ from alpha.application.scenarios import (
     ScenarioView,
     estimate_duration,
     estimate_personal,
+    plan_against_activity,
 )
 from alpha.application.tracks import Workspace, compare_tracks
 from alpha.domain.analysis import AnalysisParams
@@ -34,6 +35,7 @@ def comparison_json(
         c.result,
         c.dem_a,
         c.dem_b,
+        plan_against_activity(ws, a, b, params),
     )
 
 

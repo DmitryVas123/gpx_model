@@ -651,7 +651,12 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     ascent, and descent up to a point come from the profile bins, scaled
     to the route's totals, so the end equals the scenario. Shown in
     `alpha scenarios` and on the Scenarios tab.
--   **14.2 Plan against activity in Compare:** the plan's estimated time
+-   **14.2 built (2026-12-05):** `plan_against_activity` in comparison
+    reports (report format 29), `alpha compare` prints it, and Compare
+    shows recorded moving time beside the plan's estimate (DIN and, if
+    fitted, personal speeds, with ranges) and links to the plan's
+    timeline.
+-   **14.2 Plan against activity in Compare (plan):** the plan's estimated time
     next to the activity's recorded time (UX review 2), so Compare
     answers "how did the hike differ from the plan".
 -   **14.3 Alternatives side by side:** two or three planned routes in

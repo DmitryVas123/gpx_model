@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `28`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `29`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"28"`).
+(currently `"29"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -583,6 +583,7 @@ Format history:
     the section's bins, stops included; null for a plan) and
     `related_track_id` to data-check issues.
 -   28 added `timeline` to scenario reports (Phase 14.1).
+-   29 added `plan_against_activity` to comparison reports (Phase 14.2).
 
 The report itself contains:
 
@@ -769,6 +770,15 @@ route's (hysteresis ascent), so the last point equals the scenario's moving
 time exactly. Breaks and delay are not placed along the route. JSON:
 `timeline` with `provenance` `estimated`, `note`, and `points[]`
 (`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
+
+**Plan against activity** (Phase 14.2, `application.scenarios`): when a
+comparison pairs a planned route with an activity (either order), the
+comparison report carries `plan_against_activity`: `plan_id`,
+`activity_id`, `recorded` (observed moving and elapsed time), and
+`estimates[]` (provenance `estimated`): the plan's baseline moving time and
+faster/slower range with the DIN 33466 standard and, when a personal model
+is fitted, with the personal speeds (`source` `preset` or `fitted`). No
+breaks; null for two activities or two plans, or without elevation.
 
 **Uncertainty notes**:
 

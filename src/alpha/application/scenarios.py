@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from alpha.application.baseline import (
+    BaselineNotFittedError,
     PersonalAssumptions,
     personal_assumptions,
     personal_baseline,
@@ -19,9 +20,10 @@ from alpha.application.tracks import (
     dem_profile_for,
     require_track,
 )
-from alpha.domain.analysis import AnalysisParams
+from alpha.domain.analysis import Analysis, AnalysisParams
 from alpha.domain.scenarios import (
     DEFAULT_SPEED_MULTIPLIERS,
+    DIN_33466_STANDARD,
     DinAssumptions,
     ScenarioResult,
     implied_speed_multiplier,
@@ -191,3 +193,83 @@ def estimate_personal(
         )
         view = dataclasses.replace(view, result=result)
     return dataclasses.replace(view, personal=personal)
+
+
+# --- plan against activity (Phase 14.2) ---------------------------------------------
+
+
+@dataclass(frozen=True)
+class PlanTime:
+    source: str  # "preset" (DIN 33466 standard) or "fitted" (personal speeds)
+    label: str
+    moving_s: float  # baseline estimate for the plan
+    range_s: tuple[float, float]  # faster, slower scenario
+
+
+@dataclass(frozen=True)
+class PlanAgainstActivity:
+    """When a planned route is compared with an activity: the plan's
+    estimated moving time next to the activity's recorded one."""
+
+    plan_id: int
+    activity_id: int
+    recorded_moving_s: float | None
+    recorded_elapsed_s: float | None
+    estimates: tuple[PlanTime, ...]  # DIN standard, then personal if fitted
+
+
+def plan_against_activity(
+    ws: Workspace,
+    a: int,
+    b: int,
+    params: AnalysisParams | None = None,
+    baseline_params: BaselineParams | None = None,
+) -> PlanAgainstActivity | None:
+    """None unless exactly one of the two is a planned route and the other an
+    activity. Estimates without breaks: the recorded moving time excludes
+    stops as well."""
+    p = params or AnalysisParams()
+    with ws.db.transaction() as repo:
+        records = {i: require_track(repo, i) for i in (a, b)}
+        kinds = {i: r.kind for i, r in records.items()}
+        plans = [i for i in (a, b) if kinds[i] is TrackKind.PLANNED]
+        acts = [i for i in (a, b) if kinds[i] is TrackKind.ACTIVITY]
+        if len(plans) != 1 or len(acts) != 1:
+            return None
+        plan_id, activity_id = plans[0], acts[0]
+        _, plan_analysis = analysis_for(repo, plan_id, p)
+        _, act_analysis = analysis_for(repo, activity_id, p)
+    if plan_analysis.summary.ascent_m is None:
+        return None  # no usable elevation: no estimate
+    estimates = [
+        _plan_time(plan_analysis, DIN_33466_STANDARD, DEFAULT_SPEED_MULTIPLIERS)
+    ]
+    try:
+        personal = personal_assumptions(personal_baseline(ws, p, baseline_params))
+    except BaselineNotFittedError:
+        personal = None
+    if personal is not None:
+        estimates.append(
+            _plan_time(plan_analysis, personal.assumptions, personal.range_multipliers)
+        )
+    s = act_analysis.summary
+    return PlanAgainstActivity(
+        plan_id,
+        activity_id,
+        s.moving_time_s,
+        s.elapsed_time_s,
+        tuple(estimates),
+    )
+
+
+def _plan_time(
+    analysis: Analysis, assumptions: DinAssumptions, multipliers: tuple[float, ...]
+) -> PlanTime:
+    result = run_scenarios(analysis, assumptions, multipliers)
+    by_label = {x.label: x.breakdown.moving_s for x in result.scenarios}
+    return PlanTime(
+        str(assumptions.source),
+        assumptions.label or str(assumptions.source),
+        by_label["baseline"],
+        (by_label["faster"], by_label["slower"]),
+    )

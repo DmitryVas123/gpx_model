@@ -311,6 +311,31 @@ class Comparison(Strict):
     steepest_climb: ClimbPair
     notes: list[str]
     elevation_series: ElevationSeriesPair
+    plan_against_activity: "PlanAgainstActivity | None" = Field(
+        description="when one is a plan and the other an activity (Phase 14.2)"
+    )
+
+
+class PlanRecorded(Strict):
+    provenance: Literal["observed"]
+    moving_time_s: float | None
+    elapsed_time_s: float | None
+
+
+class PlanEstimate(Strict):
+    provenance: Literal["estimated"]
+    source: str = Field(description="preset (DIN 33466 standard) or fitted")
+    label: str
+    moving_s: float
+    range_s: list[float] = Field(description="faster, slower scenario")
+
+
+class PlanAgainstActivity(Strict):
+    plan_id: int
+    activity_id: int
+    recorded: PlanRecorded
+    estimates: list[PlanEstimate]
+    note: str
 
 
 # --- scenarios ---------------------------------------------------------------------

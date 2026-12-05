@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **Plan against activity (14.2):** comparing a planned route with an
+    activity shows the recorded moving time beside the plan's estimate
+    (DIN and personal speeds, with ranges), in Compare and `alpha compare`
+    (report format `29`).
 -   **Timeline (14.1):** every estimate shows the moving time from the
     start to the top of each climb, the bottom of each descent, the
     highest point, and the end, per scenario (report format `28`).

@@ -354,7 +354,6 @@ export default {
   "'{label}' are published reference values for an average hiker on marked trails, not personal values.": "„{label}“ sind veröffentlichte Richtwerte für durchschnittliche Wanderer auf markierten Wegen, keine persönlichen Werte.",
   "1 activity": "1 Aktivität",
   "1 route": "1 Route",
-  "A is a planned route without times:": "A ist eine geplante Route ohne Zeiten:",
   "ALPHA analyses your GPX hikes on this computer. Start with “Import GPX…” (planned routes and recorded hikes), pick a track in the list for its details, compare a plan with what you walked, and follow your progress and personal speeds.": "ALPHA analysiert deine GPX-Wanderungen auf diesem Computer. Beginne mit „Importieren…“ (geplante Routen und aufgezeichnete Wanderungen), wähle eine Tour in der Liste für die Details, vergleiche einen Plan mit dem, was du gegangen bist, und verfolge deinen Verlauf und dein persönliches Tempo.",
   "ALPHA's own explanations are in English; “Reword with local model” can give them in German, checked against the same numbers.": "ALPHAs eigene Erklärungen sind auf Englisch; „Mit lokalem Modell umformulieren“ kann sie auf Deutsch geben, geprüft gegen dieselben Zahlen.",
   "Add it in the Elevation tab…": "Im Reiter Höhe hinzufügen…",
@@ -378,7 +377,6 @@ export default {
   "The range (x{lo} to x{hi} speed) shows sensitivity to pace only, not to delays or conditions.": "Der Bereich (Tempo x{lo} bis x{hi}) zeigt nur die Empfindlichkeit für das Tempo, nicht für Verzögerungen oder Bedingungen.",
   "There is no {name} elevation for this track yet.": "Für diese Tour gibt es noch keine Höhe aus {name}.",
   "Use the recorded elevation": "Aufgezeichnete Höhe verwenden",
-  "its estimated duration": "ihre geschätzte Dauer",
   "parameters {hash}": "Parameter {hash}",
   "{km} km of the route is steeper than 25 %. The method uses only total distance, ascent, and descent, so steepness beyond that is not modelled.": "{km} km der Route sind steiler als 25 %. Die Methode nutzt nur Gesamtdistanz, Aufstieg und Abstieg, daher wird Steilheit darüber hinaus nicht modelliert.",
   "{label}: elevation metrics are unknown (incomplete elevation).": "{label}: Höhenwerte sind unbekannt (unvollständige Höhe).",
@@ -514,4 +512,11 @@ export default {
   "Timeline": "Zeitverlauf",
   "km": "km",
   "Point": "Punkt",
+  // Phase 14.2: plan against activity
+  "Estimated moving time of the plan (no breaks) next to the recorded moving time. The activity may have taken a different line or conditions than planned; the difference is what happened, not a judgement.": "Geschätzte Gehzeit des Plans (ohne Pausen) neben der aufgezeichneten Gehzeit. Die Aktivität kann eine andere Linie genommen oder andere Bedingungen gehabt haben als geplant; der Unterschied ist, was geschah, kein Urteil.",
+  "Plan against activity": "Plan und Aktivität",
+  "Recorded moving time (#{id})": "Aufgezeichnete Gehzeit (#{id})",
+  "Estimated, your speeds": "Geschätzt, deine Geschwindigkeiten",
+  "Estimated, DIN 33466 standard": "Geschätzt, DIN-33466-Standard",
+  "Timeline of the plan": "Zeitverlauf des Plans",
 };

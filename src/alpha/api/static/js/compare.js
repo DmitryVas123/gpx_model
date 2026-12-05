@@ -2,7 +2,7 @@
 // #/compare/A/B, so a plan and its activity can be linked from the details.
 
 import { api, elevationQuery, state } from "./api.js";
-import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
+import { button, el, hm, metric, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
 import { demFallback, demMissingText, mapFailed, mapModule } from "./detail.js";
 import { contextText } from "./context.js";
 import { explainBlock } from "./explain.js";
@@ -120,11 +120,19 @@ function summary(c, a) {
   const parts = [flagged.length
     ? t("Large differences: {list}.", { list: flagged.join(", ") })
     : t("No large difference in the compared values.")];
-  const planA = state.tracks.find((i) => i.record.id === a)?.record;
   const box = el("p", { class: "context-line" }, parts.join(" "));
-  if (planA?.kind.value === "planned") {
-    box.append(" ", t("A is a planned route without times:"), " ",
-      el("a", { href: `#/track/${a}/scenarios` }, t("its estimated duration")), ".");
-  }
-  return box;
+  const p = c.plan_against_activity;
+  if (!p) return box;
+  // Phase 14.2: the plan's estimated moving time next to the recorded one.
+  const plan = el("div", { class: "plan-vs" },
+    el("h3", {}, t("Plan against activity") + " "),
+    el("div", { class: "metrics" },
+      metric(t("Recorded moving time (#{id})", { id: p.activity_id }), hm(p.recorded.moving_time_s),
+        p.recorded.moving_time_s == null),
+      ...p.estimates.map((e) => metric(
+        e.source === "fitted" ? t("Estimated, your speeds") : t("Estimated, DIN 33466 standard"),
+        `${hm(e.moving_s)} (${hm(e.range_s[0])}–${hm(e.range_s[1])})`))),
+    el("p", { class: "muted" }, noteText(p.note), " ",
+      el("a", { href: `#/track/${p.plan_id}/scenarios` }, t("Timeline of the plan"))));
+  return el("div", {}, box, plan);
 }

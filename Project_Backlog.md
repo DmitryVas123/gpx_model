@@ -18,7 +18,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 ### Phase 14 --- Planning a hike (in progress)
 
 - [x] **14.1 Timeline for a planned route** (estimated times per climb section)
-- [ ] **14.2 Plan against activity in Compare** (estimated next to recorded time)
+- [x] **14.2 Plan against activity in Compare** (estimated next to recorded time)
 - [ ] **14.3 Alternative plans side by side**
 - [ ] **14.4 Printable plan sheet**
 - [ ] **14.5 Export a plan with estimated times as GPX waypoints**
