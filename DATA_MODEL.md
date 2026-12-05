@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `24`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `27`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -485,6 +485,9 @@ class ClimbSection:
     start_bin: int
     end_bin: int                      # inclusive
 
+def climb_elapsed_s(profile, climb) -> float | None  # time in its bins, stops
+                                                     # included; None if a bin has none
+
 @dataclass(frozen=True)
 class Analysis:
     algorithm_version: str
@@ -505,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"24"`).
+(currently `"27"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -573,6 +576,12 @@ Format history:
 -   23 added the weather report (`alpha weather --json`,
     `GET`/`POST /tracks/{id}/weather`; ADR-029).
 -   24 added `context_factors` to the baseline report (ADR-030).
+-   25 added the plan-suggestion report (`alpha suggest-plan --json`,
+    `GET /tracks/{id}/plan-suggestions`).
+-   26 added the data-check report (`alpha check --json`, `GET /data-check`).
+-   27 added `elapsed_s` and `rate_m_h` to climb sections (observed time in
+    the section's bins, stops included; null for a plan) and
+    `related_track_id` to data-check issues.
 
 The report itself contains:
 
@@ -1050,7 +1059,8 @@ are not part of `params_hash`. The baseline is fitted with the same
     -   in explanations, the activity and route counts are labels, not
         observed values, so model text calling them "recorded" is
         rejected. In personal fits they are observed.
--   `GET /health` reports `profile` and `synthetic_data`;
+-   `GET /health` reports `profile`, `synthetic_data`, and `osm_data`
+    (OpenStreetMap path data is stored, so the page can skip path requests);
     `GET /profiles` lists names and flags (no folder paths);
     `PUT /profile {"name"}` switches the active profile of the running
     server.
@@ -1151,6 +1161,45 @@ def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
     `cell_elevation_m`), `provenance` (`estimated`), `summary`,
     `hourly[]` (the window with an hour on each side), and `notes`. No
     coordinates.
+
+### 7.12 Suggested plan (Phase 13.3)
+
+``` python
+@dataclass(frozen=True)
+class OverlapParams:
+    max_distance_m: float = 50.0     # GPS error plus planning on a map
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.6           # both ways: a suggestion
+
+def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = min
+```
+
+-   Both lines are resampled every `sample_spacing_m` within each source
+    segment (never across a gap), in a local flat projection. A sample
+    follows the other line when it lies within `max_distance_m` of one of
+    its pieces; direction does not matter.
+-   `suggest_plans`: every stored planned route against the activity;
+    plans with both shares at least `min_share`, best `score` first, at
+    most 3. Nothing is linked; the user confirms (`alpha edit ID
+    --planned-track N`, or "Link to #N" on the page).
+-   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
+    (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
+    `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
+
+### 7.13 Data check (Phase 13.5)
+
+-   Per track, issues with `code`, `message`, and `to_fix`: a guessed kind
+    (`KIND_GUESSED`), an activity without times (`NO_TIMES`), a likely
+    duplicate (`LIKELY_DUPLICATE`, the 13.1 rule over the whole library),
+    and ALPHA's reading and analysis warnings (recorded elevation).
+    `RECORDING_GAP`, `GPS_JUMP_DETECTED`, `ELEVATION_SPIKE_DETECTED`,
+    `DUPLICATE_POINTS`, `SOURCE_SEGMENT_GAP`, and `GRADIENT_OUTLIER` are
+    recording notes (`to_fix` false): usual for GPS and handled by the
+    analysis.
+-   `unnoted_activity_ids`: activities without an effort, or without any
+    condition or equipment.
+-   JSON: `format_version`, `tracks_checked`, `items[]` (`track_id`,
+    `name`, `kind`, `issues[]`), `unnoted_activity_ids`. Nothing is changed.
 
 ## 8. Data quality
 
@@ -1253,7 +1302,15 @@ source_files 1 ── * tracks 1 ── * track_points
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
 `terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`; 6
 added `track_weather`. Each upgrade only adds
-tables and runs automatically on first use (ADR-002).
+tables and runs automatically on first use (ADR-002), after a copy of the
+database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
+
+Backups (`alpha backup`): `<data dir>/backups/alpha-YYYYMMDD-HHMMSS-<reason>.db`
+(reason `manual`, `before-restore`, or `before-schema-<n>`), made with
+SQLite's online backup; original GPX files once each in
+`backups/files/<sha256>.gpx`. A restore checks the file (integrity, schema
+not newer than this ALPHA), copies the current database first, and puts
+back the original files the restored database refers to.
 
 ### `source_files`
 

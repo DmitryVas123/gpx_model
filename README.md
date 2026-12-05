@@ -87,11 +87,26 @@ personal speed models against hikers who do not follow DIN 33466
 alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings
 alpha analyse FILE.gpx        # analysis without storing; --json for the full report
 alpha import a.gpx b.gpx      # store; importing the same bytes again does nothing
+alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
+alpha import export.zip       # a Strava or Garmin "download your data" archive
+alpha suggest-plan 4          # which stored plan activity 4 seems to have followed
+alpha edit 3 4 5 --effort normal --add-conditions mud   # the same for several activities
+alpha check                   # what to fix (guessed kinds, duplicates, missing data), not noted yet
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track
 alpha edit 1 --kind planned   # correct a guess (also --elevation-source)
 alpha delete 2                # shows what would be deleted; add --yes to delete
 ```
+
+A new activity that starts within 2 minutes of a stored one and has about
+the same length (within 3 %) is flagged as a likely duplicate, e.g. the
+same hike exported from the watch and from an app. ALPHA only says so; you
+keep both or delete one.
+
+A data-export ZIP is read in place, without unpacking it: its GPX files
+(also gzipped, and inside nested ZIPs one level deep) are imported; FIT and
+TCX files are counted but not read (export those activities as GPX). Your
+account is never contacted: you download the archive yourself.
 
 Analysis options (`--profile-bin-m`, `--ascent-threshold-m`,
 `--moving-min-speed-m-s`, …) change the assumptions. Every result states
@@ -220,7 +235,13 @@ alpha explain baseline --llm           # reworded by a local model; every number
 
 ``` bash
 ollama pull llama3.1:8b    # about 5 GB; ALPHA's default model
+alpha model-status         # is Ollama running with the model, and on the GPU?
 ```
+
+If Ollama's GPU backend fails (a CUDA error, e.g. after a long uptime),
+ALPHA runs that request on the CPU and says so; restarting Ollama, or the
+computer, brings the GPU back. On the page, "Check local model" next to
+"Reword" shows the same status.
 
 A model answer is shown only if:
 -   every number and duration matches ALPHA's report, with the right
@@ -343,6 +364,22 @@ through `data/local/references.json` (git-ignored; format in
     export dropped anywhere in the repository stays private.
 -   On a fresh clone the tests that need your files are skipped; the
     synthetic fixtures cover the same code.
+
+### Backups
+
+``` bash
+alpha backup                          # this profile: database + original GPX files
+alpha backup --all                    # every profile
+alpha backup --list                   # newest first, with schema and number of tracks
+alpha backup --restore NAME           # what would happen (nothing changes)
+alpha backup --restore NAME --yes     # restore; the current database is copied first
+```
+
+Backups go to `backups/` inside each profile's folder (in `data/local/`):
+`alpha-<UTC time>-<reason>.db`, and the original GPX files once each in
+`backups/files/`. A schema upgrade copies the database there by itself
+first (`before-schema-<n>`). Terrain tiles, the map, and OSM files are not
+copied: they can be downloaded again. Stop `alpha serve` before a restore.
 
 ## Safety boundary
 

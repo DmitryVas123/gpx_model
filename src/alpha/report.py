@@ -12,8 +12,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from alpha.application.baseline import BaselineView, PersonalAssumptions
+from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView
 from alpha.application.paths import PathComparisonView, PathView
+from alpha.application.plans import PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime
@@ -25,10 +27,11 @@ from alpha.domain.analysis import (
     TrackSummary,
     params_hash,
 )
-from alpha.domain.climbs import ClimbSection
+from alpha.domain.climbs import ClimbSection, climb_elapsed_s
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.geometry import TrackGeometry
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
+from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
 from alpha.domain.scenarios import DinAssumptions, ScenarioResult
@@ -36,6 +39,7 @@ from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
+from alpha.llm import OllamaStatus
 from alpha.modelling import (
     ContextFit,
     ContextParams,
@@ -58,7 +62,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "24"
+REPORT_FORMAT_VERSION = "27"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -176,7 +180,7 @@ def track_report(
             band: _round(metres, 1)
             for band, metres in analysis.gradient_distribution.items()
         },
-        "climb_sections": [_climb_report(c) for c in analysis.climbs],
+        "climb_sections": [_climb_report(c, analysis.profile) for c in analysis.climbs],
         "profile": [
             {
                 "index": b.index,
@@ -239,9 +243,12 @@ def to_json(report: dict[str, Any]) -> str:
     return json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
-def _climb_report(c: ClimbSection | None) -> dict[str, Any] | None:
+def _climb_report(
+    c: ClimbSection | None, profile: Sequence[ProfileBin] = ()
+) -> dict[str, Any] | None:
     if c is None:
         return None
+    elapsed = climb_elapsed_s(tuple(profile), c) if profile else None
     return {
         "direction": str(c.direction),
         "start_distance_m": _round(c.start_distance_m, 1),
@@ -251,6 +258,11 @@ def _climb_report(c: ClimbSection | None) -> dict[str, Any] | None:
         "max_bin_gradient_percent": _round(c.max_bin_gradient_percent, 2),
         "start_bin": c.start_bin,
         "end_bin": c.end_bin,
+        # Observed (recorded times): stops included; null for a plan.
+        "elapsed_s": _round(elapsed, 0),
+        "rate_m_h": None
+        if elapsed is None
+        else round(c.elevation_change_m / elapsed * 3600),
     }
 
 
@@ -1202,4 +1214,77 @@ def weather_report(view: WeatherView) -> dict[str, Any]:
         },
         "hourly": hours,
         "notes": list(WEATHER_NOTES),
+    }
+
+
+# --- suggested plan (Phase 13.3) ------------------------------------------------
+
+
+def plan_suggestions_report(v: PlanSuggestions) -> dict[str, Any]:
+    """Plans the activity seems to have followed; shares, no coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track_id": v.track_id,
+        "linked_plan_id": v.linked_plan_id,
+        "plans_compared": v.plans_compared,
+        "provenance": "calculated",
+        "params": {
+            "max_distance_m": v.params.max_distance_m,
+            "sample_spacing_m": v.params.sample_spacing_m,
+            "min_share": v.params.min_share,
+        },
+        "suggestions": [
+            {
+                "plan_id": s.plan_id,
+                "name": s.name,
+                "activity_on_plan": round(s.activity_on_plan, 3),
+                "plan_walked": round(s.plan_walked, 3),
+                "linked": s.linked,
+            }
+            for s in v.suggestions
+        ],
+    }
+
+
+# --- data check (Phase 13.5) -------------------------------------------------
+
+
+def data_check_report(c: DataCheck) -> dict[str, Any]:
+    """Tracks with something to check, and activities not noted yet."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "tracks_checked": c.tracks_checked,
+        "items": [
+            {
+                "track_id": i.track_id,
+                "name": i.name,
+                "kind": str(i.kind),
+                "issues": [
+                    {
+                        "code": x.code,
+                        "message": x.message,
+                        "to_fix": x.to_fix,
+                        "related_track_id": x.related_track_id,
+                    }
+                    for x in i.issues
+                ],
+            }
+            for i in c.items
+        ],
+        "unnoted_activity_ids": list(c.unnoted_activity_ids),
+    }
+
+
+# --- local model status (Phase 13.6) --------------------------------------------
+
+
+def model_status_report(s: OllamaStatus) -> dict[str, Any]:
+    return {
+        "reachable": s.reachable,
+        "version": s.version,
+        "model": s.model,
+        "model_installed": s.model_installed,
+        "model_loaded": s.model_loaded,
+        "on_gpu": s.on_gpu,
+        "problem": s.problem,
     }

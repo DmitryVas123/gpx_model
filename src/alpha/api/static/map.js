@@ -164,7 +164,8 @@ export async function showTrack(container, note, trackId, bins, onHover) {
 async function basemapNote() {
   return (await mapInfo()).basemap
     ? " " + t("Map: offline file.")
-    : " " + t("No offline basemap yet: the background is plain (see 'alpha get-map').");
+    : " " + t("No offline basemap yet: the background is plain. A map of the areas around your tracks is "
+      + "downloaded once with 'alpha get-map --yes' in a terminal ('alpha get-map' first shows its size).");
 }
 
 // Recolour the current track. bins = null goes back to the gradient of the

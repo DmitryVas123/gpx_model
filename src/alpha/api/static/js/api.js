@@ -5,7 +5,8 @@ export async function api(path, options = {}) {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const e = body && body.error ? body.error : { code: String(response.status), message: "" };
-    const error = new Error(`${e.code}: ${e.message}`);
+    // The message is for people; the code stays on the error for the page.
+    const error = new Error(e.message || e.code);
     error.code = e.code;
     throw error;
   }

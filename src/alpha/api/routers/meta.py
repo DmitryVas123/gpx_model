@@ -12,6 +12,7 @@ from alpha.api import schemas
 from alpha.api.context import ContextDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError
 from alpha.application.basemap import ATTRIBUTION, BASEMAP_FILE, basemap_info, map_dir
+from alpha.application.paths import osm_data_available
 from alpha.application.profiles import list_profiles
 from alpha.report import profiles_report
 
@@ -32,6 +33,7 @@ def health(context: ContextDep) -> dict[str, Any]:
         "version": __version__,
         "profile": context.profile.name,
         "synthetic_data": context.profile.synthetic,
+        "osm_data": osm_data_available(context.base_dir),
     }
 
 

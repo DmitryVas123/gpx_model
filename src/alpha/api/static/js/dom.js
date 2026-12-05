@@ -31,6 +31,15 @@ export function button(text, onClick, attrs = {}, iconName = null) {
   return b;
 }
 
+// A terminal command to copy (downloads stay opt-in, so the page names them).
+export function command(text) {
+  const copy = el("button", { type: "button", class: "copy", title: t("Copy") }, t("Copy"));
+  copy.addEventListener("click", () => {
+    navigator.clipboard?.writeText(text).then(() => { copy.textContent = "✓"; }, () => {});
+  });
+  return el("span", { class: "cmd" }, el("code", {}, text), copy);
+}
+
 export function showError(container, error) {
   container.replaceChildren(el("p", { class: "error" }, String(error?.message || error)));
 }
@@ -42,14 +51,18 @@ export const loading = () => el("p", { class: "muted" }, t("Loading…"));
 export function num(v, digits, minDigits = digits) {
   return new Intl.NumberFormat(currentLanguage() === "de" ? "de-DE" : "en-GB", {
     minimumFractionDigits: minDigits, maximumFractionDigits: digits, useGrouping: false,
-  }).format(v);
+  }).format(v).replace(/^-/, "−"); // the minus sign, as everywhere else on the page
 }
-export const km = (m) => (m == null ? t("unknown") : num((m / 1000), 2) + " km");
-export const metres = (m) => (m == null ? t("unknown") : Math.round(m) + " m");
+// "1 activity" / "3 activities", "1 route" / "3 routes" (both languages).
+export const activities = (n) => (n === 1 ? t("1 activity") : t("{n} activities", { n }));
+export const routes = (n) => (n === 1 ? t("1 route") : t("{n} routes", { n }));
+// Units never wrap away from their numbers (non-breaking spaces).
+export const km = (m) => (m == null ? t("unknown") : num((m / 1000), 2) + " km");
+export const metres = (m) => (m == null ? t("unknown") : num(Math.round(m), 0) + " m");
 export function hm(s) {
   if (s == null) return t("unknown");
   const min = Math.round(s / 60);
-  return Math.floor(min / 60) + ":" + String(min % 60).padStart(2, "0") + " h";
+  return Math.floor(min / 60) + ":" + String(min % 60).padStart(2, "0") + " h"; // "h" never alone on a line
 }
 export const signed = (v, fmt) => (v == null ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v)));
 export const pct = (m, total) => (total > 0 ? `${Math.round((100 * m) / total)} %` : "–");

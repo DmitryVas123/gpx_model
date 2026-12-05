@@ -9,8 +9,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
+from alpha.application.archive import ArchiveError, import_archive
+from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
+from alpha.application.check import check_data
 from alpha.application.elevation import (
     elevation_check,
     enrich_all,
@@ -26,6 +29,7 @@ from alpha.application.paths import (
     path_comparison,
     path_view,
 )
+from alpha.application.plans import suggest_plans
 from alpha.application.profiles import (
     DEFAULT_PROFILE,
     ProfileError,
@@ -38,11 +42,13 @@ from alpha.application.scenarios import estimate_duration, estimate_personal
 from alpha.application.tracks import (
     DemProfileMissingError,
     InvalidEditError,
+    LikelyDuplicate,
     TrackNotFoundError,
     Workspace,
     compare_tracks,
     delete_source_of_track,
     edit_track,
+    edit_tracks,
     import_file,
     list_tracks,
     show_track,
@@ -78,22 +84,24 @@ from alpha.domain.scenarios import (
 from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
 from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
-from alpha.llm import DEFAULT_MODEL, OllamaRewriter
+from alpha.llm import DEFAULT_MODEL, OllamaRewriter, ollama_status
 from alpha.modelling import EFFORT_SELECTIONS, BaselineParams
 from alpha.osm import OsmDownloadError
 from alpha.osm import download as osm_download
 from alpha.osm import fetch_index as osm_index
 from alpha.osm import file_size as osm_file_size
-from alpha.persistence import SchemaMismatchError
+from alpha.persistence import BackupError, SchemaMismatchError
 from alpha.report import (
     baseline_report,
     comparison_explanation_input,
     comparison_report,
+    data_check_report,
     elevation_check_report,
     explanation_report,
     file_report,
     path_comparison_report,
     path_report,
+    plan_suggestions_report,
     progress_report,
     scenario_report,
     stored_track_ref,
@@ -186,8 +194,13 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("file", type=Path)
     _add_analysis_options(sub, elevation=False)
 
-    sub = command("import", "store GPX files and analyse them", _import)
-    sub.add_argument("files", type=Path, nargs="+")
+    sub = command(
+        "import",
+        "store GPX files and analyse them (folders: every *.gpx inside; .zip: a "
+        "Strava or Garmin data export)",
+        _import,
+    )
+    sub.add_argument("files", type=Path, nargs="+", metavar="FILE_OR_FOLDER")
 
     command("list", "list stored tracks", _list)
 
@@ -202,10 +215,11 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "edit",
-        "correct kind or elevation source, link to a plan, or note the effort",
+        "correct kind or elevation source, link to a plan, or note the effort; "
+        "several IDs: the same change for each",
         _edit,
     )
-    sub.add_argument("track_id", type=int)
+    sub.add_argument("track_ids", type=int, nargs="+", metavar="ID")
     sub.add_argument("--kind", choices=[k.value for k in TrackKind])
     sub.add_argument("--elevation-source", choices=[e.value for e in ElevationSource])
     link = sub.add_mutually_exclusive_group()
@@ -231,6 +245,16 @@ def _parser() -> argparse.ArgumentParser:
         help="equipment you used, comma-separated, from: "
         + ", ".join(e.value for e in Equipment)
         + " (none clears it)",
+    )
+    sub.add_argument(
+        "--add-conditions",
+        metavar="LIST",
+        help="add these conditions and keep the others (for several activities)",
+    )
+    sub.add_argument(
+        "--add-equipment",
+        metavar="LIST",
+        help="add this equipment and keep the rest (for several activities)",
     )
 
     sub = command(
@@ -505,6 +529,42 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "model-status",
+        "is the local Ollama server running with the explanation model?",
+        _model_status,
+    )
+    sub.add_argument("--model", default=DEFAULT_MODEL)
+
+    sub = command(
+        "check",
+        "what to check in the stored tracks: warnings, guessed kinds, likely "
+        "duplicates, activities not noted yet",
+        _check,
+    )
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
+
+    sub = command(
+        "suggest-plan",
+        "which stored planned route an activity seems to have followed "
+        "(nothing is linked)",
+        _suggest_plan,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
+
+    sub = command(
+        "backup",
+        "copy the database and original GPX files of this profile into its "
+        "backups/ folder; --list, --restore NAME --yes",
+        _backup,
+    )
+    action = sub.add_mutually_exclusive_group()
+    action.add_argument("--list", action="store_true", help="list the backups")
+    action.add_argument("--restore", metavar="NAME", help="restore this backup")
+    sub.add_argument("--all", action="store_true", help="every profile")
+    sub.add_argument("--yes", action="store_true", help="really restore")
+
+    sub = command(
         "weather",
         "weather of a past activity from the Open-Meteo archive (asks first)",
         _weather,
@@ -637,6 +697,67 @@ def _with_workspace(
         ws.close()
 
 
+def _model_status(args: argparse.Namespace, out: TextIO) -> int:
+    status = ollama_status(args.model)
+    render.model_status(status, out)
+    return EXIT_OK if status.reachable and status.model_installed else EXIT_UNAVAILABLE
+
+
+def _check(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        result = check_data(ws)
+        if args.json:
+            out.write(to_json(data_check_report(result)))
+        else:
+            render.data_check(result, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _suggest_plan(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        view = suggest_plans(ws, args.track_id)
+        if args.json:
+            out.write(to_json(plan_suggestions_report(view)))
+        else:
+            render.plan_suggestions(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _backup(args: argparse.Namespace, out: TextIO) -> int:
+    """Works on the files directly: opening the database would upgrade it."""
+    if args.all and args.restore:
+        print("error: restore one profile at a time (--profile NAME)", file=out)
+        return EXIT_BAD_PARAMS
+    profiles = (
+        [p for p in list_profiles(args.base_dir) if p.exists]
+        if args.all
+        else [args.profile_info]
+    )
+    try:
+        for profile in profiles:
+            if args.all:
+                print(f"== profile {profile.name}", file=out)
+            if args.list:
+                render.backup_list(list_backups(profile.data_dir), out)
+            elif args.restore:
+                if not args.yes:
+                    render.restore_plan(
+                        args.restore, list_backups(profile.data_dir), out
+                    )
+                    continue
+                render.restored(restore_backup(profile.data_dir, args.restore), out)
+            else:
+                render.backup_created(create_backup(profile.data_dir), out)
+    except BackupError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_INVALID
+    return EXIT_OK
+
+
 def _weather(args: argparse.Namespace, out: TextIO) -> int:
     def action(ws: Workspace) -> int:
         try:
@@ -660,24 +781,61 @@ def _weather(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _gpx_files(paths: list[Path]) -> list[Path]:
+    """Files as given; folders: every *.gpx inside (recursively, sorted)."""
+    found: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            found += sorted(
+                p for p in path.rglob("*") if p.is_file() and p.suffix.lower() == ".gpx"
+            )
+        else:
+            found.append(path)
+    return found
+
+
 def _import(args: argparse.Namespace, out: TextIO) -> int:
+    archives = [p for p in args.files if p.is_file() and p.suffix.lower() == ".zip"]
+    files = _gpx_files([p for p in args.files if p not in archives])
+    if not files and not archives:
+        print("No GPX files found.", file=out)
+        return EXIT_READ_ERROR
+
     def action(ws: Workspace) -> int:
         status = EXIT_OK
-        for path in args.files:
+        new = known = failed = 0
+        duplicates: list[LikelyDuplicate] = []
+        for path in files:
             data = _read(path, out)
             if data is None:
                 status = EXIT_READ_ERROR
+                failed += 1
                 continue
             try:
                 outcome = import_file(ws, path.name, data)
             except GpxReadError as exc:
                 print(f"error: {path.name}: {exc.code}: {exc.message}", file=out)
                 status = EXIT_READ_ERROR
+                failed += 1
                 continue
             verb = "imported" if outcome.created else "already imported"
+            new, known = new + outcome.created, known + (not outcome.created)
             print(f"{path.name}: {verb}", file=out)
             for record in outcome.tracks:
                 print(f"  {render.record_line(record)}", file=out)
+            duplicates += outcome.likely_duplicates
+        if files:
+            render.import_summary(len(files), new, known, failed, duplicates, out)
+        for path in archives:
+            try:
+                result = import_archive(ws, path)
+            except ArchiveError as exc:
+                print(f"error: {exc}", file=out)
+                status = EXIT_READ_ERROR
+                continue
+            render.archive_summary(path.name, result, out)
+            if result.failed:
+                status = EXIT_READ_ERROR
         print(f"data directory: {args.data_dir}", file=out)
         return status
 
@@ -773,20 +931,47 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
         or args.effort
         or args.conditions
         or args.equipment
+        or args.add_conditions
+        or args.add_equipment
     ):
         print("error: nothing to change; see alpha edit --help", file=out)
         return EXIT_BAD_PARAMS
     try:
         conditions = _tag_list(args.conditions, Condition)
         equipment = _tag_list(args.equipment, Equipment)
+        add_conditions = _tag_list(args.add_conditions, Condition) or []
+        add_equipment = _tag_list(args.add_equipment, Equipment) or []
     except ValueError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
+    single_only = args.elevation_source or args.planned_track or args.no_planned_track
+    if len(args.track_ids) > 1 and single_only:
+        print(
+            "error: elevation source and plan links are set one track at a time",
+            file=out,
+        )
+        return EXIT_BAD_PARAMS
 
     def action(ws: Workspace) -> int:
+        if len(args.track_ids) > 1 or add_conditions or add_equipment:
+            for edited in edit_tracks(
+                ws,
+                args.track_ids,
+                kind=TrackKind(args.kind) if args.kind else None,
+                effort=Effort(args.effort)
+                if args.effort not in (None, "none")
+                else None,
+                clear_effort=args.effort == "none",
+                conditions=conditions,
+                equipment=equipment,
+                add_conditions=add_conditions,
+                add_equipment=add_equipment,
+            ):
+                print(render.record_line(edited), file=out)
+            return EXIT_OK
         record = edit_track(
             ws,
-            args.track_id,
+            args.track_ids[0],
             kind=TrackKind(args.kind) if args.kind else None,
             elevation_source=(
                 ElevationSource(args.elevation_source)

@@ -92,7 +92,7 @@ export function renderProfile(box, legend, analysis, onHover, { compact = false 
   });
   svg.addEventListener("mouseleave", () => { moveCursor(null); onHover(null); });
   box.replaceChildren(svg);
-  legend?.replaceChildren(el("span", {}, t("Gradient per 50 m bin (absolute):")), ...BANDS.map(([label, , color]) =>
+  legend?.replaceChildren(el("span", {}, t("Gradient per 50 m (absolute):")), ...BANDS.map(([label, , color]) =>
     el("span", {}, el("span", { class: "swatch", style: `background: var(${color})` }), label)));
   return moveCursor;
 }

@@ -2,7 +2,7 @@
 //   #/tracks                  the list (opens the newest track)
 //   #/track/ID/TAB            a track; TAB = overview|map|paths|elevation|scenarios
 //   #/compare[/A/B]           B against A
-//   #/progress, #/speeds
+//   #/progress, #/speeds, #/check (what to check in the data, Phase 13.5)
 
 import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
@@ -13,8 +13,9 @@ import { icon } from "./icons.js";
 import { fillSparklines, focusSearch, neighbour, renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
+import { renderCheck } from "./check.js";
 
-const VIEWS = ["tracks", "compare", "progress", "speeds"];
+const VIEWS = ["tracks", "compare", "progress", "speeds", "check"];
 
 function parse() {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -50,16 +51,28 @@ async function render() {
     renderCompare($("view-compare"), route.a, route.b);
   } else if (route.view === "progress") {
     renderProgress($("view-progress"));
+  } else if (route.view === "check") {
+    renderCheck($("view-check"));
   } else {
     renderSpeeds($("view-speeds"));
   }
 }
 
-function status(text, warn = false) {
+// notice: a result to read (import summary), with a close button. text may be
+// a string or a list of strings and nodes (links to the new tracks).
+let openDuplicates = []; // shown until the notice is closed (UX review 2, F7)
+function status(text, warn = false, notice = false) {
   const bar = $("status");
-  bar.textContent = text;
+  const parts = Array.isArray(text) ? text : [text];
+  bar.replaceChildren(el("span", {}, ...parts));
+  if (notice && parts.length) {
+    const close = el("button", { type: "button", class: "icon-button", title: t("Close"), "aria-label": t("Close") }, "×");
+    close.addEventListener("click", () => { bar.hidden = true; openDuplicates = []; });
+    bar.append(close);
+  }
   bar.classList.toggle("warn", warn);
-  bar.hidden = !text;
+  bar.classList.toggle("notice", notice);
+  bar.hidden = !parts.some((p) => p !== "");
 }
 
 // --- header: elevation series, profile, import ----------------------------------------
@@ -108,10 +121,17 @@ $("profile-select").addEventListener("change", async (event) => {
 // then a summary; failures are listed by name.
 async function importFiles(files) {
   const gpx = [...files].filter((f) => /\.gpx$/i.test(f.name));
-  const skipped = files.length - gpx.length;
-  if (!gpx.length) { status(t("No GPX files among the dropped files."), true); return; }
+  const archives = [...files].filter((f) => /\.zip$/i.test(f.name));
+  const skipped = files.length - gpx.length - archives.length;
+  // Data exports can be gigabytes (photos): they are read in place by the CLI.
+  const archiveNote = archives.map((f) => " " + t("{name} is an archive: import it in a terminal with "
+    + "alpha import \"{name}\" (Strava and Garmin exports are read in place).", { name: f.name })).join("");
+  if (!gpx.length) {
+    status((archives.length ? "" : t("No GPX files among the dropped files.")) + archiveNote, true, archives.length > 0);
+    return;
+  }
   let imported = 0, known = 0, firstNew = null;
-  const failed = [];
+  const failed = [], added = [], duplicates = [];
   for (const [n, file] of gpx.entries()) {
     status(t("Importing {n} of {all}: {name}", { n: n + 1, all: gpx.length, name: file.name }));
     try {
@@ -119,13 +139,28 @@ async function importFiles(files) {
         method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
       });
       if (r.created) imported += 1; else known += 1;
+      if (r.created) added.push(...r.tracks);
+      duplicates.push(...(r.likely_duplicates || []));
       if (r.created && firstNew == null && r.tracks.length) firstNew = r.tracks[0].id;
     } catch (e) { failed.push(`${file.name} (${e.message})`); }
   }
-  status(t("Imported {imported}, already there {known}, failed {failed}.",
-    { imported, known, failed: failed.length })
-    + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
-    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0);
+  openDuplicates.push(...duplicates);
+  const link = (id, text) => el("a", { href: `#/track/${id}/overview` }, text);
+  const parts = [t("Imported {imported}, already there {known}, failed {failed}.",
+    { imported, known, failed: failed.length })];
+  if (added.length) {
+    parts.push(" " + t("New:") + " ");
+    added.slice(0, 5).forEach((x, n) => parts.push(n ? ", " : "", link(x.id, `#${x.id} ${x.name || t("(unnamed)")}`)));
+    parts.push(added.length > 5 ? ", …." : ".");
+  }
+  for (const d of openDuplicates) {
+    parts.push(" ", link(d.track_id, `#${d.track_id}`), " " + t("looks like a duplicate of #{of} (same start and length): "
+      + "keep both, or delete one (Delete… in its header).", { of: d.of_track_id }));
+  }
+  if (skipped) parts.push(" " + t("{n} files were not GPX.", { n: skipped }));
+  if (archiveNote) parts.push(archiveNote);
+  if (failed.length) parts.push(" " + failed.join(" · "));
+  status(parts, failed.length > 0 || openDuplicates.length > 0, true);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
   refreshPreviews();
@@ -218,8 +253,18 @@ about.setAttribute("title", t("About ALPHA"));
 
 window.addEventListener("hashchange", () => { render(); });
 
+// A one-line introduction until it is dismissed (kept in this browser only).
+const intro = $("intro");
+try { intro.hidden = localStorage.getItem("alpha.introSeen") === "1"; } catch { intro.hidden = false; }
+$("intro-close").addEventListener("click", () => {
+  intro.hidden = true;
+  try { localStorage.setItem("alpha.introSeen", "1"); } catch { /* shown again next time */ }
+});
+
 (async () => {
-  await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {})]);
+  await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {}),
+    // Without OSM data the page does not ask for path types (no errors to log).
+    api("/health").then((h) => { state.osmData = h.osm_data; }).catch(() => {})]);
   try { await loadTracks(); } catch (e) { status(String(e.message || e), true); }
   render();
   refreshPreviews();

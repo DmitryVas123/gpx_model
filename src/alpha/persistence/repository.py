@@ -34,6 +34,7 @@ from alpha.domain.track import (
     season_of,
 )
 from alpha.domain.weather import HourlyWeather
+from alpha.persistence.backup import copy_database
 from alpha.persistence.schema import (
     ADDITIVE_UPGRADES,
     SCHEMA_VERSION,
@@ -200,13 +201,19 @@ class Database:
             session.add(MetaRow(key="schema_version", value=str(SCHEMA_VERSION)))
 
     def _upgrade(self, found: int) -> None:
-        """Apply additive upgrades (new tables only) from ``found`` onwards."""
+        """Apply additive upgrades (new tables only) from ``found`` onwards,
+        after a copy of the database in ``backups/`` beside it."""
         for version in range(found, SCHEMA_VERSION):
             if version not in ADDITIVE_UPGRADES:
                 raise SchemaMismatchError(
                     f"{self.path} has schema version {found}; no automatic upgrade "
                     f"to {SCHEMA_VERSION}. Move the database aside and re-import."
                 )
+        self.engine.dispose()  # no open connection while copying
+        copy_database(
+            self.path,
+            backup_path(self.path.parent, f"before-schema-{SCHEMA_VERSION}"),
+        )
         tables = [
             Base.metadata.tables[name]
             for version in range(found, SCHEMA_VERSION)
@@ -226,6 +233,21 @@ class Database:
 
     def close(self) -> None:
         self.engine.dispose()
+
+
+BACKUP_DIRNAME = "backups"
+
+
+def backup_path(root: Path, reason: str, when: datetime | None = None) -> Path:
+    """``<root>/backups/alpha-YYYYMMDD-HHMMSS-<reason>.db`` (UTC), unused."""
+    stamp = (when or datetime.now(UTC)).strftime("%Y%m%d-%H%M%S")
+    folder = root / BACKUP_DIRNAME
+    path = folder / f"alpha-{stamp}-{reason}.db"
+    n = 2
+    while path.exists():
+        path = folder / f"alpha-{stamp}-{reason}-{n}.db"
+        n += 1
+    return path
 
 
 def _now() -> datetime:

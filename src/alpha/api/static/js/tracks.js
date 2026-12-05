@@ -5,10 +5,15 @@
 
 import { loadTracks, patchTrack, state } from "./api.js";
 import { button, el, hm, km, metres, svgEl } from "./dom.js";
-import { contextPicker, seasonLabel } from "./context.js";
+import { CONDITIONS, EQUIPMENT, conditionLabel, contextPicker, equipmentLabel, seasonLabel } from "./context.js";
 import { t } from "./i18n.js";
 
-const filters = { text: "", kind: "", editing: false }; // kept while the page is open
+// Kept while the page is open. kind: "" | a kind | "unnoted" (activities
+// without effort, or without any condition or equipment; Phase 13.4).
+const filters = { text: "", kind: "", editing: false, selected: new Set() };
+
+const unnoted = (r) => r.kind.value === "activity"
+  && (!r.effort || !((r.conditions || []).length || (r.equipment || []).length));
 let shownIds = []; // the visible order, for keyboard navigation
 
 // The track before or after `id` in the visible list (step -1 or +1).
@@ -25,18 +30,20 @@ export function focusSearch() {
 
 // onChanged(): after an edit (the details may show the edited track).
 export function renderTrackList(aside, selectedId, tab, onChanged) {
-  const search = el("input", { type: "search", id: "track-search", placeholder: t("Search name or #id"),
+  const search = el("input", { type: "search", id: "track-search", placeholder: t("Name or #ID"),
     "aria-label": t("Search tracks"), value: filters.text, title: t("Shortcut: /") });
   const kind = el("select", { "aria-label": t("Kind") }, el("option", { value: "" }, t("all kinds")),
-    ...["activity", "planned", "unknown"].map((k) => el("option", { value: k }, t(k))));
+    ...["activity", "planned", "unknown"].map((k) => el("option", { value: k }, t(k))),
+    el("option", { value: "unnoted", title: t("Activities without effort, or without any condition or equipment") },
+      t("not noted yet")));
   kind.value = filters.kind;
   // Icon only (the list is narrow); the name is the tooltip and the label.
   const editLabel = filters.editing ? t("Done") : t("Edit");
-  const edit = button("", () => {
+  const edit = button(filters.editing ? t("Done") : t("Edit"), () => {
     filters.editing = !filters.editing;
     renderTrackList(aside, selectedId, tab, onChanged);
   }, { "aria-pressed": String(filters.editing), "aria-label": editLabel,
-    title: `${editLabel}: ${t("Set kind and effort in the list")}` },
+    title: t("Kind, effort, and notes in the list; several at once") },
   filters.editing ? "check" : "edit");
   const list = el("ul", { class: "track-list" + (filters.editing ? " editing" : "") });
   const foot = el("div", { class: "list-foot" });
@@ -44,7 +51,7 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
     const text = filters.text.trim().toLowerCase();
     const shown = state.tracks.filter((i) => {
       const r = i.record;
-      if (filters.kind && r.kind.value !== filters.kind) return false;
+      if (filters.kind === "unnoted" ? !unnoted(r) : filters.kind && r.kind.value !== filters.kind) return false;
       if (!text) return true;
       return `#${r.id} ${r.name || ""} ${r.source_filename}`.toLowerCase().includes(text);
     });
@@ -52,19 +59,24 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
     shown.sort((a, b) => (b.record.started_at_utc || "").localeCompare(a.record.started_at_utc || "")
       || b.record.id - a.record.id);
     shownIds = shown.map((i) => i.record.id);
-    list.replaceChildren(...shown.map((i) => (filters.editing ? editItem(i, onChanged) : item(i, selectedId, tab))));
+    list.replaceChildren(...shown.map((i) => (filters.editing ? editItem(i, onChanged, bar.update) : item(i, selectedId, tab))));
+    bar.shown = shownIds;
+    bar.update();
     if (!shown.length) {
       list.append(el("li", { class: "list-foot" },
         state.tracks.length ? t("No track matches.") : t("No tracks yet. Import GPX files with the button at the top.")));
     }
     const guessed = state.tracks.some((i) => i.record.kind.inferred_by === "heuristic");
-    foot.textContent = t("{shown} of {all} tracks", { shown: shown.length, all: state.tracks.length })
+    foot.replaceChildren(t("{shown} of {all} tracks", { shown: shown.length, all: state.tracks.length })
       + (guessed ? t(" · ? = kind guessed from the data") : "")
-      + (filters.editing ? "" : t(" · ↑ ↓ to move"));
+      + (filters.editing ? "" : t(" · ↑ ↓ to move")) + " · ", el("a", { href: "#/check" }, t("Check data")));
   };
   search.addEventListener("input", () => { filters.text = search.value; fill(); });
   kind.addEventListener("change", () => { filters.kind = kind.value; fill(); });
-  aside.replaceChildren(el("div", { class: "list-tools" }, search, kind, edit), list, foot);
+  if (!filters.editing) filters.selected.clear();
+  const bar = bulkBar(() => renderTrackList(aside, selectedId, tab, onChanged), onChanged);
+  aside.replaceChildren(...[el("div", { class: "list-tools" }, search, kind, edit),
+    filters.editing ? bar.element : null, list, foot].filter(Boolean));
   fill();
   list.querySelector("a.selected")?.scrollIntoView({ block: "nearest" });
 }
@@ -76,7 +88,8 @@ function summaryLine(r, s) {
   const kind = r.kind.value === "activity" && !guessed ? null : t(r.kind.value) + guessed;
   return [
     date, r.season ? seasonLabel(r.season) : null, kind, r.effort ? t(r.effort) : null,
-    km(s.distance_m.value), s.ascent_m.value == null ? null : "↑ " + metres(s.ascent_m.value),
+    [...(r.conditions || []).map(conditionLabel), ...(r.equipment || []).map(equipmentLabel)].join(", ") || null,
+    km(s.distance_m.value), s.ascent_m.value == null ? null : "↑ " + metres(s.ascent_m.value),
     s.moving_time_s.value == null ? null : hm(s.moving_time_s.value),
   ].filter(Boolean).join(" · ");
 }
@@ -130,9 +143,86 @@ function item(i, selectedId, tab) {
   el("div", { class: "track-sub" }, summaryLine(r, i.summary)), slot));
 }
 
+// Edit mode, several at once (Phase 13.4): tick rows, choose an effort and the
+// notes to add, apply. Notes are added to what each activity has; the effort
+// replaces it. Every activity is saved through the same PATCH as one by one.
+function bulkBar(rerender, onChanged) {
+  const added = { conditions: new Set(), equipment: new Set() };
+  const count = el("strong", {});
+  const effort = el("select", { "aria-label": t("Effort for the selected") },
+    el("option", { value: "keep" }, t("effort: keep")),
+    ...["easy", "normal", "hard"].map((e) => el("option", { value: e }, t(e))),
+    el("option", { value: "clear" }, t("not stated")));
+  const chips = (field, options, label) => el("div", { class: "chip-row" },
+    el("span", { class: "chip-title" }, t(label)),
+    ...options.map(([value, text]) => {
+      const chip = el("button", { type: "button", class: "chip", "aria-pressed": "false" }, t(text));
+      chip.addEventListener("click", () => {
+        const on = !added[field].has(value);
+        if (on) added[field].add(value); else added[field].delete(value);
+        chip.setAttribute("aria-pressed", String(on));
+      });
+      return chip;
+    }));
+  const note = el("span", { class: "muted", role: "status" });
+  const apply = button(t("Apply"), async () => {
+    const chosen = state.tracks.filter((i) => filters.selected.has(i.record.id));
+    const activities = chosen.filter((i) => i.record.kind.value === "activity");
+    if (!activities.length) { note.textContent = t("Select activities first."); return; }
+    if (effort.value === "keep" && !added.conditions.size && !added.equipment.size) {
+      note.textContent = t("Choose an effort or notes to add."); return;
+    }
+    apply.disabled = true;
+    let done = 0;
+    for (const { record: r } of activities) {
+      const body = {};
+      if (effort.value === "clear") body.clear_effort = true;
+      else if (effort.value !== "keep") body.effort = effort.value;
+      if (added.conditions.size) body.conditions = [...new Set([...(r.conditions || []), ...added.conditions])];
+      if (added.equipment.size) body.equipment = [...new Set([...(r.equipment || []), ...added.equipment])];
+      note.textContent = t("Saving {n} of {all}…", { n: done + 1, all: activities.length });
+      try { await patchTrack(r.id, body); done += 1; } catch (e) {
+        note.textContent = String(e.message || e); note.className = "error"; break;
+      }
+    }
+    await loadTracks();
+    filters.selected.clear();
+    rerender();
+    for (const { record: r } of activities) onChanged(r.id); // refreshes the open details if edited
+    const skipped = chosen.length - activities.length;
+    document.querySelector(".bulk [role=status]")?.replaceChildren(t("Saved {n} activities.", { n: done })
+      + (skipped ? " " + t("{n} planned or unknown tracks were left as they were.", { n: skipped }) : ""));
+  }, { class: "primary" }, "check");
+  const all = button(t("All shown"), () => { for (const id of bar.shown) filters.selected.add(id); rerender(); });
+  const none = button(t("None"), () => { filters.selected.clear(); rerender(); });
+  // The choices appear once something is ticked, so the list stays visible.
+  const choices = el("div", { class: "bulk-choices" },
+    el("div", { class: "row" }, effort),
+    chips("conditions", CONDITIONS, "Add conditions"), chips("equipment", EQUIPMENT, "Add equipment"),
+    el("div", { class: "muted" }, t("Notes are added; what each activity has stays.")),
+    el("div", { class: "row" }, apply));
+  const bar = {
+    shown: [],
+    update: () => {
+      count.textContent = t("{n} selected", { n: filters.selected.size });
+      choices.hidden = filters.selected.size === 0;
+    },
+    element: el("div", { class: "bulk" },
+      el("div", { class: "row" }, count, all, none, el("span", { class: "muted" }, t("Tick activities to edit them together."))),
+      choices, note),
+  };
+  return bar;
+}
+
 // Edit mode: kind and (for activities) effort, saved on change.
-function editItem(i, onChanged) {
+function editItem(i, onChanged, onSelect) {
   const r = i.record;
+  const pick = el("input", { type: "checkbox", "aria-label": t("Select #{id}", { id: r.id }) });
+  pick.checked = filters.selected.has(r.id);
+  pick.addEventListener("change", () => {
+    if (pick.checked) filters.selected.add(r.id); else filters.selected.delete(r.id);
+    onSelect();
+  });
   const note = el("span", { class: "muted", role: "status" });
   const sub = el("div", { class: "track-sub" }, summaryLine(r, i.summary));
   let row = null;
@@ -186,9 +276,13 @@ function editItem(i, onChanged) {
     }
   };
   row = el("li", {}, el("div", { class: "edit-row" },
-    el("div", { class: "track-name" }, `#${r.id} ${r.name || t("(unnamed)")}`),
+    el("label", { class: "track-name" }, pick, ` #${r.id} ${r.name || t("(unnamed)")}`),
     sub,
     el("div", { class: "row" }, ...controls, note),
-    r.kind.value === "activity" ? contextPicker(r, saveContext, { compact: true }) : null));
+    // Folded, so the list stays short while ticking rows (UX review 2, F9).
+    r.kind.value === "activity" ? el("details", { class: "row-notes" },
+      el("summary", {}, t("Notes") + ((r.conditions || []).length + (r.equipment || []).length
+        ? ` (${(r.conditions || []).length + (r.equipment || []).length})` : "")),
+      contextPicker(r, saveContext, { compact: true })) : null));
   return row;
 }

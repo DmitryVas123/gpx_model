@@ -59,7 +59,7 @@ def test_translations_keep_their_placeholders() -> None:
 def test_page_promises_survive_translation() -> None:
     """The boundary sentences keep their meaning in German."""
     de = german()
-    tagline = next(k for k in de if k.startswith("Measured, calculated"))
+    tagline = next(k for k in de if k.startswith("Observed, calculated"))
     assert "nie, dass eine Route sicher ist" in de[tagline]
     assert (
         "keine Gefahrenbewertung"

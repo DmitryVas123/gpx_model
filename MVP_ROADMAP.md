@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-12-04)
+## Current state (2026-12-05)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -24,10 +24,11 @@
 | 9 Offline map view | ✅ | Map with tracks coloured by gradient, linked to the profile, plan vs activity; offline basemap (`alpha get-map`); optional: hillshade | 022, 023 |
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
+| 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 
-Release `0.1.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
+Release `0.2.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
 `24`, database schema `6`.
-The test suite has about 1,235 tests, including architecture rules,
+The test suite has about 1,345 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -48,8 +49,13 @@ Since Phase 8:
 -   the redesigned page with a progress view, in English and German
     (ADR-026, ADR-027).
 
-Phase 11 is merged (PR #7). In progress: Phase 12, activity context (12.1
-12.2, 12.3, and 12.4 built, notes in explanations).
+Phase 12, activity context, is merged and released as `0.2.0`: notes
+(conditions, equipment), season, archived weather on request, and context
+factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
+original GPX files per profile; a copy before every schema upgrade), and
+the fixes from an independent UX review of the page (CHANGELOG.md).
+In progress: Phase 13 (easier data, clearer feedback) is done; Phase 14
+(planning a hike) is next.
 
 ## Open items
 
@@ -475,7 +481,7 @@ framework and no build step.
     the synthetic `dev` profile; browser checks by the owner after 11.1,
     11.4, and 11.2.
 
-### Phase 12 --- Activity context (in progress, 2026-12-04)
+### Phase 12 --- Activity context (done, 0.2.0, 2026-12-05)
 
 **Owner's choices:** season, conditions, and equipment as context for past
 activities; a historical weather lookup later, as an opt-in step. No
@@ -556,6 +562,95 @@ go/no-go advice (PROJECT_VISION.md).
 -   **Exit criteria:** annotations stored, editable on the page and in the
     CLI, and shown in Progress, Compare, and the overview; season shown for
     every dated activity; German for every new text.
+
+### Phase 13 --- Easier data, clearer feedback (done, 2026-12-05)
+
+**Why:** every fitted number waits on real data (7 activities; the
+flat/vertical model needs 8 routes, a context factor 8 noted activities on
+5 routes). This phase makes it easier to get hikes in and to annotate them
+consistently, and says what is still missing. Chosen by the owner from an
+extended list (UX review follow-up).
+
+-   **13.1 built (2026-12-05):** `alpha import FOLDER` (recursive, one
+    summary), likely duplicates in the import result, the CLI, and the
+    page's import summary (which names the new tracks).
+-   **13.1 Folders and duplicates (plan):** `alpha import` takes folders (all
+    `*.gpx` inside, recursively) and prints one summary (new, already
+    stored, failed); a **likely duplicate** (another stored activity
+    starting within 2 minutes, length within 3 %) is flagged on import, in
+    the CLI and on the page, never merged or dropped on its own. The page
+    shows the import summary visibly and names the new tracks.
+-   **13.2 built (2026-12-05):** `alpha import export.zip` reads Strava-
+    and Garmin-style archives in place (GPX, `.gpx.gz`, nested ZIPs one
+    level deep; size limits on every member, also after decompression);
+    FIT and TCX are counted, not read. The archive's activity list is not
+    needed: Strava's GPX files carry name and type. The page points a
+    dropped ZIP to the command (exports with photos can be gigabytes).
+-   **13.2 Export archives (plan):** import the ZIP from Strava's or Garmin's
+    "download your data", locally: its GPX files (also `.gpx.gz`), with the
+    archive's activity list for names and types where it has them. Still a
+    manual import, no account access (see "Later": automatic import is not
+    wanted). FIT files only with a separate decision (ADR).
+-   **13.3 built (2026-12-05):** `domain.overlap` (both ways, 50 m,
+    resampled every 25 m within source segments), `alpha suggest-plan`,
+    `GET /tracks/{id}/plan-suggestions` (report format 25), and "Seems to
+    have followed #N … [Link to #N]" in an unlinked activity's header.
+-   **13.3 Suggested plan (plan):** for an activity without a linked plan, ALPHA
+    compares its line with the stored plans and suggests the best match
+    with its overlap ("follows plan #15 for 92 % of its length"). The user
+    confirms; nothing is linked automatically. Coordinates stay in the
+    backend (ADR-022).
+-   **13.4 built (2026-12-05):** `edit_tracks` (every track checked first:
+    all or nothing), `alpha edit ID ID … --add-conditions/--add-equipment`;
+    on the page a checkbox per row in Edit mode with a bar for effort and
+    notes to add, and the list filter "not noted yet".
+-   **13.4 Annotate many at once (plan):** select several rows in the list's Edit
+    mode and set effort, conditions, or equipment once; a filter for
+    activities without effort or notes.
+-   **13.5 built (2026-12-05):** `alpha check` and `GET /data-check`
+    (report format 26): things to fix, recording notes kept apart (usual
+    for GPS), activities not noted yet; the page's "Check data" view
+    (#/check, linked from the list) and "What would help" on Personal
+    speeds (routes per model, notes per context factor, not noted yet).
+    A duplicate of a track whose kind was edited is now found as well.
+-   **13.5 What is missing (plan):** on Personal speeds, what each model and
+    context factor still needs; a data-quality list (GPS jumps, gaps,
+    missing elevation, guessed kinds) with links to the tracks.
+-   **13.6 built (2026-12-05):** clearer Ollama errors (GPU failure,
+    stopped model process: "restart Ollama, or the computer"; CPU retry
+    kept), `ollama_status`, `alpha model-status`, `GET /llm/status`, and
+    "Check local model" next to "Reword" (asked only on a click).
+-   **13.6 Local model health (plan):** detect a failing Ollama (e.g. the CUDA
+    error after long uptime) and say clearly that it needs a restart; a
+    small status on the page.
+-   **13.7 built (2026-12-05):** the repeat review (11 tasks, no page
+    errors) confirmed the first review's fixes and the Phase 13 features.
+    Fixed from it: delete from the track header (with what the GPX file
+    holds), duplicates named in "What would help", time and m/h per
+    climb section (report format 27), the terrain-model fallback on
+    Compare, plain warning labels with German texts, ZIPs in the file
+    picker, links and kept duplicate hints in the import notice, Reword
+    with Cancel, compact Edit mode, and wording.
+-   **13.7 UX review again (plan):** the same reviewer set-up as before (demo
+    data, task list, browser driver), to measure the change.
+-   **Exit criteria:** a folder or an export archive imports in one step
+    with duplicates flagged; plan links can be confirmed from a
+    suggestion; many activities can be annotated at once; the page says
+    what data is missing; German for every new text.
+
+### Phase 14 --- Planning a hike (planned)
+
+-   A **timeline** for a planned route: estimated time at each climb
+    section (ranges, personal or DIN speeds); times only, never advice.
+-   A **printable plan sheet**: profile, climbs, path types, timeline.
+-   **Alternatives side by side**: two or three plans in one table, not
+    ranked.
+-   **Export** of a plan with estimated times as GPX waypoints.
+-   **Plan against activity in Compare**: the plan's estimated time next
+    to the activity's recorded time (UX review 2), so Compare answers
+    "how did the hike differ from the plan".
+-   **"What if" with a note**, only once a real context factor passes its
+    gates (ADR-030).
 
 ### Later (only when a real need appears)
 

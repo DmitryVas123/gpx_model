@@ -92,11 +92,13 @@ gpx_model/
 │   │   ├── terrain.py             # terrain slope from DEM probes
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
+│   │   ├── overlap.py             # how far two lines follow each other (13.3)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
 │   │   ├── repository.py          # Database, Repository, records
+│   │   ├── backup.py              # SQLite online backup, restore, checks
 │   │   └── files.py               # FileStore: files/<sha256>.gpx
 │   ├── dem/
 │   │   ├── datasets.py            # COP30, BY_DGM1 with attribution
@@ -120,7 +122,12 @@ gpx_model/
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
 │   │   ├── profiles.py            # local profiles: folders, synthetic flag (ADR-021)
 │   │   ├── basemap.py             # track_boxes, offline_plan, fetch_basemap (ADR-023)
-│   │   └── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
+│   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
+│   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
+│   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
+│   │   ├── plans.py               # suggest_plans: the plan an activity followed
+│   │   ├── check.py               # check_data: what to fix, what is not noted yet
+│   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
 │   │   ├── facts.py               # Fact, FactSet
@@ -294,10 +301,10 @@ if transparent models stop being enough), and PostGIS.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` | Liveness, version, active profile, whether it is synthetic |
+| `GET /health` | Liveness, version, active profile, whether it is synthetic, whether OSM path data is stored |
 | `GET /profiles` | Local profiles (names and synthetic flag only) |
 | `PUT /profile` | Switch the active profile: `{"name": "dev"}` (create profiles with the CLI) |
-| `POST /files?filename=` | Import GPX sent as the raw body (201 new / 200 already imported) |
+| `POST /files?filename=` | Import GPX sent as the raw body (201 new / 200 already imported); `likely_duplicates` lists new tracks that look like stored ones |
 | `GET /tracks` | Stored tracks with summaries and `dem_datasets` |
 | `GET /tracks/{id}` | Full analysis; analysis options as query parameters |
 | `PATCH /tracks/{id}` | `kind`, `elevation_source`, `planned_track_id`, `clear_planned_track`, `effort`, `clear_effort` |
@@ -313,8 +320,11 @@ if transparent models stop being enough), and PostGIS.
 | `GET /tracks/{id}/explanation?topic=track\|scenarios\|elevation\|paths` | Plain-language explanation; `llm=true` rewords locally |
 | `GET /baseline/explanation` | The same for the personal speeds |
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
+| `GET /llm/status` | Is the local Ollama server running with the model, and on the GPU? (asked on request) |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
+| `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `GET /comparisons/paths?a=&b=` | The same for track b against track a, e.g. plan and activity (ADR-025) |
 | `/static/...` | The page's modules, styles, map module, and the vendored map libraries |

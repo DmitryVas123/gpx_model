@@ -4,8 +4,11 @@ import hashlib
 from collections.abc import Sequence
 from typing import TextIO
 
+from alpha.application.archive import ArchiveOutcome
+from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
+from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.paths import (
     OfflineOsmPlan,
@@ -13,9 +16,10 @@ from alpha.application.paths import (
     PathComparisonView,
     PathView,
 )
+from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ScenarioView
-from alpha.application.tracks import TrackComparison, TrackListItem
+from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
@@ -27,6 +31,7 @@ from alpha.domain.scenarios import SCENARIO_METHODS, DinAssumptions
 from alpha.domain.track import Inference, Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
+from alpha.llm import OllamaStatus
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
 from alpha.report import CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
@@ -816,7 +821,9 @@ def _context(v: BaselineView, out: TextIO) -> None:
     )
     for x in c.factors:
         label = x.note.split(":", 1)[-1]
-        counts = f"{x.n_with} activities on {x.n_with_routes} routes"
+        counts = f"{_plural(x.n_with, 'activity', 'activities')} on " + _plural(
+            x.n_with_routes, "route", "routes"
+        )
         if x.factor is not None and x.interval is not None:
             lo, hi = x.interval
             print(
@@ -844,6 +851,10 @@ def _context(v: BaselineView, out: TextIO) -> None:
             file=out,
         )
     print(f"  {CONTEXT_NOTE}", file=out)
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
 
 
 def _speeds(a: DinAssumptions) -> str:
@@ -1164,3 +1175,208 @@ def weather(view: WeatherView, *, asked: bool, out: TextIO) -> None:
     print(f"  {w.attribution}", file=out)
     for note in WEATHER_NOTES:
         print(f"  {note}", file=out)
+
+
+# --- backups ------------------------------------------------------------------------
+
+
+def _size(n: int) -> str:
+    return f"{n / 1e6:.1f} MB" if n >= 1e5 else f"{n / 1e3:.0f} kB"
+
+
+def _contents(b: BackupInfo) -> str:
+    c = b.contents
+    if c is None:
+        return "unreadable"
+    tracks = "?" if c.tracks is None else str(c.tracks)
+    return f"schema {c.schema_version}, {tracks} tracks"
+
+
+def backup_created(o: BackupOutcome, out: TextIO) -> None:
+    b = o.backup
+    print(
+        f"Backed up to backups/{b.name} ({_contents(b)}, {_size(b.size_bytes)})",
+        file=out,
+    )
+    print(
+        f"Original GPX files: {o.files_total}, {o.files_copied} new in backups/files/",
+        file=out,
+    )
+
+
+def backup_list(backups: Sequence[BackupInfo], out: TextIO) -> None:
+    if not backups:
+        print("No backups yet. Make one with: alpha backup", file=out)
+        return
+    width = max(len(b.name) for b in backups) + 2
+    print(
+        f"  {'NAME':<{width}}{'CREATED (UTC)':<18}{'CONTENTS':<24}{'SIZE':>9}", file=out
+    )
+    for b in backups:
+        print(
+            f"  {b.name:<{width}}{b.created_utc:%Y-%m-%d %H:%M}  "
+            f"{_contents(b):<24}{_size(b.size_bytes):>9}",
+            file=out,
+        )
+    print("Restore with: alpha backup --restore NAME --yes", file=out)
+
+
+def restore_plan(name: str, backups: Sequence[BackupInfo], out: TextIO) -> None:
+    match = next((b for b in backups if b.name == name), None)
+    if match is None:
+        print(f"No backup {name}. See: alpha backup --list", file=out)
+        return
+    print(f"Would restore backups/{match.name} ({_contents(match)}).", file=out)
+    print(
+        "The current database is backed up first (before-restore); original GPX "
+        "files it refers to are put back from backups/files/.",
+        file=out,
+    )
+    print("Stop alpha serve first. Nothing changed yet. Repeat with --yes.", file=out)
+
+
+def restored(o: RestoreOutcome, out: TextIO) -> None:
+    print(f"Restored backups/{o.restored.name} ({_contents(o.restored)}).", file=out)
+    print(f"The database before the restore: backups/{o.safety.backup.name}", file=out)
+    if o.files_restored:
+        print(f"Original GPX files put back: {o.files_restored}", file=out)
+    for relative in o.files_missing:
+        print(
+            f"  warning: {relative} is in neither files/ nor backups/files/", file=out
+        )
+    print("Restart alpha serve if it is running.", file=out)
+
+
+def import_summary(
+    files: int,
+    new: int,
+    known: int,
+    failed: int,
+    duplicates: Sequence[LikelyDuplicate],
+    out: TextIO,
+) -> None:
+    if files > 1:
+        print(
+            f"{files} files: {new} new, {known} already stored, {failed} failed",
+            file=out,
+        )
+    for d in duplicates:
+        print(
+            f"  likely duplicate: #{d.track_id} starts "
+            f"{d.start_difference_s / 60:.0f} min from #{d.of_track_id} and its "
+            f"length differs by {d.length_difference:.1%}. Keep both, or remove "
+            f"one with: alpha delete {d.track_id}",
+            file=out,
+        )
+
+
+def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
+    """One archive: new tracks listed, the rest counted."""
+    for member, result in o.imported:
+        if result.created:
+            for record in result.tracks:
+                print(f"  {member}: {record_line(record)}", file=out)
+    print(
+        f"{name}: {len(o.imported) + len(o.failed)} GPX files: {o.new} new, "
+        f"{o.known} already stored, {len(o.failed)} failed",
+        file=out,
+    )
+    for member, reason in o.failed:
+        print(f"  failed: {member}: {reason}", file=out)
+    duplicates = [d for _, r in o.imported for d in r.likely_duplicates]
+    import_summary(0, 0, 0, 0, duplicates, out)
+    if o.unsupported:
+        kinds = ", ".join(f"{n} {k.upper()}" for k, n in sorted(o.unsupported.items()))
+        print(
+            f"  not read: {kinds} files (ALPHA reads GPX only; export these "
+            "activities as GPX, e.g. from the activity's page)",
+            file=out,
+        )
+
+
+def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:
+    p = v.params
+    if not v.suggestions:
+        print(
+            f"No stored plan follows activity #{v.track_id} (compared "
+            f"{v.plans_compared} planned routes; both ways at least "
+            f"{p.min_share:.0%} within {p.max_distance_m:g} m).",
+            file=out,
+        )
+        return
+    print(f"Activity #{v.track_id} seems to have followed:", file=out)
+    for s in v.suggestions:
+        note = "  (already linked)" if s.linked else ""
+        print(
+            f"  plan #{s.plan_id} {s.name or '(unnamed)'}: {s.activity_on_plan:.0%} "
+            f"of the activity on it, {s.plan_walked:.0%} of the plan walked{note}",
+            file=out,
+        )
+    best = v.suggestions[0]
+    if not best.linked:
+        print(
+            f"Link it with: alpha edit {v.track_id} --planned-track {best.plan_id}",
+            file=out,
+        )
+
+
+def data_check(c: DataCheck, out: TextIO) -> None:
+    fix = [i for i in c.items if any(x.to_fix for x in i.issues)]
+    if fix:
+        print(
+            f"To check ({_plural(len(fix), 'track', 'tracks')} of {c.tracks_checked}):",
+            file=out,
+        )
+        for i in fix:
+            print(f"  #{i.track_id} {i.name or '(unnamed)'} ({i.kind})", file=out)
+            for x in i.issues:
+                if x.to_fix:
+                    print(f"    {x.code}: {x.message}", file=out)
+    else:
+        print(f"Nothing to fix in {c.tracks_checked} tracks.", file=out)
+    notes = [i for i in c.items if any(not x.to_fix for x in i.issues)]
+    if notes:
+        print(
+            "Recording notes (usual for GPS; the analysis handles them): "
+            + "; ".join(
+                f"#{i.track_id} " + ", ".join(x.code for x in i.issues if not x.to_fix)
+                for i in notes
+            ),
+            file=out,
+        )
+    if c.unnoted_activity_ids:
+        ids = " ".join(str(i) for i in c.unnoted_activity_ids)
+        print(
+            f"Not noted yet (no effort, or no condition or equipment): "
+            f"{_plural(len(c.unnoted_activity_ids), 'activity', 'activities')}: "
+            f"{ids}",
+            file=out,
+        )
+        print(
+            f"  e.g. alpha edit {ids} --effort normal --add-conditions dry",
+            file=out,
+        )
+
+
+def model_status(s: OllamaStatus, out: TextIO) -> None:
+    if not s.reachable:
+        print(f"Local model: not available. {s.problem}", file=out)
+        return
+    print(f"Ollama {s.version or '(version unknown)'} is running.", file=out)
+    if not s.model_installed:
+        print(f"  {s.problem}", file=out)
+        return
+    where = (
+        "loaded on the GPU"
+        if s.on_gpu
+        else "loaded on the CPU only (slower)"
+        if s.model_loaded
+        else "installed, loaded on the next request"
+    )
+    print(f"  model {s.model}: {where}", file=out)
+    if s.model_loaded and not s.on_gpu:
+        print(
+            "  If the GPU should be used: restart Ollama (or the computer); a CUDA "
+            "error after long uptime is the usual cause.",
+            file=out,
+        )

@@ -44,6 +44,9 @@ class Health(Strict):
     synthetic_data: bool = Field(
         description="the active profile is for generated hikes (ADR-021)"
     )
+    osm_data: bool = Field(
+        description="OpenStreetMap path data is stored (alpha get-osm)"
+    )
 
 
 class ProfileItem(Strict):
@@ -105,6 +108,10 @@ class Climb(Strict):
     max_bin_gradient_percent: float
     start_bin: int
     end_bin: int
+    elapsed_s: float | None = Field(
+        description="observed time in the climb's bins, stops included; null for a plan"
+    )
+    rate_m_h: float | None = Field(description="metres per hour up or down; observed")
 
 
 class ProfileBin(Strict):
@@ -217,10 +224,21 @@ class SourceFileInfo(Strict):
     size_bytes: int
 
 
+class LikelyDuplicate(Strict):
+    track_id: int
+    of_track_id: int = Field(description="the stored track it looks like")
+    start_difference_s: float
+    length_difference: float = Field(description="relative, 0.01 = 1 %")
+
+
 class ImportResult(Strict):
     created: bool = Field(description="false: identical bytes were already imported")
     source_file: SourceFileInfo
     tracks: list[TrackRecord]
+    likely_duplicates: list[LikelyDuplicate] = Field(
+        description="new tracks starting within 2 min of a stored one, with a "
+        "length within 3 % (only flagged)"
+    )
 
 
 class TrackEdit(Strict):
@@ -968,3 +986,74 @@ class Weather(Strict):
     summary: WeatherSummary | None
     hourly: list[WeatherHour]
     notes: list[str]
+
+
+# --- suggested plan (Phase 13.3) --------------------------------------------------
+
+
+class PlanSuggestionItem(Strict):
+    plan_id: int
+    name: str | None
+    activity_on_plan: float = Field(description="share of the activity near the plan")
+    plan_walked: float = Field(description="share of the plan near the activity")
+    linked: bool
+
+
+class PlanSuggestionParams(Strict):
+    max_distance_m: float
+    sample_spacing_m: float
+    min_share: float
+
+
+class PlanSuggestions(Strict):
+    format_version: str
+    track_id: int
+    linked_plan_id: int | None
+    plans_compared: int
+    provenance: Literal["calculated"]
+    params: PlanSuggestionParams
+    suggestions: list[PlanSuggestionItem]
+
+
+# --- data check (Phase 13.5) ------------------------------------------------------
+
+
+class DataIssue(Strict):
+    code: str = Field(
+        description="a warning code, KIND_GUESSED, NO_TIMES, or LIKELY_DUPLICATE"
+    )
+    message: str
+    to_fix: bool = Field(
+        description="false: a recording note, usual for GPS, handled by the analysis"
+    )
+    related_track_id: int | None = Field(description="the track a duplicate looks like")
+
+
+class DataCheckItem(Strict):
+    track_id: int
+    name: str | None
+    kind: TrackKind
+    issues: list[DataIssue]
+
+
+class DataCheck(Strict):
+    format_version: str
+    tracks_checked: int
+    items: list[DataCheckItem]
+    unnoted_activity_ids: list[int] = Field(
+        description="activities without an effort, or without any condition "
+        "or equipment"
+    )
+
+
+# --- local model status (Phase 13.6) ----------------------------------------------
+
+
+class ModelStatus(Strict):
+    reachable: bool = Field(description="a local Ollama server answered")
+    version: str | None
+    model: str
+    model_installed: bool
+    model_loaded: bool = Field(description="in memory now (unloads after a while)")
+    on_gpu: bool | None = Field(description="null: not loaded")
+    problem: str | None = Field(description="what to do, when something is not ready")

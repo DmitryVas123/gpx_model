@@ -6,6 +6,7 @@ Each use case owns its transaction. Analyses are cached per
 
 import hashlib
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -88,10 +89,66 @@ class Workspace:
 
 
 @dataclass(frozen=True)
+class LikelyDuplicate:
+    """A new track that looks like one already stored: the same hike,
+    exported twice (e.g. from the watch and from an app). Only flagged."""
+
+    track_id: int
+    of_track_id: int
+    start_difference_s: float
+    length_difference: float  # relative, |a - b| / max(a, b)
+
+
+# A likely duplicate starts within this many seconds of a stored track and
+# its length differs by at most this share (Phase 13.1). Import heuristics,
+# not analysis parameters: they change no calculated value.
+DUPLICATE_MAX_START_S = 120.0
+DUPLICATE_MAX_LENGTH_DIFFERENCE = 0.03
+
+
+@dataclass(frozen=True)
 class ImportOutcome:
     source: SourceFileRecord
     created: bool  # False: identical bytes were already imported
     tracks: tuple[TrackRecord, ...]
+    likely_duplicates: tuple[LikelyDuplicate, ...] = ()
+
+
+def likely_duplicates(
+    repo: Repository, track_ids: Sequence[int], params: AnalysisParams
+) -> tuple[LikelyDuplicate, ...]:
+    """Stored tracks that start at about the same time and have about the
+    same length as the given ones (never compared with each other twice)."""
+    summaries = repo.summaries(ALGORITHM_VERSION, params_hash(params))
+    records = {r.id: r for r in repo.list_tracks()}
+    # An edited kind drops the cached analysis: compute what is missing.
+    for r in records.values():
+        if r.started_at_utc is not None and r.id not in summaries:
+            with suppress(DemProfileMissingError):
+                summaries[r.id] = analysis_for(repo, r.id, params)[1].summary
+    found: list[LikelyDuplicate] = []
+    for track_id in track_ids:
+        new = records.get(track_id)
+        new_summary = summaries.get(track_id)
+        if new is None or new.started_at_utc is None or new_summary is None:
+            continue
+        for other in records.values():
+            other_summary = summaries.get(other.id)
+            if (
+                (other.id in track_ids and other.id >= track_id)
+                or other.started_at_utc is None
+                or other_summary is None
+            ):
+                continue
+            start = abs((new.started_at_utc - other.started_at_utc).total_seconds())
+            a, b = new_summary.distance_m, other_summary.distance_m
+            length = abs(a - b) / max(a, b) if max(a, b) > 0 else 0.0
+            if (
+                start <= DUPLICATE_MAX_START_S
+                and length <= DUPLICATE_MAX_LENGTH_DIFFERENCE
+            ):
+                found.append(LikelyDuplicate(track_id, other.id, start, length))
+    return tuple(found)
 
 
 def import_file(
@@ -138,11 +195,14 @@ def import_file(
             ):
                 repo.save_analysis(track_id, analyse(source_track.track, params))
             tracks = _records(repo, source.track_ids)
+            duplicates = likely_duplicates(
+                repo, source.track_ids, params or AnalysisParams()
+            )
     except BaseException:
         if written:
             ws.files.delete(stored_path)
         raise
-    return ImportOutcome(source, True, tracks)
+    return ImportOutcome(source, True, tracks, duplicates)
 
 
 def _records(repo: Repository, track_ids: tuple[int, ...]) -> tuple[TrackRecord, ...]:
@@ -365,6 +425,65 @@ def edit_track(
         if kind is not None or elevation_source is not None:
             repo.delete_analyses(track_id)
         return require_track(repo, track_id)
+
+
+def edit_tracks(
+    ws: Workspace,
+    track_ids: Sequence[int],
+    *,
+    kind: TrackKind | None = None,
+    effort: Effort | None = None,
+    clear_effort: bool = False,
+    conditions: Sequence[Condition] | None = None,
+    equipment: Sequence[Equipment] | None = None,
+    add_conditions: Sequence[Condition] = (),
+    add_equipment: Sequence[Equipment] = (),
+) -> tuple[TrackRecord, ...]:
+    """The same edit for several tracks (Phase 13.4). Every track is checked
+    first, so an edit that does not fit one of them changes none.
+    ``add_conditions`` / ``add_equipment`` keep the notes a track has and add
+    these; ``conditions`` / ``equipment`` replace them, as in ``edit_track``."""
+    ids = list(dict.fromkeys(track_ids))
+    if not ids:
+        raise InvalidEditError("no tracks to edit")
+    with ws.db.transaction() as repo:
+        records = [require_track(repo, i) for i in ids]
+    notes = (
+        effort is not None
+        or bool(conditions)
+        or bool(equipment)
+        or bool(add_conditions)
+        or bool(add_equipment)
+    )
+    if notes:
+        wrong = [r.id for r in records if (kind or r.kind) is not TrackKind.ACTIVITY]
+        if wrong:
+            raise InvalidEditError(
+                f"not activities: {', '.join(f'#{i}' for i in wrong)}; effort, "
+                "conditions, and equipment apply to activities (nothing changed)"
+            )
+    edited = []
+    for r in records:
+        new_conditions = conditions
+        if add_conditions:
+            base = r.conditions if conditions is None else conditions
+            new_conditions = [*base, *add_conditions]
+        new_equipment = equipment
+        if add_equipment:
+            base_e = r.equipment if equipment is None else equipment
+            new_equipment = [*base_e, *add_equipment]
+        edited.append(
+            edit_track(
+                ws,
+                r.id,
+                kind=kind,
+                effort=effort,
+                clear_effort=clear_effort,
+                conditions=new_conditions,
+                equipment=new_equipment,
+            )
+        )
+    return tuple(edited)
 
 
 # --- deleting -----------------------------------------------------------------------

@@ -3,11 +3,12 @@
 
 import { api, elevationQuery, state } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
-import { mapFailed, mapModule } from "./detail.js";
+import { demFallback, demMissingText, mapFailed, mapModule } from "./detail.js";
 import { contextText } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { gradientPairs, metricPairs, profileOverlay } from "./infographics.js";
 import { t } from "./i18n.js";
+import { noteText } from "./notes.js";
 import { renderPathComparison } from "./paths.js";
 
 const METRIC_LABELS = {
@@ -24,8 +25,16 @@ export function renderCompare(view, a, b) {
     return select;
   };
   const ids = state.tracks.map((i) => i.record.id);
-  const selectA = pick("A", a ?? ids[1] ?? ids[0]);
-  const selectB = pick("B", b ?? ids[0]);
+  // Without an address: the latest activity that followed a plan, against
+  // that plan; otherwise the first two tracks.
+  const linked = state.tracks.map((i) => i.record).filter((r) => r.planned_track_id)
+    .sort((x, y) => String(y.started_at_utc || "").localeCompare(String(x.started_at_utc || "")))[0];
+  if (a == null && b == null && linked) { // open straight on that comparison
+    location.replace(`#/compare/${linked.planned_track_id}/${linked.id}`);
+    return;
+  }
+  const selectA = pick("A", a ?? linked?.planned_track_id ?? ids[1] ?? ids[0]);
+  const selectB = pick("B", b ?? linked?.id ?? ids[0]);
   const out = el("div", {});
   view.replaceChildren(el("div", { class: "page" },
     el("section", { class: "card" },
@@ -44,7 +53,13 @@ export function renderCompare(view, a, b) {
 async function compare(out, a, b) {
   out.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   let c;
-  try { c = await api(`/comparisons?a=${a}&b=${b}&${elevationQuery()}`); } catch (e) { showError(out, e); return; }
+  try { c = await api(`/comparisons?a=${a}&b=${b}&${elevationQuery()}`); } catch (e) {
+    if (e.code !== "DEM_PROFILE_MISSING") { showError(out, e); return; }
+    // Which one lacks it: the server names the track ("track 15 has no ...").
+    const id = Number((/track (\d+)/.exec(e.message) || [])[1]) || null;
+    out.replaceChildren(...demFallback(id ? demMissingText(id) : e.message, id));
+    return;
+  }
   // Both profiles for the overlay; the comparison works without them.
   const profiles = Promise.all([a, b].map((id) => api(`/tracks/${id}?${elevationQuery()}`)
     .then((r) => r.profile).catch(() => null)));
@@ -64,12 +79,13 @@ async function compare(out, a, b) {
   const mapNote = el("p", { class: "muted" });
   const overlay = el("div", {}, el("p", { class: "muted" }, t("Loading…")));
   const numbers = (table) => el("details", {}, el("summary", {}, t("Numbers")), el("div", { class: "scroll" }, table));
-  out.replaceChildren(
+  out.replaceChildren(...[
     el("h3", {}, t("B #{b} against A #{a}", { a: c.a.id, b: c.b.id })),
     notesOf("A", a), notesOf("B", b),
+    summary(c, a),
     metricPairs(c.metrics, METRIC_LABELS) || el("p", { class: "muted" }, t("none")),
     numbers(metrics),
-    el("p", { class: "muted" }, t("“Large difference” is a display hint, not a verdict.")),
+    c.metrics.some((m) => m.material) ? el("p", { class: "muted" }, t("“Large difference” is a display hint, not a verdict.")) : null,
     explainBlock("/comparisons/explanation",
       new URLSearchParams({ a: String(c.a.id), b: String(c.b.id), elevation: state.elevation }),
       t("Explain this comparison")),
@@ -78,8 +94,8 @@ async function compare(out, a, b) {
     el("h3", {}, t("Gradient distribution")), gradientPairs(c.gradient_bands_m) || el("p", { class: "muted" }, t("none")),
     numbers(bands),
     el("h3", {}, t("Path type and surface") + " ", el("span", { class: "tag" }, t("as mapped"))), pathsBox,
-    el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...c.notes.map((n) => el("li", {}, n))),
-    seriesNote(c.elevation_series.a));
+    el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...c.notes.map((n) => el("li", {}, noteText(n)))),
+    seriesNote(c.elevation_series.a)].filter((part) => part != null));
   mapModule.then((m) => m.showComparison(mapBox, mapNote, c.a.id, c.b.id)).catch((e) => mapFailed(mapNote, e));
   renderPathComparison(pathsBox, c.a.id, c.b.id);
   const [pa, pb] = await profiles;
@@ -95,4 +111,20 @@ function notesOf(letter, id) {
     r.effort ? t("{effort} effort", { effort: t(r.effort) }) : null].filter(Boolean);
   return el("p", { class: "muted context-line" }, `${letter}: ${trackName(r)}`
     + (parts.length ? " · " + parts.join(" · ") : ""));
+}
+
+// One line before the bars: which values differ a lot, and where a planned
+// route's time is (it has none of its own; its Scenarios estimate one).
+function summary(c, a) {
+  const flagged = c.metrics.filter((m) => m.material).map((m) => t(METRIC_LABELS[m.metric][0]));
+  const parts = [flagged.length
+    ? t("Large differences: {list}.", { list: flagged.join(", ") })
+    : t("No large difference in the compared values.")];
+  const planA = state.tracks.find((i) => i.record.id === a)?.record;
+  const box = el("p", { class: "context-line" }, parts.join(" "));
+  if (planA?.kind.value === "planned") {
+    box.append(" ", t("A is a planned route without times:"), " ",
+      el("a", { href: `#/track/${a}/scenarios` }, t("its estimated duration")), ".");
+  }
+  return box;
 }

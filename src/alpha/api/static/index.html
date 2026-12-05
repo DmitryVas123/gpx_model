@@ -28,12 +28,16 @@
   <button type="button" id="theme" class="icon-button"></button>
   <details class="about">
     <summary aria-label="About ALPHA" title="About ALPHA"></summary>
-    <p class="about-text" data-i18n>Measured, calculated, estimated, and unknown values for your GPX routes and activities. Not a navigation system; it never says a route is safe. Data stays on this computer.</p>
+    <p class="about-text" data-i18n>Observed, calculated, estimated, and unknown values for your GPX routes and activities. Not a navigation system; it never says a route is safe. Data stays on this computer.</p>
   </details>
   <label class="import-button"><span data-i18n>Import GPX…</span>
-    <input type="file" id="files" accept=".gpx,application/gpx+xml" multiple aria-label="Import GPX files"></label>
+    <input type="file" id="files" accept=".gpx,.zip,application/gpx+xml" multiple aria-label="Import GPX files"></label>
 </header>
 <p id="synthetic-banner" class="synthetic-banner" hidden data-i18n>Synthetic profile: activities here may be generated test hikes, and personal speeds fitted from them describe no real person.</p>
+<div id="intro" class="intro" hidden>
+  <p data-i18n>ALPHA analyses your GPX hikes on this computer. Start with “Import GPX…” (planned routes and recorded hikes), pick a track in the list for its details, compare a plan with what you walked, and follow your progress and personal speeds.</p>
+  <button type="button" id="intro-close" data-i18n>Got it</button>
+</div>
 <div id="status" class="statusbar" role="status" hidden></div>
 <main id="main">
   <div id="view-tracks" class="split" hidden>
@@ -43,6 +47,7 @@
   <div id="view-compare" hidden></div>
   <div id="view-progress" hidden></div>
   <div id="view-speeds" hidden></div>
+  <div id="view-check" hidden></div>
 </main>
 </body>
 </html>

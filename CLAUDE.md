@@ -92,7 +92,9 @@ in MVP_ROADMAP.md.
     -   `alpha weather ID --yes`, or `POST /tracks/{id}/weather` after a
         confirmation on the page (sends a location on a 0.1° grid and
         dates, never the track; ADR-029);
-    -   `alpha explain --llm`, or "Reword" on the page.
+    -   `alpha explain --llm`, or "Reword" on the page;
+    -   `alpha model-status`, or "Check local model" on the page (loopback
+        only: version, installed and loaded models).
 -   `alpha.llm` talks only to an Ollama server on a loopback address.
     Model text is shown only after `alpha.explain` validated it against
     the report's facts (ADR-020).
