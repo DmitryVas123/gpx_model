@@ -6,6 +6,13 @@ with each release.
 
 ## Unreleased
 
+-   **From the second UX review (13.7):** delete a GPX file from the
+    track header (showing its tracks first); likely duplicates named in
+    "What would help"; time and m/h per climb section (report format
+    `27`); the terrain-model fallback on Compare; plain warning labels and
+    German warning texts; ZIPs accepted in the file picker; links in the
+    import notice; Reword can be cancelled; compact Edit mode; clearer
+    Scenarios and weather wording.
 -   **Local model health (13.6):** clearer messages when Ollama's GPU
     backend or model process fails (restart Ollama or the computer);
     `alpha model-status` and "Check local model" on the page show whether

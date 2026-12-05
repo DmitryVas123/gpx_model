@@ -72,16 +72,7 @@ function contextFactors(c) {
     });
     parts.push(svg);
   }
-  const rest = c.factors.filter((f) => f.factor == null);
-  if (rest.length) {
-    const need = c.requirements;
-    parts.push(el("ul", { class: "notes" }, ...rest.map((f) => el("li", {}, f.overlaps_with.length
-      ? t("{note}: nearly always noted together with {others}, so the two cannot be told apart.",
-        { note: noteLabel(f.note), others: f.overlaps_with.map(noteLabel).join(", ") })
-      : t("{note}: {n} of the fitted activities, on {routes}; a factor needs {minN} on {minR} routes, and {minW} routes without it.",
-        { note: noteLabel(f.note), n: f.n_with, routes: routes(f.n_with_routes), minN: need.min_with, minR: need.min_with_routes,
-          minW: need.min_without_routes })))));
-  }
+  // Notes without a factor yet: "What would help" says what they need.
   if (c.validation) {
     parts.push(el("p", { class: "muted" }, t("Route left out: median error {a} % with the notes, {b} % without.", {
       a: num(c.validation.median_abs_error * 100, 0), b: num(c.validation.median_abs_error_without_notes * 100, 0) })));

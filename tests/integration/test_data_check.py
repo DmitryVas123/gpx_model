@@ -88,4 +88,5 @@ def test_cli_and_api(tmp_path: Path) -> None:
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["unnoted_activity_ids"] == [ids["a"], ids["gap"]]
-        assert "lat" not in json.dumps(body).replace("calculated", "")
+        text = json.dumps(body)
+        assert '"lat' not in text and '"lon' not in text and "46.0" not in text

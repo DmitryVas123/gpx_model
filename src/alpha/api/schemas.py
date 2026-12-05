@@ -108,6 +108,10 @@ class Climb(Strict):
     max_bin_gradient_percent: float
     start_bin: int
     end_bin: int
+    elapsed_s: float | None = Field(
+        description="observed time in the climb's bins, stops included; null for a plan"
+    )
+    rate_m_h: float | None = Field(description="metres per hour up or down; observed")
 
 
 class ProfileBin(Strict):
@@ -1022,6 +1026,7 @@ class DataIssue(Strict):
     to_fix: bool = Field(
         description="false: a recording note, usual for GPS, handled by the analysis"
     )
+    related_track_id: int | None = Field(description="the track a duplicate looks like")
 
 
 class DataCheckItem(Strict):

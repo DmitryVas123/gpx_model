@@ -30,7 +30,7 @@ export function focusSearch() {
 
 // onChanged(): after an edit (the details may show the edited track).
 export function renderTrackList(aside, selectedId, tab, onChanged) {
-  const search = el("input", { type: "search", id: "track-search", placeholder: t("Search name or #id"),
+  const search = el("input", { type: "search", id: "track-search", placeholder: t("Name or #ID"),
     "aria-label": t("Search tracks"), value: filters.text, title: t("Shortcut: /") });
   const kind = el("select", { "aria-label": t("Kind") }, el("option", { value: "" }, t("all kinds")),
     ...["activity", "planned", "unknown"].map((k) => el("option", { value: k }, t(k))),
@@ -39,11 +39,11 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
   kind.value = filters.kind;
   // Icon only (the list is narrow); the name is the tooltip and the label.
   const editLabel = filters.editing ? t("Done") : t("Edit");
-  const edit = button("", () => {
+  const edit = button(filters.editing ? t("Done") : t("Edit"), () => {
     filters.editing = !filters.editing;
     renderTrackList(aside, selectedId, tab, onChanged);
   }, { "aria-pressed": String(filters.editing), "aria-label": editLabel,
-    title: `${editLabel}: ${t("Set kind and effort in the list")}` },
+    title: t("Kind, effort, and notes in the list; several at once") },
   filters.editing ? "check" : "edit");
   const list = el("ul", { class: "track-list" + (filters.editing ? " editing" : "") });
   const foot = el("div", { class: "list-foot" });
@@ -195,14 +195,21 @@ function bulkBar(rerender, onChanged) {
   }, { class: "primary" }, "check");
   const all = button(t("All shown"), () => { for (const id of bar.shown) filters.selected.add(id); rerender(); });
   const none = button(t("None"), () => { filters.selected.clear(); rerender(); });
+  // The choices appear once something is ticked, so the list stays visible.
+  const choices = el("div", { class: "bulk-choices" },
+    el("div", { class: "row" }, effort),
+    chips("conditions", CONDITIONS, "Add conditions"), chips("equipment", EQUIPMENT, "Add equipment"),
+    el("div", { class: "muted" }, t("Notes are added; what each activity has stays.")),
+    el("div", { class: "row" }, apply));
   const bar = {
     shown: [],
-    update: () => { count.textContent = t("{n} selected", { n: filters.selected.size }); },
+    update: () => {
+      count.textContent = t("{n} selected", { n: filters.selected.size });
+      choices.hidden = filters.selected.size === 0;
+    },
     element: el("div", { class: "bulk" },
-      el("div", { class: "row" }, count, all, none),
-      el("div", { class: "row" }, effort),
-      chips("conditions", CONDITIONS, "+ Conditions"), chips("equipment", EQUIPMENT, "+ Equipment"),
-      el("div", { class: "row" }, apply, note)),
+      el("div", { class: "row" }, count, all, none, el("span", { class: "muted" }, t("Tick activities to edit them together."))),
+      choices, note),
   };
   return bar;
 }
@@ -272,6 +279,10 @@ function editItem(i, onChanged, onSelect) {
     el("label", { class: "track-name" }, pick, ` #${r.id} ${r.name || t("(unnamed)")}`),
     sub,
     el("div", { class: "row" }, ...controls, note),
-    r.kind.value === "activity" ? contextPicker(r, saveContext, { compact: true }) : null));
+    // Folded, so the list stays short while ticking rows (UX review 2, F9).
+    r.kind.value === "activity" ? el("details", { class: "row-notes" },
+      el("summary", {}, t("Notes") + ((r.conditions || []).length + (r.equipment || []).length
+        ? ` (${(r.conditions || []).length + (r.equipment || []).length})` : "")),
+      contextPicker(r, saveContext, { compact: true })) : null));
   return row;
 }

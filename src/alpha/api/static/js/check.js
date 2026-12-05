@@ -6,6 +6,7 @@ import { api, state } from "./api.js";
 import { conditionLabel, equipmentLabel } from "./context.js";
 import { activities, el, showError } from "./dom.js";
 import { t } from "./i18n.js";
+import { issueLabel, noteText } from "./notes.js";
 
 const noteLabel = (note) => {
   const [kind, value] = note.split(":");
@@ -54,6 +55,14 @@ export function helpPanel(report, check) {
     items.push(el("span", {}, t("{acts} without an effort or notes: mark them all at once in the list's Edit mode "
       + "(filter “not noted yet”).", { acts: activities(check.unnoted_activity_ids.length) })));
   }
+  // A likely duplicate is fitted like any activity until one copy is deleted.
+  for (const item of check?.items || []) {
+    for (const x of item.issues.filter((i) => i.code === "LIKELY_DUPLICATE")) {
+      items.push(el("span", {}, t("#{id} looks like a duplicate of #{of} and is counted twice here and in Progress; "
+        + "if it is the same hike, delete one: ", { id: item.track_id, of: x.related_track_id }),
+      el("a", { href: `#/track/${item.track_id}/overview` }, t("open #{id}", { id: item.track_id }))));
+    }
+  }
   const toFix = (check?.items || []).filter((i) => i.issues.some((x) => x.to_fix));
   if (toFix.length) {
     items.push(el("span", {}, t("{n} tracks have something to check: ", { n: toFix.length }),
@@ -80,7 +89,7 @@ export async function renderCheck(view) {
     el("h3", {}, t("To check")),
     toFix.length
       ? el("ul", { class: "notes" }, ...toFix.map((i) => el("li", {}, link(i), el("ul", {},
-        ...i.issues.filter((x) => x.to_fix).map((x) => el("li", {}, `${t(ISSUE_LABELS[x.code] || x.code)}: ${x.message}`))))))
+        ...i.issues.filter((x) => x.to_fix).map((x) => el("li", {}, `${issueLabel(x.code)}: ${noteText(x.message)}`))))))
       : el("p", { class: "muted" }, t("Nothing to fix in {n} tracks.", { n: c.tracks_checked })),
   ];
   if (c.unnoted_activity_ids.length) {
@@ -95,15 +104,7 @@ export async function renderCheck(view) {
     parts.push(el("details", {}, el("summary", {}, t("Recording notes ({n} tracks): usual for GPS, the analysis "
       + "handles them", { n: notes.length })),
     el("ul", { class: "notes" }, ...notes.map((i) => el("li", {}, link(i), ": ",
-      i.issues.filter((x) => !x.to_fix).map((x) => x.message).join(" "))))));
+      i.issues.filter((x) => !x.to_fix).map((x) => noteText(x.message)).join(" "))))));
   }
   body.replaceChildren(...parts);
 }
-
-// Short names for the codes (the message says the details).
-const ISSUE_LABELS = {
-  KIND_GUESSED: "Kind guessed", NO_TIMES: "No times", LIKELY_DUPLICATE: "Likely duplicate",
-  MISSING_ELEVATION: "Missing elevation", MISSING_TIMESTAMPS: "Missing times", INSUFFICIENT_POINTS: "Too few points",
-  INVALID_COORDINATE: "Invalid coordinates", NON_MONOTONIC_TIME: "Times out of order", ELEVATION_DRIFT: "Elevation drift",
-  NO_TRACKS: "No tracks",
-};

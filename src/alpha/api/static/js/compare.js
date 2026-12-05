@@ -3,7 +3,7 @@
 
 import { api, elevationQuery, state } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, signed, table, trackName, num } from "./dom.js";
-import { mapFailed, mapModule } from "./detail.js";
+import { demFallback, demMissingText, mapFailed, mapModule } from "./detail.js";
 import { contextText } from "./context.js";
 import { explainBlock } from "./explain.js";
 import { gradientPairs, metricPairs, profileOverlay } from "./infographics.js";
@@ -53,7 +53,13 @@ export function renderCompare(view, a, b) {
 async function compare(out, a, b) {
   out.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   let c;
-  try { c = await api(`/comparisons?a=${a}&b=${b}&${elevationQuery()}`); } catch (e) { showError(out, e); return; }
+  try { c = await api(`/comparisons?a=${a}&b=${b}&${elevationQuery()}`); } catch (e) {
+    if (e.code !== "DEM_PROFILE_MISSING") { showError(out, e); return; }
+    // Which one lacks it: the server names the track ("track 15 has no ...").
+    const id = Number((/track (\d+)/.exec(e.message) || [])[1]) || null;
+    out.replaceChildren(...demFallback(id ? demMissingText(id) : e.message, id));
+    return;
+  }
   // Both profiles for the overlay; the comparison works without them.
   const profiles = Promise.all([a, b].map((id) => api(`/tracks/${id}?${elevationQuery()}`)
     .then((r) => r.profile).catch(() => null)));

@@ -11,6 +11,7 @@ import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { renderScenarios } from "./scenarios.js";
+import { issueLabel, noteText } from "./notes.js";
 import { weatherBlock } from "./weather.js";
 
 export const TABS = [
@@ -78,20 +79,30 @@ export async function renderDetail(panel, id, tab, refresh) {
 // The chosen terrain model (header) has no elevation for this track yet: offer
 // the recorded elevation, or the Elevation tab where it can be added.
 function demMissing(panel, record, id) {
+  panel.replaceChildren(el("div", { class: "detail-head" }, el("h2", {}, trackName(record)),
+    ...demFallback(t("There is no {name} elevation for this track yet.", { name: demName() }), id)));
+}
+
+const demName = () => (document.getElementById("elevation")?.selectedOptions[0]?.textContent || state.elevation)
+  .replace(/^DEM:\s*/, "");
+
+// Shared with Compare: offer the recorded elevation, or the Elevation tab of
+// the track that lacks the terrain model (UX review 2, F6).
+export function demFallback(text, id) {
   const useRecorded = (hash) => {
     const select = document.getElementById("elevation");
     if (hash) location.hash = hash;
     select.value = "recorded";
     select.dispatchEvent(new Event("change"));
   };
-  const name = (document.getElementById("elevation")?.selectedOptions[0]?.textContent || state.elevation)
-    .replace(/^DEM:\s*/, "");
-  panel.replaceChildren(el("div", { class: "detail-head" },
-    el("h2", {}, trackName(record)),
-    el("p", {}, t("There is no {name} elevation for this track yet.", { name })),
-    el("div", { class: "row" },
-      button(t("Use the recorded elevation"), () => useRecorded(null), { class: "primary" }, "check"),
-      button(t("Add it in the Elevation tab…"), () => useRecorded(`#/track/${id}/elevation`), {}, "elevation"))));
+  return [el("p", {}, text), el("div", { class: "row" },
+    button(t("Use the recorded elevation"), () => useRecorded(null), { class: "primary" }, "check"),
+    id == null ? null : button(t("Add it in the Elevation tab…"), () => useRecorded(`#/track/${id}/elevation`), {},
+      "elevation"))];
+}
+
+export function demMissingText(id) {
+  return t("There is no {name} elevation for #{id} yet.", { name: demName(), id });
 }
 
 // "Seems to have followed plan #15" (Phase 13.3): asked only when plans exist;
@@ -108,6 +119,26 @@ function planSuggestion(record, save) {
     button(t("Link to #{id}", { id: best.plan_id }), () => save({ planned_track_id: best.plan_id }), {}, "check"));
   }).catch(() => {}); // a suggestion is optional
   return box;
+}
+
+// UX review 2 (F1): delete from the page. Shows what the GPX file holds first
+// (a file can contain several tracks); the server deletes only after OK.
+async function deleteTrack(record) {
+  let plan;
+  try { plan = await api(`/tracks/${record.id}/source-file?dry_run=true`, { method: "DELETE" }); } catch (e) {
+    alert(e.message); return;
+  }
+  const names = plan.tracks.map((r) => `#${r.id} ${r.name || t("(unnamed)")}`).join("\n");
+  const ok = confirm(t("Delete {file}? This removes the stored GPX file and these tracks, with their notes:",
+    { file: plan.source_filename }) + "\n\n" + names + "\n\n"
+    + t("This cannot be undone here; `alpha backup` keeps copies."));
+  if (!ok) return;
+  try {
+    await api(`/tracks/${record.id}/source-file`, { method: "DELETE" });
+    invalidateDetail();
+    await loadTracks();
+    location.hash = "#/tracks";
+  } catch (e) { alert(e.message); }
 }
 
 // The header is redrawn after a save; this keeps "saved" visible once.
@@ -164,6 +195,8 @@ function header(record, analysis, refresh) {
     links.push(el("a", { href: `#/compare/${record.id}/${i.record.id}` },
       t("Compare with activity #{id}", { id: i.record.id })));
   }
+  edits.push(button(t("Delete…"), () => deleteTrack(record), { class: "danger",
+    title: t("Delete the GPX file of this track, with all its tracks") }));
   const date = record.started_at_utc ? record.started_at_utc.slice(0, 10) : null;
   return el("div", { class: "detail-head" },
     el("h2", {}, trackName(record)),
@@ -205,7 +238,7 @@ function overview(body, item, analysis) {
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),
     el("h3", {}, t("Warnings")),
     el("ul", { class: "notes" }, ...(warnings.length
-      ? warnings.map((w) => el("li", { class: "warn" }, `${w.code}: ${w.message}`))
+      ? warnings.map((w) => el("li", { class: "warn" }, `${issueLabel(w.code)}: ${noteText(w.message)}`))
       : [el("li", {}, t("none"))])),
     el("h3", {}, t("Analysis")),
     el("p", { class: "muted", title: t("parameters {hash}", { hash: analysis.analysis.params_hash.slice(0, 12) }) },
@@ -228,7 +261,11 @@ function pictures(analysis) {
   const gradient = gradientHistogram(analysis.gradient_distribution_m);
   if (gradient) parts.push(el("h3", {}, t("Distance by gradient") + " ", el("span", { class: "tag" }, t("calculated"))), gradient);
   const climbs = climbStrip(analysis.climb_sections, total);
-  if (climbs) parts.push(el("h3", {}, t("Climbs along the track")), climbs);
+  if (climbs) {
+    parts.push(el("h3", {}, t("Climbs along the track")), climbs,
+      el("p", { class: "muted" }, el("a", { href: `#/track/${analysis.stored.id}/map` },
+        t("Each climb with its length, gradient, and time: Map & profile"))));
+  }
   return parts;
 }
 

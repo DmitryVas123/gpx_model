@@ -26,7 +26,8 @@ export const INDIRECT_KEYS = [
   "dry", "wet", "mud", "snow", "ice", "hot", "cold", "windy",
   "poles", "heavy boots", "trail shoes", "microspikes / crampons", "winter gear",
   "winter", "spring", "summer", "autumn", "Season", "undated",
-  "+ Conditions", "+ Equipment",
+  "Add conditions", "Add equipment",
+  "Elevation source guessed", "Recording gap", "GPS jumps", "Elevation spikes", "Repeated points", "Gap between parts", "Very steep bins", "DIN 33466 standard",
   "Kind guessed", "No times", "Likely duplicate", "Missing elevation", "Missing times", "Too few points", "Invalid coordinates", "Times out of order", "Elevation drift", "No tracks",
   // texts the server writes (notes.js, scenarios)
   "Speed factor (observed): the DIN 33466 moving time at the standard speeds divided by your recorded moving time; above 1 is faster than the standard hiker. It compares activities on different routes, so terrain explains part of the differences.",

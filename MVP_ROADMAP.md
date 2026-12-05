@@ -54,8 +54,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-In progress: Phase 13, easier data and clearer feedback; Phase 14
-(planning a hike) is planned.
+In progress: Phase 13 (easier data, clearer feedback) is done; Phase 14
+(planning a hike) is next.
 
 ## Open items
 
@@ -563,7 +563,7 @@ go/no-go advice (PROJECT_VISION.md).
     CLI, and shown in Progress, Compare, and the overview; season shown for
     every dated activity; German for every new text.
 
-### Phase 13 --- Easier data, clearer feedback (in progress, 2026-12-05)
+### Phase 13 --- Easier data, clearer feedback (done, 2026-12-05)
 
 **Why:** every fitted number waits on real data (7 activities; the
 flat/vertical model needs 8 routes, a context factor 8 noted activities on
@@ -623,7 +623,15 @@ extended list (UX review follow-up).
 -   **13.6 Local model health (plan):** detect a failing Ollama (e.g. the CUDA
     error after long uptime) and say clearly that it needs a restart; a
     small status on the page.
--   **13.7 UX review again:** the same reviewer set-up as before (demo
+-   **13.7 built (2026-12-05):** the repeat review (11 tasks, no page
+    errors) confirmed the first review's fixes and the Phase 13 features.
+    Fixed from it: delete from the track header (with what the GPX file
+    holds), duplicates named in "What would help", time and m/h per
+    climb section (report format 27), the terrain-model fallback on
+    Compare, plain warning labels with German texts, ZIPs in the file
+    picker, links and kept duplicate hints in the import notice, Reword
+    with Cancel, compact Edit mode, and wording.
+-   **13.7 UX review again (plan):** the same reviewer set-up as before (demo
     data, task list, browser driver), to measure the change.
 -   **Exit criteria:** a folder or an export archive imports in one step
     with duplicates flagged; plan links can be confirmed from a
@@ -638,6 +646,9 @@ extended list (UX review follow-up).
 -   **Alternatives side by side**: two or three plans in one table, not
     ranked.
 -   **Export** of a plan with estimated times as GPX waypoints.
+-   **Plan against activity in Compare**: the plan's estimated time next
+    to the activity's recorded time (UX review 2), so Compare answers
+    "how did the hike differ from the plan".
 -   **"What if" with a note**, only once a real context factor passes its
     gates (ADR-030).
 

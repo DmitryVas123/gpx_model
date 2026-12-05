@@ -63,7 +63,8 @@ function stored(id, w, box) {
       metric(t("Temperature"), `${deg(s.temperature_min_c)} – ${deg(s.temperature_max_c)}`, s.temperature_min_c == null),
       metric(t("Precipitation"), mm(s.precipitation_mm) + wet, s.precipitation_mm == null),
       metric(t("Snowfall"), cm(s.snowfall_cm), s.snowfall_cm == null),
-      metric(t("Wind / gusts"), `${ms(s.wind_max_m_s)} / ${ms(s.gusts_max_m_s)}`, s.wind_max_m_s == null)),
+      metric(t("Wind"), t("{wind}, gusts {gusts}", { wind: ms(s.wind_max_m_s), gusts: ms(s.gusts_max_m_s) }),
+        s.wind_max_m_s == null)),
   ];
   const chart = hourlyChart(w.hourly, s);
   if (chart) parts.push(chart);
@@ -73,9 +74,12 @@ function stored(id, w, box) {
       n: s.hours, from: (s.start_utc || "").slice(11, 16), to: (s.end_utc || "").slice(11, 16),
       ele: src.cell_elevation_m == null ? t("unknown") : `${src.cell_elevation_m} m` })),
     el("ul", { class: "notes" }, ...w.notes.map((n) => el("li", {}, noteText(n)))),
-    el("p", { class: "muted" }, el("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.attribution),
-      " · ", el("a", { href: src.licence_url, target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"),
-      " · ", t("looked up {date}", { date: (src.retrieved_at_utc || "").slice(0, 10) })),
+    // One attribution with its links, as the licence asks (ADR-029).
+    el("p", { class: "muted" }, t("Weather data:"), " ",
+      el("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, "Open-Meteo.com"), " (",
+      el("a", { href: src.licence_url, target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"), "), ",
+      t("from the Copernicus Climate Change Service (ERA5, ERA5-Land) and ECMWF IFS; summarised by ALPHA; looked up {date}.",
+        { date: (src.retrieved_at_utc || "").slice(0, 10) })),
     el("div", { class: "row" }, button(t("Look up again…"), () => lookUp(id, w, box, true), {}, "reword")));
   return parts;
 }

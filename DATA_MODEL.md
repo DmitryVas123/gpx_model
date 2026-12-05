@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `26`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `27`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -485,6 +485,9 @@ class ClimbSection:
     start_bin: int
     end_bin: int                      # inclusive
 
+def climb_elapsed_s(profile, climb) -> float | None  # time in its bins, stops
+                                                     # included; None if a bin has none
+
 @dataclass(frozen=True)
 class Analysis:
     algorithm_version: str
@@ -505,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"26"`).
+(currently `"27"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -576,6 +579,9 @@ Format history:
 -   25 added the plan-suggestion report (`alpha suggest-plan --json`,
     `GET /tracks/{id}/plan-suggestions`).
 -   26 added the data-check report (`alpha check --json`, `GET /data-check`).
+-   27 added `elapsed_s` and `rate_m_h` to climb sections (observed time in
+    the section's bins, stops included; null for a plan) and
+    `related_track_id` to data-check issues.
 
 The report itself contains:
 

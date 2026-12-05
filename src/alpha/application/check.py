@@ -37,6 +37,7 @@ RECORDING_NOTES = {
 class Issue:
     code: str  # a WarningCode, or KIND_GUESSED, NO_TIMES, LIKELY_DUPLICATE
     message: str
+    related_track_id: int | None = None  # the track a duplicate looks like
 
     @property
     def to_fix(self) -> bool:
@@ -90,12 +91,16 @@ def check_data(ws: Workspace, params: AnalysisParams | None = None) -> DataCheck
                     Issue("NO_TIMES", "an activity without times: no time values")
                 )
             if (d := duplicates.get(r.id)) is not None:
+                same = d.start_difference_s < 60 and d.length_difference < 0.005
                 issues.append(
                     Issue(
                         "LIKELY_DUPLICATE",
-                        f"looks like #{d.of_track_id} (start "
+                        f"looks like #{d.of_track_id}: same start time and length"
+                        if same
+                        else f"looks like #{d.of_track_id} (start "
                         f"{d.start_difference_s / 60:.0f} min apart, length "
                         f"{d.length_difference:.1%} different)",
+                        d.of_track_id,
                     )
                 )
             warnings = [*r.read_warnings, *analysis_warnings.get(r.id, ())]

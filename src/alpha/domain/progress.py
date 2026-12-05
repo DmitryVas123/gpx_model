@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from alpha.domain.climbs import ClimbSection, Direction
+from alpha.domain.climbs import ClimbSection, Direction, climb_elapsed_s
 from alpha.domain.profile import ProfileBin
 from alpha.domain.track import Condition, Effort, Equipment, Season
 
@@ -113,12 +113,8 @@ def climb_rates(
     for c in climbs:
         if c.direction is not Direction.UP:
             continue
-        bins = profile[c.start_bin : c.end_bin + 1]
-        times = [b.elapsed_s for b in bins]
-        if not bins or any(t is None for t in times):
-            continue
-        elapsed = sum(t for t in times if t is not None)
-        if elapsed <= 0:
+        elapsed = climb_elapsed_s(profile, c)
+        if elapsed is None:
             continue
         rates.append(
             ClimbRate(

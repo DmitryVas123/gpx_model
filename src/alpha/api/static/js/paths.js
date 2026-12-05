@@ -4,7 +4,7 @@
 // tables, never from server data.
 
 import { api, elevationQuery, state } from "./api.js";
-import { command, el, km, metres, pct, showError, signed, table, num } from "./dom.js";
+import { command, el, hm, km, metres, pct, showError, signed, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -71,6 +71,9 @@ export function climbTable(climbs, paths) {
   const top = (rows, total) => rows.slice(0, 2).map(([label, m]) => `${label} ${pct(m, total)}`).join(", ");
   const headers = [[t("Direction")], [t("From km"), true], [t("Length"), true], [t("Change"), true],
     [t("Mean"), true], [t("Steepest 50 m"), true]];
+  // Recorded activities: time on each climb (stops included) and its rate.
+  const timed = climbs.some((c) => c.elapsed_s != null);
+  if (timed) headers.push([t("Time"), true], [t("m/h"), true]);
   if (paths) headers.push([t("Path type (as mapped)")], [t("Surface (as mapped)")]);
   const rows = climbs.map((c) => {
     const p = paths?.climb_sections.find((x) => x.direction === c.direction
@@ -82,7 +85,10 @@ export function climbTable(climbs, paths) {
       el("td", { class: "num" }, km(c.end_distance_m - c.start_distance_m)),
       el("td", { class: "num" }, (c.direction === "up" ? "+" : "−") + metres(c.elevation_change_m)),
       el("td", { class: "num" }, num(c.mean_gradient_percent, 0) + " %"),
-      el("td", { class: "num" }, num(c.max_bin_gradient_percent, 0) + " %"), ...pathCells);
+      el("td", { class: "num" }, num(c.max_bin_gradient_percent, 0) + " %"),
+      ...(timed ? [el("td", { class: "num" }, hm(c.elapsed_s)),
+        el("td", { class: "num" }, c.rate_m_h == null ? "–" : String(c.rate_m_h))] : []),
+      ...pathCells);
   });
   if (!climbs.length) rows.push(el("tr", {}, el("td", { colspan: String(headers.length), class: "muted" }, t("none"))));
   return el("div", { class: "scroll" }, table(headers, rows));

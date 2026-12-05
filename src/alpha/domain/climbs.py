@@ -27,6 +27,19 @@ class ClimbSection:
         return self.end_distance_m - self.start_distance_m
 
 
+def climb_elapsed_s(
+    profile: tuple[ProfileBin, ...] | list[ProfileBin], climb: ClimbSection
+) -> float | None:
+    """Time spent in the climb's profile bins (stops included); None when a
+    bin has no time (a planned route, or a gap in the timestamps)."""
+    bins = profile[climb.start_bin : climb.end_bin + 1]
+    times = [b.elapsed_s for b in bins]
+    if not bins or any(t is None for t in times):
+        return None
+    total = sum(t for t in times if t is not None)
+    return total if total > 0 else None
+
+
 def find_climb_sections(
     bins: tuple[ProfileBin, ...],
     min_gradient_percent: float,

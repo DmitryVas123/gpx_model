@@ -58,18 +58,21 @@ async function render() {
   }
 }
 
-// notice: a result to read (import summary), with a close button.
+// notice: a result to read (import summary), with a close button. text may be
+// a string or a list of strings and nodes (links to the new tracks).
+let openDuplicates = []; // shown until the notice is closed (UX review 2, F7)
 function status(text, warn = false, notice = false) {
   const bar = $("status");
-  bar.replaceChildren(el("span", {}, text));
-  if (notice && text) {
+  const parts = Array.isArray(text) ? text : [text];
+  bar.replaceChildren(el("span", {}, ...parts));
+  if (notice && parts.length) {
     const close = el("button", { type: "button", class: "icon-button", title: t("Close"), "aria-label": t("Close") }, "×");
-    close.addEventListener("click", () => { bar.hidden = true; });
+    close.addEventListener("click", () => { bar.hidden = true; openDuplicates = []; });
     bar.append(close);
   }
   bar.classList.toggle("warn", warn);
   bar.classList.toggle("notice", notice);
-  bar.hidden = !text;
+  bar.hidden = !parts.some((p) => p !== "");
 }
 
 // --- header: elevation series, profile, import ----------------------------------------
@@ -136,20 +139,28 @@ async function importFiles(files) {
         method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
       });
       if (r.created) imported += 1; else known += 1;
-      if (r.created) added.push(...r.tracks.map((x) => `#${x.id} ${x.name || t("(unnamed)")}`));
+      if (r.created) added.push(...r.tracks);
       duplicates.push(...(r.likely_duplicates || []));
       if (r.created && firstNew == null && r.tracks.length) firstNew = r.tracks[0].id;
     } catch (e) { failed.push(`${file.name} (${e.message})`); }
   }
-  status(t("Imported {imported}, already there {known}, failed {failed}.",
-    { imported, known, failed: failed.length })
-    + (added.length ? " " + t("New: {list}.", { list: added.slice(0, 5).join(", ")
-      + (added.length > 5 ? ", …" : "") }) : "")
-    + duplicates.map((d) => " " + t("#{id} looks like a duplicate of #{of} (same start and length): keep both, "
-      + "or delete one.", { id: d.track_id, of: d.of_track_id })).join("")
-    + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
-    + archiveNote
-    + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0 || duplicates.length > 0, true);
+  openDuplicates.push(...duplicates);
+  const link = (id, text) => el("a", { href: `#/track/${id}/overview` }, text);
+  const parts = [t("Imported {imported}, already there {known}, failed {failed}.",
+    { imported, known, failed: failed.length })];
+  if (added.length) {
+    parts.push(" " + t("New:") + " ");
+    added.slice(0, 5).forEach((x, n) => parts.push(n ? ", " : "", link(x.id, `#${x.id} ${x.name || t("(unnamed)")}`)));
+    parts.push(added.length > 5 ? ", …." : ".");
+  }
+  for (const d of openDuplicates) {
+    parts.push(" ", link(d.track_id, `#${d.track_id}`), " " + t("looks like a duplicate of #{of} (same start and length): "
+      + "keep both, or delete one (Delete… in its header).", { of: d.of_track_id }));
+  }
+  if (skipped) parts.push(" " + t("{n} files were not GPX.", { n: skipped }));
+  if (archiveNote) parts.push(archiveNote);
+  if (failed.length) parts.push(" " + failed.join(" · "));
+  status(parts, failed.length > 0 || openDuplicates.length > 0, true);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();
   refreshPreviews();

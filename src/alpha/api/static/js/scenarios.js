@@ -18,10 +18,11 @@ export function renderScenarios(box, id) {
     return field;
   };
   const source = el("select", {},
-    el("option", { value: "standard" }, t("DIN 33466 standard or my speeds")),
+    el("option", { value: "standard" }, t("DIN 33466 standard (or speeds I enter)")),
     el("option", { value: "personal" }, t("Personal (fitted from my activities)")));
   source.value = form.source;
-  const speedFields = [input("h", "0.1", "4"), input("up", "10", "300"), input("down", "10", "500")];
+  const speedFields = [input("h", "0.1", t("DIN: {v}", { v: 4 })), input("up", "10", t("DIN: {v}", { v: 300 })),
+    input("down", "10", t("DIN: {v}", { v: 500 }))];
   const syncDisabled = () => { for (const f of speedFields) f.disabled = form.source === "personal"; };
   source.addEventListener("change", () => { form.source = source.value; syncDisabled(); });
   syncDisabled();
@@ -29,10 +30,10 @@ export function renderScenarios(box, id) {
   box.replaceChildren(
     el("div", { class: "row" },
       el("label", {}, t("Assumptions") + " ", source),
-      el("label", {}, t("Horizontal km/h"), speedFields[0]),
-      el("label", {}, t("Ascent m/h"), speedFields[1]),
-      el("label", {}, t("Descent m/h"), speedFields[2]),
-      el("label", {}, t("Breaks min"), input("breakMin", "5", "0")),
+      el("label", {}, t("Horizontal (km/h)"), speedFields[0]),
+      el("label", {}, t("Ascent (m/h)"), speedFields[1]),
+      el("label", {}, t("Descent (m/h)"), speedFields[2]),
+      el("label", {}, t("Breaks (min)"), input("breakMin", "5", "0")),
       button(t("Estimate"), run, { class: "primary" }, "scenarios")),
     el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
       + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds).")),
@@ -62,7 +63,7 @@ async function estimate(out, id) {
   const parts = [
     el("p", {}, t("Method {name} v{version}. Assumptions ({source}{label}): {h} km/h, {up} m/h up, {down} m/h down, "
       + "breaks {breaks}. Inputs (calculated): {distance}, +{ascent}, −{descent}.", {
-      name: s.method.name, version: s.method.version, source: t(a.source), label: a.label ? ": " + a.label : "",
+      name: s.method.name, version: s.method.version, source: t(a.source), label: a.label ? ": " + t(a.label) : "",
       h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
       distance: km(s.inputs.distance_m), ascent: metres(s.inputs.ascent_m), descent: metres(s.inputs.descent_m) })),
     scenarioRange(s) || el("span", {}),

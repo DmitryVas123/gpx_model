@@ -15,18 +15,25 @@ export function explainBlock(path, query, label, { autoload = false } = {}) {
     const q = new URLSearchParams(query);
     q.set("language", explanationLanguage());
     if (llm) q.set("llm", "true");
-    // Rewording keeps the template visible until the checked text arrives.
+    // Rewording keeps the template visible until the checked text arrives,
+    // and can be cancelled (the first request also loads the model).
+    const abort = new AbortController();
     const status = el("p", { class: "muted" },
-      llm ? t("Asking the local model (can take up to a minute)…") : t("Loading…"));
+      llm ? t("Asking the local model; the first request also loads it (up to a minute)…") : t("Loading…"));
     if (llm) {
-      out.querySelector(".reword-row")?.remove();
+      const row = out.querySelector(".reword-row");
+      row?.remove();
+      status.append(" ", button(t("Cancel"), () => abort.abort()));
       out.append(status);
-    } else {
-      out.replaceChildren(status);
+      try { renderExplanation(out, await api(`${path}?${q}`, { signal: abort.signal }), () => load(true)); } catch (e) {
+        status.className = abort.signal.aborted ? "muted" : "error";
+        status.textContent = abort.signal.aborted ? t("Cancelled: the template text stays.") : String(e.message || e);
+        if (row) out.append(row);
+      }
+      return;
     }
-    try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) {
-      if (llm) { status.className = "error"; status.textContent = String(e.message || e); } else showError(out, e);
-    }
+    out.replaceChildren(status);
+    try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) { showError(out, e); }
   };
   box.append(el("div", { class: "row" }, button(label, () => load(false), {}, "explain")), out);
   if (autoload) load(false);

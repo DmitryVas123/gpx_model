@@ -5,7 +5,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ## Planned
 
-### Phase 13 --- Easier data, clearer feedback (in progress)
+### Phase 13 --- Easier data, clearer feedback (done)
 
 - [x] **13.1 Folder import and duplicate warning**
 - [x] **13.2 Strava / Garmin export archives (GPX)**
@@ -13,7 +13,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **13.4 Annotate many activities at once**, with a "not noted yet" filter
 - [x] **13.5 "What is still missing" panel** and a data-quality list
 - [x] **13.6 Local model (Ollama) health message**
-- [ ] **13.7 Repeat the independent UX review**
+- [x] **13.7 Repeat the independent UX review**
 
 ### Phase 14 --- Planning a hike
 
@@ -21,6 +21,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [ ] Printable plan sheet
 - [ ] Alternative plans side by side
 - [ ] Export a plan with estimated times as GPX waypoints
+- [ ] Plan against activity in Compare: the plan's estimated time next to the recorded one
 
 ## High Priority
 
@@ -28,6 +29,10 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
   - **Summary:** Speed and pacing breakdown along an activity (climbs,
     descents, flat parts, first against last third).
   - **Possible now:** time per 50 m profile bin is already calculated.
+- [ ] **Activities that follow a plan, on the plan's page**
+  - **Summary:** On a planned route, list the activities that seem to
+    follow it (13.3 does this from the activity's side), with "Link".
+  - **From:** UX review 2.
 - [ ] **Automatic Repeated Route Detection**
   - **Summary:** Group activities that follow the same line, with or
     without a plan.
@@ -39,8 +44,8 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [ ] **Climb Performance Analysis**
   - **Summary:** Time and ascent rate per climb, and the same climb across
     different hikes.
-  - **Partly there:** climb sections and the fastest climb. Recognising the
-    same climb needs the overlap on sections.
+  - **Partly there:** time and m/h per climb section (UX review 2) and the
+    fastest climb. Recognising the same climb needs the overlap on sections.
 - [ ] **Matched Activity Comparison**
   - **Summary:** Side-by-side performance of activities on the same route.
   - **Partly there:** Compare and the repeated-routes table.

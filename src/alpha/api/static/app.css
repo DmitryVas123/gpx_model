@@ -23,7 +23,7 @@
     --bg: #16171a; --panel: #1f2125; --text: #e8e8e3; --muted: #9a9a93;
     --line: #34363b; --accent: #7fb0e0; --area: rgba(127, 176, 224, 0.16);
     --warn: #e0a84a; --est: #b99be0; --obs: #6fcf9a;
-    --g0: #2a3440; --g1: #3d5875; --g2: #a8843d; --g3: #c06a2a; --g4: #d0503f; --g5: #f08a7a;
+    --g0: #56657a; --g1: #3d5875; --g2: #a8843d; --g3: #c06a2a; --g4: #d0503f; --g5: #f08a7a;
     --p-path: #6fcf9a; --p-steps: #b99be0; --p-track: #d2a066; --p-cycleway: #6cc6d2;
     --p-road: #c8c8c0; --p-other: #e0c050; --p-none: #6b6d72;
     --s-paved: #c8c8c0; --s-unpaved: #d2a066; --s-unknown: #5d7a9c;
@@ -35,7 +35,7 @@
     --bg: #16171a; --panel: #1f2125; --text: #e8e8e3; --muted: #9a9a93;
     --line: #34363b; --accent: #7fb0e0; --area: rgba(127, 176, 224, 0.16);
     --warn: #e0a84a; --est: #b99be0; --obs: #6fcf9a;
-    --g0: #2a3440; --g1: #3d5875; --g2: #a8843d; --g3: #c06a2a; --g4: #d0503f; --g5: #f08a7a;
+    --g0: #56657a; --g1: #3d5875; --g2: #a8843d; --g3: #c06a2a; --g4: #d0503f; --g5: #f08a7a;
     --p-path: #6fcf9a; --p-steps: #b99be0; --p-track: #d2a066; --p-cycleway: #6cc6d2;
     --p-road: #c8c8c0; --p-other: #e0c050; --p-none: #6b6d72;
     --s-paved: #c8c8c0; --s-unpaved: #d2a066; --s-unknown: #5d7a9c;
@@ -61,6 +61,8 @@ nav.views a:hover { background: var(--area); }
 nav.views a.active { background: var(--accent); color: var(--panel); }
 .topbar .spacer { flex: 1; }
 .topbar select { max-width: 150px; text-overflow: ellipsis; }
+.topbar #elevation { max-width: 172px; }
+.topbar #profile-select { max-width: 128px; }
 .topbar label { display: flex; align-items: center; gap: 6px; }
 .import-button { position: relative; overflow: hidden; padding: 5px 12px; border-radius: 6px;
                  background: var(--accent); color: var(--panel); font-size: 14px; cursor: pointer; }
@@ -239,3 +241,12 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 .bulk .chip-title { min-width: 0; width: 100%; font-size: 12px; }
 .bulk button.chip { font-size: 12px; padding: 1px 8px; }
 .edit-row label.track-name { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+button.danger { color: var(--warn); border-color: var(--warn); }
+.row-notes { margin-top: 4px; font-size: 12px; }
+.row-notes summary { cursor: pointer; color: var(--muted); }
+.list-tools button { white-space: nowrap; }
+.list-tools { flex-wrap: wrap; }
+.list-tools input { flex: 1 1 100%; }
+.list-tools select { flex: 1; width: auto; }
+.bulk-choices { display: grid; gap: 6px; }
+.bulk-choices[hidden] { display: none; }
