@@ -173,6 +173,11 @@ the top of each climb, the bottom of each descent, the highest point, and
 the end, for the faster, baseline, and slower scenario (breaks not
 included). It is an estimate, not a schedule.
 
+A planned route's header on the page links to a **printable sheet**
+(`#/sheet/ID`): profile, climb sections, path types, estimated times, the
+timeline, and space for your notes on one page. Print it, or save it as a
+PDF from the browser's print dialog.
+
 `alpha baseline` fits:
 -   one speed factor once you have 5 different routes;
 -   separate flat and climbing speeds once you have 8 routes that differ
@@ -319,6 +324,7 @@ The page can:
     and the track on a map (the two follow each other's pointer);
 -   compare two tracks, and a plan with the activity that followed it;
 -   estimate durations with standard or personal speeds, with a timeline;
+-   put two to four routes side by side, and print a plan sheet;
 -   show the terrain-model check, the path types, and archived weather,
     each fetched only after a confirmation;
 -   explain results, optionally reworded by the local model;

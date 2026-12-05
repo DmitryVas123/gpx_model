@@ -26,11 +26,11 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
-| 14 Planning a hike | 🔄 | Timeline per planned route, plan against activity in Compare; next: alternatives side by side, printable sheet, GPX export | — |
+| 14 Planning a hike | 🔄 | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet; next: GPX export | — |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 so far are unreleased.
-Versions: algorithm `0.3.0`, report format `29`, database schema `6`.
-The test suite has about 1,425 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `30`, database schema `6`.
+The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -669,7 +669,12 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
 -   **14.3 Alternatives side by side (plan):** two or three planned routes in
     one table (distance, ascent, steep share, path types, estimated
     time), not ranked.
--   **14.4 Printable plan sheet:** profile, climbs, path types, and the
+-   **14.4 built (2026-12-05):** the page's printable sheet (`#/sheet/ID`,
+    linked from a planned route's header) from the existing endpoints:
+    calculated metrics, profile, climb sections with path types, estimated
+    moving times (DIN, personal when fitted), the timeline, a notes box;
+    print styles keep it to one A4 page in light colours.
+-   **14.4 Printable plan sheet (plan):** profile, climbs, path types, and the
     timeline on one page (print styles; print or save as PDF).
 -   **14.5 Export:** a planned route with estimated times as GPX
     waypoints (e.g. "Top of climb 2, about 2:40 h"), for a watch or an

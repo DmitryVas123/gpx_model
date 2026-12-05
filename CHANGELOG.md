@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **Printable plan sheet (14.4):** a planned route's header links to a
+    sheet with the profile, climb sections, path types, estimated moving
+    times (DIN and personal, with ranges), the timeline, and space for
+    notes, on one printed page (print styles; save as PDF from the
+    browser). No new report: the page combines existing endpoints.
 -   **Routes side by side (14.3):** `alpha alternatives 1 2 5` and the
     page's "Routes side by side" put two to four routes in one table
     (size, steepness, climbs, estimated time, path types), not ranked

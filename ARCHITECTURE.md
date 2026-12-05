@@ -160,7 +160,8 @@ gpx_model/
 │           │                      #   progress (charts), infographics, views (speeds),
 │           │                      #   context (notes, season), weather, check (data
 │           │                      #   check, what would help), notes (server texts in
-│           │                      #   German), plans (side by side), icons
+│           │                      #   German), plans (side by side), sheet
+│           │                      #   (printable plan sheet), icons
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX

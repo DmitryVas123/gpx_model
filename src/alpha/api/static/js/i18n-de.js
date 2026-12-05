@@ -534,4 +534,17 @@ export default {
   "Steeper than 25 %": "Steiler als 25 %",
   "Two to four routes, e.g. alternative plans for one day, with size, steepness, estimated time, and path types. Nothing is ranked.": "Zwei bis vier Routen, z. B. Alternativen für einen Tag, mit Größe, Steilheit, geschätzter Zeit und Wegarten. Nichts wird gereiht.",
   "{type} (as mapped)": "{type} (kartiert)",
+  // Phase 14.4: printable plan sheet
+  "ALPHA is not a navigation aid and does not assess conditions, difficulty, or safety.": "ALPHA ist keine Navigationshilfe und beurteilt weder Verhältnisse noch Schwierigkeit oder Sicherheit.",
+  "As mapped in OpenStreetMap, matched within {d} m. © OpenStreetMap contributors (ODbL)": "Wie in OpenStreetMap kartiert, zugeordnet innerhalb von {d} m. © OpenStreetMap-Mitwirkende (ODbL)",
+  "Back to the track": "Zurück zur Tour",
+  "DIN, {scenario}": "DIN, {scenario}",
+  "Distance, ascent, and elevation are calculated from the GPX file; times are estimated moving times without breaks (below: faster to slower scenario).": "Distanz, Aufstieg und Höhe sind aus der GPX-Datei berechnet; Zeiten sind geschätzte Gehzeiten ohne Pausen (darunter: schnelleres bis langsameres Szenario).",
+  "Print or save as PDF": "Drucken oder als PDF speichern",
+  "Printable sheet": "Druckblatt",
+  "Space for your own notes": "Platz für eigene Notizen",
+  "The browser's print dialog can save the sheet as a PDF.": "Der Druckdialog des Browsers kann das Blatt als PDF speichern.",
+  "Your speeds": "Deine Geschwindigkeiten",
+  "Your notes": "Deine Notizen",
+  "printed {date}": "gedruckt am {date}",
 };
