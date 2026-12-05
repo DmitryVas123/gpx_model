@@ -250,3 +250,7 @@ button.danger { color: var(--warn); border-color: var(--warn); }
 .list-tools select { flex: 1; width: auto; }
 .bulk-choices { display: grid; gap: 6px; }
 .bulk-choices[hidden] { display: none; }
+
+/* routes side by side (Phase 14.3) */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin: 8px 0; }
+.picks .pick { font-size: 13px; }

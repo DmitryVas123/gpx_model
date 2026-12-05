@@ -661,7 +661,12 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
 -   **14.2 Plan against activity in Compare (plan):** the plan's estimated time
     next to the activity's recorded time (UX review 2), so Compare
     answers "how did the hike differ from the plan".
--   **14.3 Alternatives side by side:** two or three planned routes in
+-   **14.3 built (2026-12-05):** `compare_alternatives` (2 to 4 tracks,
+    report format 30), `alpha alternatives`, `GET /alternatives`, and the
+    page's "Routes side by side" (`#/plans/1,2`, linked from Compare and
+    a plan's header): size, steep distance, climbs, estimated moving time
+    (DIN, personal), path types; not ranked.
+-   **14.3 Alternatives side by side (plan):** two or three planned routes in
     one table (distance, ascent, steep share, path types, estimated
     time), not ranked.
 -   **14.4 Printable plan sheet:** profile, climbs, path types, and the

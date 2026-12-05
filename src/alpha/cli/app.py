@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
+from alpha.application.alternatives import compare_alternatives
 from alpha.application.archive import ArchiveError, import_archive
 from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
@@ -96,6 +97,7 @@ from alpha.osm import fetch_index as osm_index
 from alpha.osm import file_size as osm_file_size
 from alpha.persistence import BackupError, SchemaMismatchError
 from alpha.report import (
+    alternatives_report,
     baseline_report,
     comparison_explanation_input,
     comparison_report,
@@ -533,6 +535,15 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "alternatives",
+        "two to four tracks side by side: size, steepness, estimated time, "
+        "path types (not ranked)",
+        _alternatives,
+    )
+    sub.add_argument("track_ids", type=int, nargs="+", metavar="ID")
+    _add_analysis_options(sub)
+
+    sub = command(
         "model-status",
         "is the local Ollama server running with the explanation model?",
         _model_status,
@@ -699,6 +710,24 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _alternatives(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        result = compare_alternatives(ws, args.base_dir, args.track_ids, params)
+        if args.json:
+            out.write(to_json(alternatives_report(result)))
+        else:
+            render.alternatives(result, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _model_status(args: argparse.Namespace, out: TextIO) -> int:

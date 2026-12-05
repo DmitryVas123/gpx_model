@@ -127,6 +127,7 @@ gpx_model/
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
+│   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
@@ -159,7 +160,7 @@ gpx_model/
 │           │                      #   progress (charts), infographics, views (speeds),
 │           │                      #   context (notes, season), weather, check (data
 │           │                      #   check, what would help), notes (server texts in
-│           │                      #   German), icons
+│           │                      #   German), plans (side by side), icons
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -327,6 +328,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /llm/status` | Is the local Ollama server running with the model, and on the GPU? (asked on request) |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /alternatives?ids=1,2` | Two to four tracks side by side (not ranked) |
 | `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
 | `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |

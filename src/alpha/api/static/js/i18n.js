@@ -27,6 +27,7 @@ export const INDIRECT_KEYS = [
   "poles", "heavy boots", "trail shoes", "microspikes / crampons", "winter gear",
   "winter", "spring", "summer", "autumn", "Season", "undated",
   "Add conditions", "Add equipment",
+  "Side by side, not ranked: steep distance is steeper than 25 % up or down; estimated moving times exclude breaks; path types are as mapped in OpenStreetMap. Which route suits the day is your decision.",
   "Estimated moving time of the plan (no breaks) next to the recorded moving time. The activity may have taken a different line or conditions than planned; the difference is what happened, not a judgement.",
   "start", "top of a climb", "bottom of a descent", "highest point", "end", "Moving time from the start, by the same method and speeds as the scenarios, applied to the route up to each point. Breaks and delay are not placed along the route; add your own. Times are estimates, not a schedule to keep.",
   "Elevation source guessed", "Recording gap", "GPS jumps", "Elevation spikes", "Repeated points", "Gap between parts", "Very steep bins", "DIN 33466 standard",

@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `29`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `30`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"29"`).
+(currently `"30"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -584,6 +584,8 @@ Format history:
     `related_track_id` to data-check issues.
 -   28 added `timeline` to scenario reports (Phase 14.1).
 -   29 added `plan_against_activity` to comparison reports (Phase 14.2).
+-   30 added the alternatives report (`alpha alternatives --json`,
+    `GET /alternatives?ids=`; Phase 14.3).
 
 The report itself contains:
 
@@ -779,6 +781,13 @@ comparison report carries `plan_against_activity`: `plan_id`,
 faster/slower range with the DIN 33466 standard and, when a personal model
 is fitted, with the personal speeds (`source` `preset` or `fitted`). No
 breaks; null for two activities or two plans, or without elevation.
+
+**Alternatives side by side** (Phase 14.3, `application.alternatives`): two
+to four tracks in the order given, each with distance, ascent, descent,
+highest point, `steep_m` (gradient bands `< -25`, `25..40`, `>= 40`),
+uphill climb count and the largest, the estimates as above, and path type
+and surface shares when OSM data is stored. No ranking. JSON: `items[]`,
+`osm_available`, `note`.
 
 **Uncertainty notes**:
 

@@ -1096,3 +1096,35 @@ class ModelStatus(Strict):
     model_loaded: bool = Field(description="in memory now (unloads after a while)")
     on_gpu: bool | None = Field(description="null: not loaded")
     problem: str | None = Field(description="what to do, when something is not ready")
+
+
+# --- alternatives side by side (Phase 14.3) -------------------------------------
+
+
+class AlternativePaths(Strict):
+    provenance: Literal["as mapped"]
+    by_category: dict[str, float] = Field(description="share of the length")
+    by_surface_group: dict[str, float]
+
+
+class AlternativeItem(Strict):
+    track: StoredRef
+    name: str | None
+    kind: TrackKind
+    provenance: Literal["calculated"]
+    distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+    max_elevation_m: float | None
+    steep_m: float = Field(description="steeper than 25 % up or down")
+    climbs: int
+    largest_climb_m: float | None
+    estimates: list[PlanEstimate]
+    paths: AlternativePaths | None
+
+
+class Alternatives(Strict):
+    format_version: str
+    osm_available: bool
+    items: list[AlternativeItem]
+    note: str

@@ -45,7 +45,8 @@ export function renderCompare(view, a, b) {
           { title: t("Swap A and B") }, "swap"),
         button(t("Compare B against A"), () => { location.hash = `#/compare/${selectA.value}/${selectB.value}`; },
           { class: "primary" }, "compare")),
-      el("p", { class: "muted" }, t("A is the reference, e.g. the planned route; B is compared against it.")),
+      el("p", { class: "muted" }, t("A is the reference, e.g. the planned route; B is compared against it."), " ",
+        el("a", { href: "#/plans" }, t("Several routes side by side"))),
       out)));
   if (a != null && b != null) compare(out, a, b);
 }

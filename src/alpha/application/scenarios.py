@@ -242,7 +242,7 @@ def plan_against_activity(
     if plan_analysis.summary.ascent_m is None:
         return None  # no usable elevation: no estimate
     estimates = [
-        _plan_time(plan_analysis, DIN_33466_STANDARD, DEFAULT_SPEED_MULTIPLIERS)
+        plan_time(plan_analysis, DIN_33466_STANDARD, DEFAULT_SPEED_MULTIPLIERS)
     ]
     try:
         personal = personal_assumptions(personal_baseline(ws, p, baseline_params))
@@ -250,7 +250,7 @@ def plan_against_activity(
         personal = None
     if personal is not None:
         estimates.append(
-            _plan_time(plan_analysis, personal.assumptions, personal.range_multipliers)
+            plan_time(plan_analysis, personal.assumptions, personal.range_multipliers)
         )
     s = act_analysis.summary
     return PlanAgainstActivity(
@@ -262,7 +262,7 @@ def plan_against_activity(
     )
 
 
-def _plan_time(
+def plan_time(
     analysis: Analysis, assumptions: DinAssumptions, multipliers: tuple[float, ...]
 ) -> PlanTime:
     result = run_scenarios(analysis, assumptions, multipliers)

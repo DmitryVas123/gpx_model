@@ -191,6 +191,9 @@ function header(record, analysis, refresh) {
   if (record.planned_track_id) {
     links.push(el("a", { href: `#/compare/${record.planned_track_id}/${record.id}` }, t("Compare with its plan")));
   }
+  if (record.kind.value === "planned" && state.tracks.filter((x) => x.record.kind.value === "planned").length > 1) {
+    links.push(el("a", { href: `#/plans/${record.id}` }, t("Side by side with other plans")));
+  }
   for (const i of state.tracks.filter((x) => x.record.planned_track_id === record.id)) {
     links.push(el("a", { href: `#/compare/${record.id}/${i.record.id}` },
       t("Compare with activity #{id}", { id: i.record.id })));

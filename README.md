@@ -151,6 +151,13 @@ When one of the two is a planned route and the other an activity, the
 comparison also shows the recorded moving time beside the plan's
 estimate (DIN 33466 standard and, once fitted, your personal speeds).
 
+``` bash
+alpha alternatives 1 2 5         # two to four routes side by side: size, steepness, time, path types
+```
+
+Alternatives are not ranked: which route suits the day is your decision.
+On the page: Compare → "Several routes side by side".
+
 ### Estimate durations
 
 ``` bash

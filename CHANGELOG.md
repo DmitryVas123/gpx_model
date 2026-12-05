@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **Routes side by side (14.3):** `alpha alternatives 1 2 5` and the
+    page's "Routes side by side" put two to four routes in one table
+    (size, steepness, climbs, estimated time, path types), not ranked
+    (report format `30`).
 -   **Plan against activity (14.2):** comparing a planned route with an
     activity shows the recorded moving time beside the plan's estimate
     (DIN and personal speeds, with ranges), in Compare and `alpha compare`
