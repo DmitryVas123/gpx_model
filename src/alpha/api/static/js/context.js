@@ -31,7 +31,9 @@ export function contextText(record) {
 }
 
 // save(body) -> Promise: sends { conditions: [...] } or { equipment: [...] }.
-export function contextPicker(record, save, { compact = false } = {}) {
+// status: a text to show at first (e.g. "saved" after the page was redrawn).
+export function contextPicker(record, save, { compact = false, status = "" } = {}) {
+  const note = el("span", { class: "muted chip-status", role: "status" }, status);
   const row = (title, field, options, chosen) => {
     const selected = new Set(chosen);
     const chips = options.map(([value, label]) => {
@@ -41,7 +43,13 @@ export function contextPicker(record, save, { compact = false } = {}) {
         chip.setAttribute("aria-pressed", String(selected.has(value)));
         const ordered = options.map(([v]) => v).filter((v) => selected.has(v));
         for (const c of chips) c.disabled = true;
-        try { await save({ [field]: ordered }); } finally { for (const c of chips) c.disabled = false; }
+        note.textContent = t("Saving…");
+        try {
+          await save({ [field]: ordered });
+          note.textContent = "✓ " + t("saved");
+        } catch (e) {
+          note.textContent = String(e.message || e);
+        } finally { for (const c of chips) c.disabled = false; }
       });
       return chip;
     });
@@ -49,5 +57,5 @@ export function contextPicker(record, save, { compact = false } = {}) {
   };
   return el("div", { class: "context" + (compact ? " compact" : "") },
     row(t("Conditions"), "conditions", CONDITIONS, record.conditions || []),
-    row(t("Equipment"), "equipment", EQUIPMENT, record.equipment || []));
+    row(t("Equipment"), "equipment", EQUIPMENT, record.equipment || []), note);
 }

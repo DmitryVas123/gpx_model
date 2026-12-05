@@ -110,6 +110,11 @@ def save(network: PathNetwork, directory: Path, info: dict[str, Any]) -> None:
     text.replace(directory / CACHE_INFO)
 
 
+def has_cache(directory: Path) -> bool:
+    """Whether path data is stored, without loading it."""
+    return (directory / CACHE).is_file() and (directory / CACHE_INFO).is_file()
+
+
 def load(directory: Path) -> tuple[PathNetwork, dict[str, Any]] | None:
     """The cached network and its info, or None if there is none."""
     arrays, text = directory / CACHE, directory / CACHE_INFO

@@ -31,7 +31,15 @@ from alpha.domain.paths import (
     match_bins,
     summarize,
 )
-from alpha.osm import Region, covering, load, read_ways, regions_from_index, save
+from alpha.osm import (
+    Region,
+    covering,
+    has_cache,
+    load,
+    read_ways,
+    regions_from_index,
+    save,
+)
 from alpha.persistence import TrackRecord
 
 OSM_DIR = "osm"
@@ -78,6 +86,11 @@ class PathComparisonView:
 
 def osm_dir(base: Path) -> Path:
     return base / OSM_DIR
+
+
+def osm_data_available(base: Path) -> bool:
+    """Path data is stored (``alpha get-osm --yes`` ran); nothing is loaded."""
+    return has_cache(osm_dir(base))
 
 
 def offline_osm_plan(base: Path) -> OfflineOsmPlan:

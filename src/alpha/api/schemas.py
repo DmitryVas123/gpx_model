@@ -44,6 +44,9 @@ class Health(Strict):
     synthetic_data: bool = Field(
         description="the active profile is for generated hikes (ADR-021)"
     )
+    osm_data: bool = Field(
+        description="OpenStreetMap path data is stored (alpha get-osm)"
+    )
 
 
 class ProfileItem(Strict):

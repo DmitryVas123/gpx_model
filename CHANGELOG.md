@@ -11,6 +11,27 @@ with each release.
     `backups/`; `--all`, `--list`, and `--restore NAME --yes` (the current
     database is copied first). A schema upgrade now copies the database
     before it changes anything.
+-   **Page, from an independent UX review** (a reviewer agent on demo
+    data, 10 tasks):
+    -   a one-line introduction until dismissed; "Observed" in the about
+        text;
+    -   a missing terrain model for a track offers "use recorded" or the
+        Elevation tab instead of an error code; error codes are no longer
+        shown;
+    -   Compare opens on the latest plan and its activity, with a one-line
+        summary; the "large difference" hint only when something is
+        flagged;
+    -   "saved" after a note; notes in the list rows;
+    -   Reword keeps the template visible while the model works;
+    -   server notes, scenario names, and the explanation boundary in
+        German; a note that ALPHA's own explanations are English;
+    -   wording: "normal effort or no effort set", "N routes (needs M)",
+        plurals, the minus sign, % on gradient bands, "steepest 50 m",
+        weather "hourly values" and "Cancel: nothing is sent", the
+        overview's gradient legend, units that do not wrap;
+    -   terminal commands for the map, OSM, and DEM with one sentence of
+        why and a copy button; no path requests (and no logged errors)
+        without OSM data (`/health` reports `osm_data`).
 
 ## 0.2.0 --- 2026-12-05
 

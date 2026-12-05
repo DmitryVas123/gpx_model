@@ -4,7 +4,7 @@
 // and send nothing.
 
 import { api, state, trackItem } from "./api.js";
-import { button, el, km, metres, seriesNote, table, num } from "./dom.js";
+import { button, command, el, km, metres, seriesNote, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -34,9 +34,9 @@ export async function renderDem(box, id, onChanged) {
         el("div", { class: "row" }, button(t("Download {name} elevation…", { name: ds.name }),
           () => enrich(id, ds, block, onChanged))));
     } else {
-      block.append(el("p", { class: "muted" }, t("Not stored yet. Downloads are off: put OPENTOPOGRAPHY_API_KEY in "
-        + ".env and restart `alpha serve`, or run `alpha enrich {id} --dataset {ds}` in a terminal.",
-      { id, ds: ds.id })));
+      block.append(el("p", { class: "muted" }, t("Not stored yet. A terrain model gives elevation independent of the "
+        + "device. Downloads are off: put OPENTOPOGRAPHY_API_KEY in .env and restart `alpha serve`, or in a terminal:"),
+      " ", command(`alpha enrich ${id} --dataset ${ds.id}`)));
     }
     blocks.push(block);
   }

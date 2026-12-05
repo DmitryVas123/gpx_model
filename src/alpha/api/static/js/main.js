@@ -218,8 +218,18 @@ about.setAttribute("title", t("About ALPHA"));
 
 window.addEventListener("hashchange", () => { render(); });
 
+// A one-line introduction until it is dismissed (kept in this browser only).
+const intro = $("intro");
+try { intro.hidden = localStorage.getItem("alpha.introSeen") === "1"; } catch { intro.hidden = false; }
+$("intro-close").addEventListener("click", () => {
+  intro.hidden = true;
+  try { localStorage.setItem("alpha.introSeen", "1"); } catch { /* shown again next time */ }
+});
+
 (async () => {
-  await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {})]);
+  await Promise.all([loadDemInfo().then(fillElevation), loadProfiles().catch(() => {}),
+    // Without OSM data the page does not ask for path types (no errors to log).
+    api("/health").then((h) => { state.osmData = h.osm_data; }).catch(() => {})]);
   try { await loadTracks(); } catch (e) { status(String(e.message || e), true); }
   render();
   refreshPreviews();

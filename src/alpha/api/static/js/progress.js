@@ -3,9 +3,10 @@
 // them and states no trend.
 
 import { api, state } from "./api.js";
-import { el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
+import { activities, el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
 import { CONDITIONS, EQUIPMENT, SEASONS, contextText, seasonColour } from "./context.js";
 import { t } from "./i18n.js";
+import { noteText } from "./notes.js";
 
 const EFFORT_COLOURS = { easy: "--e-easy", normal: "--e-normal", hard: "--e-hard" };
 const effortColour = (e) => `var(${EFFORT_COLOURS[e] || "--e-none"})`;
@@ -55,7 +56,7 @@ export async function renderProgress(container) {
     r.left_out.length ? el("ul", { class: "notes" }, ...r.left_out.map((x) =>
       el("li", {}, `#${x.track_id} ${x.name || t("(unnamed)")}: ${x.reason}`))) : null,
     el("h3", {}, t("Notes")),
-    el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, n))),
+    el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, noteText(n)))),
   ].filter((part) => part != null));
 }
 
@@ -295,7 +296,7 @@ function monthBars(months, [, value, fmt, knownKey]) {
       const rect = svgEl("rect", { x: cx - bar / 2, y: H - B - h, width: bar, height: Math.max(h, 1), fill: "var(--accent)", rx: 2 });
       const m = byMonth.get(key);
       const title = svgEl("title");
-      title.textContent = `${key}: ${fmt(v)}, ${t("{n} activities", { n: m.activities })}`
+      title.textContent = `${key}: ${fmt(v)}, ${activities(m.activities)}`
         + (knownKey && m[knownKey] < m.activities ? t(" (known on {k})", { k: m[knownKey] }) : "");
       rect.append(title); svg.append(rect);
       if (all.length <= 18) {
@@ -320,7 +321,7 @@ function repeated(r) {
   const byId = new Map(r.activities.map((a) => [a.track_id, a]));
   return el("div", {}, ...r.repeated_routes.map((route) => el("div", {},
     el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, t("Route #{id}", { id: route.route })),
-      " · ", t("{n} activities", { n: route.activities.length })),
+      " · ", activities(route.activities.length)),
     el("div", { class: "scroll" }, table(
       [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Speed factor"), true], [t("Notes")]],
       route.activities.map((a) => el("tr", {},

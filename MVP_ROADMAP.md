@@ -52,7 +52,8 @@ Since Phase 8:
 Phase 12, activity context, is merged and released as `0.2.0`: notes
 (conditions, equipment), season, archived weather on request, and context
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
-original GPX files per profile; a copy before every schema upgrade).
+original GPX files per profile; a copy before every schema upgrade), and
+the fixes from an independent UX review of the page (CHANGELOG.md).
 
 ## Open items
 

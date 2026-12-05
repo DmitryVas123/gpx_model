@@ -209,3 +209,15 @@ button.chip[aria-pressed="true"] { background: var(--accent); border-color: var(
 .context-line { font-size: 13px; }
 .context-line .season { font-weight: 600; }
 .chart-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 4px 0; }
+.chip-status { font-size: 12px; min-height: 1em; }
+
+/* first-visit introduction (UX review F3) */
+.intro { display: flex; gap: 12px; align-items: center; margin: 8px 16px 0; padding: 8px 12px;
+         background: var(--area); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.intro p { margin: 0; flex: 1; }
+.intro[hidden] { display: none; }
+
+/* terminal commands to copy (UX review F14) */
+.cmd { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.cmd code { background: var(--area); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+.cmd button.copy { padding: 0 6px; font-size: 11px; }

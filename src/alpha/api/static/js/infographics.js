@@ -8,9 +8,9 @@ import { t } from "./i18n.js";
 // Gradient bands of the reports (DATA_MODEL §5.6), steep downhill to steep
 // uphill, with the profile strip's colour for their steepness.
 const GRADIENT_BANDS = [
-  ["< -25", "< −25 %", "--g3"], ["-25..-15", "−25…−15", "--g2"], ["-15..-5", "−15…−5", "--g1"],
-  ["-5..5", "−5…5", "--g0"], ["5..15", "5…15", "--g1"], ["15..25", "15…25", "--g2"],
-  ["25..40", "25…40", "--g3"], [">= 40", "≥ 40 %", "--g4"],
+  ["< -25", "< −25 %", "--g3"], ["-25..-15", "−25…−15 %", "--g2"], ["-15..-5", "−15…−5 %", "--g1"],
+  ["-5..5", "−5…5 %", "--g0"], ["5..15", "5…15 %", "--g1"], ["15..25", "15…25 %", "--g2"],
+  ["25..40", "25…40 %", "--g3"], [">= 40", "≥ 40 %", "--g4"],
 ];
 
 function svg(W, H, label) {
@@ -200,7 +200,7 @@ function pairLegend() {
 // The scenarios' moving times as a range, with recorded moving times marked
 // (moving against moving: breaks are not part of either).
 export function scenarioRange(s) {
-  const estimates = s.scenarios.map((sc) => [sc.label, sc.breakdown_s.moving]).sort((a, b) => a[1] - b[1]);
+  const estimates = s.scenarios.map((sc) => [t(sc.label), sc.breakdown_s.moving]).sort((a, b) => a[1] - b[1]);
   const observed = s.observed.filter((o) => o.moving_time_s != null);
   if (!estimates.length) return null;
   const values = [...estimates.map(([, v]) => v), ...observed.map((o) => o.moving_time_s)];
@@ -299,9 +299,9 @@ export function routeGates(report) {
       el("div", { class: "row" }, el("strong", {}, label),
         el("span", { class: done ? "observed" : "muted" }, done ? t("fitted") : t(model.status))),
       el("div", { class: "gate-bar", role: "img",
-        "aria-label": t("{n} of {need} routes", { n: report.n_routes, need: model.min_routes }) },
+        "aria-label": t("{n} routes (needs {need})", { n: report.n_routes, need: model.min_routes }) },
       el("div", { class: "gate-fill" + (done ? " done" : ""), style: `width: ${Math.round((100 * have) / model.min_routes)}%` })),
-      el("div", { class: "muted" }, t("{n} of {need} routes", { n: report.n_routes, need: model.min_routes })
+      el("div", { class: "muted" }, t("{n} routes (needs {need})", { n: report.n_routes, need: model.min_routes })
         // The server's reason, when it is more than the count (e.g. too similar routes).
         + (model.reason && !done && report.n_routes >= model.min_routes ? ` · ${model.reason}` : "")));
   }));

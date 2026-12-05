@@ -563,10 +563,15 @@ def baseline(report: dict[str, Any]) -> Draft:
     nr = f.add("routes", "distinct routes", report["n_routes"], "count", counted)
     f.add("effort.fitted_on", "efforts fitted", eff["fitted_on"], "text", "label")
     assert na is not None and nr is not None
+    # Activities without an effort count as normal (EFFORT_SELECTIONS).
+    efforts = {
+        "normal": "normal effort or no effort set",
+        "all": "any effort",
+    }.get(eff["fitted_on"], f"{eff['fitted_on']} effort")
     out.append(
         _say(
             f"Your personal speeds are fitted on {f.show(na)} activities from "
-            f"{f.show(nr)} different routes with {eff['fitted_on']} effort.",
+            f"{f.show(nr)} different routes with {efforts}.",
             na,
             nr,
             "effort.fitted_on",

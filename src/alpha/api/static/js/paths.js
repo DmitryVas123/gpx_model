@@ -4,7 +4,7 @@
 // tables, never from server data.
 
 import { api, elevationQuery, state } from "./api.js";
-import { el, km, metres, pct, showError, signed, table, num } from "./dom.js";
+import { command, el, km, metres, pct, showError, signed, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 
@@ -19,11 +19,13 @@ const NOT_MATCHED = {
   unmatched: ["no mapped way near", "--p-none"], not_covered: ["outside the OpenStreetMap data", "--line"],
 };
 const entry = (names, key) => names[key] || (names === PATH_TYPES ? PATH_TYPES.other : SURFACES.unknown);
-const NO_DATA = () => t("No OpenStreetMap data yet. In a terminal, 'alpha get-osm' shows which regions it "
-  + "would download (nothing is sent); 'alpha get-osm --yes' downloads them.");
+const NO_DATA = () => el("span", {}, t("No OpenStreetMap data yet. Path type and surface come from OpenStreetMap, "
+  + "downloaded once for the areas around your tracks. In a terminal:"), " ", command("alpha get-osm"), " ",
+  t("shows which regions (nothing is sent);"), " ", command("alpha get-osm --yes"), " ", t("downloads them."));
 
 // { report, missing, error } for one track; missing: no OSM data at all.
 export async function loadPaths(id) {
+  if (state.osmData === false) return { report: null, missing: true, error: null }; // asked once (/health)
   try {
     return { report: await api(`/tracks/${id}/paths?${elevationQuery()}`), missing: false, error: null };
   } catch (e) {
@@ -68,7 +70,7 @@ export async function colourMap(mapModule, mode, report, legend) {
 export function climbTable(climbs, paths) {
   const top = (rows, total) => rows.slice(0, 2).map(([label, m]) => `${label} ${pct(m, total)}`).join(", ");
   const headers = [[t("Direction")], [t("From km"), true], [t("Length"), true], [t("Change"), true],
-    [t("Mean"), true], [t("Steepest bin"), true]];
+    [t("Mean"), true], [t("Steepest 50 m"), true]];
   if (paths) headers.push([t("Path type (as mapped)")], [t("Surface (as mapped)")]);
   const rows = climbs.map((c) => {
     const p = paths?.climb_sections.find((x) => x.direction === c.direction
@@ -114,6 +116,7 @@ export function renderPaths(box, id, info) {
 // length, so unmatched parts stay visible.
 export async function renderPathComparison(box, a, b) {
   let r;
+  if (state.osmData === false) { box.replaceChildren(el("p", { class: "muted" }, NO_DATA())); return; }
   try {
     r = await api(`/comparisons/paths?a=${a}&b=${b}&${elevationQuery()}`);
   } catch (e) {

@@ -5,6 +5,7 @@
 import { api } from "./api.js";
 import { button, el, metric, num, showError, svgEl } from "./dom.js";
 import { t } from "./i18n.js";
+import { noteText } from "./notes.js";
 
 const deg = (v) => (v == null ? t("unknown") : `${num(v, 1)} °C`);
 const mm = (v) => (v == null ? t("unknown") : `${num(v, 1)} mm`);
@@ -35,7 +36,8 @@ function dates(q) {
 async function lookUp(id, w, box, refresh) {
   const ok = confirm(t("Look up the weather of this activity in the Open-Meteo archive?") + "\n\n"
     + t("Sent to {host}: a location snapped to a {grid}° grid (about 11 km) and the date(s) {dates}; never the track. "
-      + "Open-Meteo keeps server logs, which can contain that location, for 90 days.",
+      + "Open-Meteo keeps server logs, which can contain that location, for 90 days. "
+      + "It shows what the weather was during the hike, as context for your notes. Cancel: nothing is sent.",
     { host: w.request.host, grid: num(w.request.grid_deg, 1), dates: dates(w.request) }));
   if (!ok) return;
   box.append(el("p", { class: "muted" }, t("Looking up…")));
@@ -67,10 +69,10 @@ function stored(id, w, box) {
   if (chart) parts.push(chart);
   const src = w.source;
   parts.push(
-    el("p", { class: "muted" }, t("During the activity ({n} hours, UTC {from}–{to}); grid cell elevation {ele}.", {
+    el("p", { class: "muted" }, t("During the activity (UTC {from}–{to}; {n} hourly values); grid cell elevation {ele}.", {
       n: s.hours, from: (s.start_utc || "").slice(11, 16), to: (s.end_utc || "").slice(11, 16),
       ele: src.cell_elevation_m == null ? t("unknown") : `${src.cell_elevation_m} m` })),
-    el("ul", { class: "notes" }, ...w.notes.map((n) => el("li", {}, n))),
+    el("ul", { class: "notes" }, ...w.notes.map((n) => el("li", {}, noteText(n)))),
     el("p", { class: "muted" }, el("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, src.attribution),
       " · ", el("a", { href: src.licence_url, target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"),
       " · ", t("looked up {date}", { date: (src.retrieved_at_utc || "").slice(0, 10) })),

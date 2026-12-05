@@ -5,7 +5,7 @@
 
 import { loadTracks, patchTrack, state } from "./api.js";
 import { button, el, hm, km, metres, svgEl } from "./dom.js";
-import { contextPicker, seasonLabel } from "./context.js";
+import { conditionLabel, contextPicker, equipmentLabel, seasonLabel } from "./context.js";
 import { t } from "./i18n.js";
 
 const filters = { text: "", kind: "", editing: false }; // kept while the page is open
@@ -76,7 +76,8 @@ function summaryLine(r, s) {
   const kind = r.kind.value === "activity" && !guessed ? null : t(r.kind.value) + guessed;
   return [
     date, r.season ? seasonLabel(r.season) : null, kind, r.effort ? t(r.effort) : null,
-    km(s.distance_m.value), s.ascent_m.value == null ? null : "↑ " + metres(s.ascent_m.value),
+    [...(r.conditions || []).map(conditionLabel), ...(r.equipment || []).map(equipmentLabel)].join(", ") || null,
+    km(s.distance_m.value), s.ascent_m.value == null ? null : "↑ " + metres(s.ascent_m.value),
     s.moving_time_s.value == null ? null : hm(s.moving_time_s.value),
   ].filter(Boolean).join(" · ");
 }

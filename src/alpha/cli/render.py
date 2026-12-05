@@ -817,7 +817,9 @@ def _context(v: BaselineView, out: TextIO) -> None:
     )
     for x in c.factors:
         label = x.note.split(":", 1)[-1]
-        counts = f"{x.n_with} activities on {x.n_with_routes} routes"
+        counts = f"{_plural(x.n_with, 'activity', 'activities')} on " + _plural(
+            x.n_with_routes, "route", "routes"
+        )
         if x.factor is not None and x.interval is not None:
             lo, hi = x.interval
             print(
@@ -845,6 +847,10 @@ def _context(v: BaselineView, out: TextIO) -> None:
             file=out,
         )
     print(f"  {CONTEXT_NOTE}", file=out)
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
 
 
 def _speeds(a: DinAssumptions) -> str:

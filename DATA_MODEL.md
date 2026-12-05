@@ -1050,7 +1050,8 @@ are not part of `params_hash`. The baseline is fitted with the same
     -   in explanations, the activity and route counts are labels, not
         observed values, so model text calling them "recorded" is
         rejected. In personal fits they are observed.
--   `GET /health` reports `profile` and `synthetic_data`;
+-   `GET /health` reports `profile`, `synthetic_data`, and `osm_data`
+    (OpenStreetMap path data is stored, so the page can skip path requests);
     `GET /profiles` lists names and flags (no folder paths);
     `PUT /profile {"name"}` switches the active profile of the running
     server.

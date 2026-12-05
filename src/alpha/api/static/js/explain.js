@@ -6,6 +6,7 @@
 import { api } from "./api.js";
 import { button, el, showError } from "./dom.js";
 import { explanationLanguage, t } from "./i18n.js";
+import { noteText } from "./notes.js";
 
 export function explainBlock(path, query, label, { autoload = false } = {}) {
   const box = el("div", { class: "explain" });
@@ -14,9 +15,18 @@ export function explainBlock(path, query, label, { autoload = false } = {}) {
     const q = new URLSearchParams(query);
     q.set("language", explanationLanguage());
     if (llm) q.set("llm", "true");
-    out.replaceChildren(el("p", { class: "muted" },
-      llm ? t("Asking the local model (can take up to a minute)…") : t("Loading…")));
-    try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) { showError(out, e); }
+    // Rewording keeps the template visible until the checked text arrives.
+    const status = el("p", { class: "muted" },
+      llm ? t("Asking the local model (can take up to a minute)…") : t("Loading…"));
+    if (llm) {
+      out.querySelector(".reword-row")?.remove();
+      out.append(status);
+    } else {
+      out.replaceChildren(status);
+    }
+    try { renderExplanation(out, await api(`${path}?${q}`), () => load(true)); } catch (e) {
+      if (llm) { status.className = "error"; status.textContent = String(e.message || e); } else showError(out, e);
+    }
   };
   box.append(el("div", { class: "row" }, button(label, () => load(false), {}, "explain")), out);
   if (autoload) load(false);
@@ -30,7 +40,13 @@ function renderExplanation(out, x, reword) {
     : t("Explained by ALPHA's templates.")));
   for (const r of x.fallback_reasons) parts.push(el("p", { class: "warn" }, t("The model's text was not used: ") + r));
   for (const n of x.notes) parts.push(el("p", { class: "muted" }, t("Note: ") + n));
-  parts.push(el("p", { class: "muted" }, x.boundary));
-  if (x.source === "template") parts.push(el("div", { class: "row" }, button(t("Reword with local model"), reword, {}, "reword")));
+  parts.push(el("p", { class: "muted" }, noteText(x.boundary)));
+  if (x.source === "template" && explanationLanguage() !== "English") {
+    parts.push(el("p", { class: "muted" }, t("ALPHA's own explanations are in English; “Reword with local model” "
+      + "can give them in German, checked against the same numbers.")));
+  }
+  if (x.source === "template") {
+    parts.push(el("div", { class: "row reword-row" }, button(t("Reword with local model"), reword, {}, "reword")));
+  }
   out.replaceChildren(...parts);
 }

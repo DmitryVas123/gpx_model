@@ -297,7 +297,7 @@ if transparent models stop being enough), and PostGIS.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` | Liveness, version, active profile, whether it is synthetic |
+| `GET /health` | Liveness, version, active profile, whether it is synthetic, whether OSM path data is stored |
 | `GET /profiles` | Local profiles (names and synthetic flag only) |
 | `PUT /profile` | Switch the active profile: `{"name": "dev"}` (create profiles with the CLI) |
 | `POST /files?filename=` | Import GPX sent as the raw body (201 new / 200 already imported) |

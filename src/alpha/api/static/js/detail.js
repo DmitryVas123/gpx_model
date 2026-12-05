@@ -45,7 +45,9 @@ export async function renderDetail(panel, id, tab, refresh) {
       const analysis = await api(`/tracks/${id}?elevation=${encodeURIComponent(state.elevation)}`);
       cache = { id, elevation: state.elevation, analysis, paths: loadPaths(id) };
     } catch (e) {
-      if (token === renderToken) showError(panel, e);
+      if (token !== renderToken) return;
+      if (e.code === "DEM_PROFILE_MISSING") demMissing(panel, item.record, id);
+      else showError(panel, e);
       return;
     }
     if (token !== renderToken) return; // another track was chosen meanwhile
@@ -54,14 +56,17 @@ export async function renderDetail(panel, id, tab, refresh) {
   const body = el("div", {});
   // Every tab but the map shows the hike's shape under the header (the map
   // tab has the full profile, linked to the map).
-  const shape = el("div", { class: "shape" });
+  const shapeChart = el("div", {});
+  const shapeLegend = el("div", { class: "legend" });
+  const shape = el("div", { class: "shape" }, shapeChart, shapeLegend);
   panel.replaceChildren(...[
     header(item.record, cache.analysis, refresh),
     active === "map" ? null : shape,
     el("nav", { class: "tabs", "aria-label": t("Track details") }, ...TABS.map(([key, label]) =>
       el("a", { href: `#/track/${id}/${key}`, class: key === active ? "active" : null }, icon(key), t(label)))),
     body].filter(Boolean));
-  if (active !== "map") renderProfile(shape, null, cache.analysis, () => {}, { compact: true });
+  if (active !== "map") renderProfile(shapeChart, shapeLegend, cache.analysis, () => {}, { compact: true });
+  panel.querySelector(".tabs a.active")?.scrollIntoView({ block: "nearest", inline: "nearest" }); // narrow windows
   const changed = async () => { invalidateDetail(); await loadTracks(); refresh(); };
   if (active === "overview") overview(body, item, cache.analysis);
   else if (active === "map") await mapTab(body, id, cache);
@@ -70,7 +75,41 @@ export async function renderDetail(panel, id, tab, refresh) {
   else renderScenarios(body, id);
 }
 
+// The chosen terrain model (header) has no elevation for this track yet: offer
+// the recorded elevation, or the Elevation tab where it can be added.
+function demMissing(panel, record, id) {
+  const useRecorded = (hash) => {
+    const select = document.getElementById("elevation");
+    if (hash) location.hash = hash;
+    select.value = "recorded";
+    select.dispatchEvent(new Event("change"));
+  };
+  const name = (document.getElementById("elevation")?.selectedOptions[0]?.textContent || state.elevation)
+    .replace(/^DEM:\s*/, "");
+  panel.replaceChildren(el("div", { class: "detail-head" },
+    el("h2", {}, trackName(record)),
+    el("p", {}, t("There is no {name} elevation for this track yet.", { name })),
+    el("div", { class: "row" },
+      button(t("Use the recorded elevation"), () => useRecorded(null), { class: "primary" }, "check"),
+      button(t("Add it in the Elevation tab…"), () => useRecorded(`#/track/${id}/elevation`), {}, "elevation"))));
+}
+
+// The header is redrawn after a save; this keeps "saved" visible once.
+let savedNotes = null;
+function noteStatus(id) {
+  const shown = savedNotes === id ? "✓ " + t("saved") : "";
+  savedNotes = null;
+  return shown;
+}
+
 function header(record, analysis, refresh) {
+  const saveNotes = async (body) => {
+    await patchTrack(record.id, body);
+    savedNotes = record.id;
+    invalidateDetail();
+    await loadTracks();
+    refresh();
+  };
   const save = async (body) => {
     try {
       await patchTrack(record.id, body);
@@ -119,8 +158,14 @@ function header(record, analysis, refresh) {
       el("span", {}, t("from {file}", { file: analysis.stored.source_filename })),
       ...links),
     el("div", { class: "row", style: "margin-top:8px" }, ...edits),
-    record.kind.value === "activity" ? contextPicker(record, save) : null);
+    record.kind.value === "activity" ? contextPicker(record, saveNotes, { status: noteStatus(record.id) }) : null);
 }
+
+// Where the device got its elevation (the GPX does not always say).
+const ELEVATION_SOURCES = {
+  gps: "GPS", barometric: "barometer", planner_dem: "the route planner's terrain model",
+  dem_enriched: "a terrain model", unknown: "not stated in the file",
+};
 
 function overview(body, item, analysis) {
   const s = analysis.summary;
@@ -134,7 +179,9 @@ function overview(body, item, analysis) {
       metric(t("Elapsed time"), hm(s.elapsed_time_s.value), s.elapsed_time_s.value == null),
       metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
       metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
-    el("p", { class: "muted" }, t("All values calculated from the GPX file; times are unknown for a planned route.")),
+    el("p", { class: "muted" }, item.record.kind.value === "planned"
+      ? t("All values calculated from the GPX file; a planned route has no times.")
+      : t("All values calculated from the GPX file.")),
     ...pictures(analysis),
     ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [weatherBlock(item.record)] : []),
     explainBlock(`/tracks/${item.record.id}/explanation`,
@@ -144,9 +191,11 @@ function overview(body, item, analysis) {
       ? warnings.map((w) => el("li", { class: "warn" }, `${w.code}: ${w.message}`))
       : [el("li", {}, t("none"))])),
     el("h3", {}, t("Analysis")),
-    el("p", { class: "muted" }, t("Elevation source {source} ({by}); algorithm {version}, parameters {hash}.", {
-      source: analysis.track.elevation_source.value, by: analysis.track.elevation_source.inferred_by,
-      version: analysis.analysis.algorithm_version, hash: analysis.analysis.params_hash.slice(0, 12) })),
+    el("p", { class: "muted", title: t("parameters {hash}", { hash: analysis.analysis.params_hash.slice(0, 12) }) },
+      t("Recorded elevation from: {source}. ALPHA algorithm {version}.", {
+        source: t(ELEVATION_SOURCES[analysis.track.elevation_source.value] || "not stated in the file")
+          + (analysis.track.elevation_source.inferred_by === "heuristic" ? t(" (guessed)") : ""),
+        version: analysis.analysis.algorithm_version })),
     seriesNote(analysis.elevation_series));
 }
 

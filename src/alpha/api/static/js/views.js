@@ -2,7 +2,7 @@
 
 import { api, state } from "./api.js";
 import { conditionLabel, equipmentLabel } from "./context.js";
-import { el, num, showError, svgEl } from "./dom.js";
+import { el, num, routes, showError, svgEl } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 import { factorLine, routeGates } from "./infographics.js";
@@ -12,13 +12,13 @@ export function renderSpeeds(view) {
   view.replaceChildren(el("div", { class: "page" },
     el("section", { class: "card" },
       el("h2", {}, t("Personal speeds") + " ", el("span", { class: "tag" }, t("fitted"))),
-      el("p", { class: "muted" }, t("Fitted from your normal-effort activities: how much faster or slower than the "
+      el("p", { class: "muted" }, t("Fitted from your activities with normal effort or no effort set: how much faster or slower than the "
         + "DIN 33466 standard hiker you walk, and how well that predicts a route left out. Set the effort of an "
         + "activity in its details.")),
       pictures,
       el("h3", {}, t("In words")),
       explainBlock("/baseline/explanation", new URLSearchParams({ elevation: state.elevation }),
-        t("Refresh"), { autoload: true }))));
+        t("Explain again"), { autoload: true }))));
   api(`/baseline?${new URLSearchParams({ elevation: state.elevation })}`).then((report) => {
     const line = factorLine(report);
     pictures.replaceChildren(...[
@@ -61,9 +61,9 @@ function contextFactors(c) {
       }
       const dot = svgEl("circle", { cx: x(f.factor), cy: y, r: 6, fill: "var(--accent)" });
       const title = svgEl("title");
-      title.textContent = t("{note}: x{f} ({lo}–{hi}, 95 %); {n} activities on {r} routes", {
+      title.textContent = t("{note}: x{f} ({lo}–{hi}, 95 %); {n} of the fitted activities, on {routes}", {
         note: noteLabel(f.note), f: num(f.factor, 2), lo: num(f.interval_95[0], 2), hi: num(f.interval_95[1], 2),
-        n: f.n_with, r: f.n_with_routes });
+        n: f.n_with, routes: routes(f.n_with_routes) });
       dot.append(title); svg.append(dot);
       const value = svgEl("text", { x: W - R + 8, y: y + 4 }); value.textContent = "x" + num(f.factor, 2); svg.append(value);
     });
@@ -75,8 +75,8 @@ function contextFactors(c) {
     parts.push(el("ul", { class: "notes" }, ...rest.map((f) => el("li", {}, f.overlaps_with.length
       ? t("{note}: nearly always noted together with {others}, so the two cannot be told apart.",
         { note: noteLabel(f.note), others: f.overlaps_with.map(noteLabel).join(", ") })
-      : t("{note}: {n} activities on {r} routes; a factor needs {minN} on {minR} routes, and {minW} routes without it.",
-        { note: noteLabel(f.note), n: f.n_with, r: f.n_with_routes, minN: need.min_with, minR: need.min_with_routes,
+      : t("{note}: {n} of the fitted activities, on {routes}; a factor needs {minN} on {minR} routes, and {minW} routes without it.",
+        { note: noteLabel(f.note), n: f.n_with, routes: routes(f.n_with_routes), minN: need.min_with, minR: need.min_with_routes,
           minW: need.min_without_routes })))));
   }
   if (c.validation) {

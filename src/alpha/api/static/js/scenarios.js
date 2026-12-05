@@ -5,6 +5,7 @@ import { button, el, hm, km, metres, seriesNote, showError, table, num } from ".
 import { explainBlock } from "./explain.js";
 import { scenarioRange } from "./infographics.js";
 import { t } from "./i18n.js";
+import { noteText } from "./notes.js";
 
 // Kept while the page is open, so switching tracks keeps your inputs.
 const form = { source: "standard", h: "", up: "", down: "", breakMin: "0" };
@@ -53,7 +54,7 @@ async function estimate(out, id) {
   const a = s.assumptions;
   const rows = s.scenarios.map((sc) => {
     const b = sc.breakdown_s;
-    return el("tr", {}, el("td", { class: "estimated" }, sc.label), el("td", { class: "num" }, "×" + num(sc.speed_multiplier, 2, 0)),
+    return el("tr", {}, el("td", { class: "estimated" }, t(sc.label)), el("td", { class: "num" }, "×" + num(sc.speed_multiplier, 2, 0)),
       el("td", { class: "num" }, hm(b.horizontal)), el("td", { class: "num" }, hm(b.vertical)),
       el("td", { class: "num" }, hm(b.moving)), el("td", { class: "num" }, hm(b.break + b.delay)),
       el("td", { class: "num estimated" }, hm(sc.estimated_duration_s)));
@@ -61,12 +62,12 @@ async function estimate(out, id) {
   const parts = [
     el("p", {}, t("Method {name} v{version}. Assumptions ({source}{label}): {h} km/h, {up} m/h up, {down} m/h down, "
       + "breaks {breaks}. Inputs (calculated): {distance}, +{ascent}, −{descent}.", {
-      name: s.method.name, version: s.method.version, source: a.source, label: a.label ? ": " + a.label : "",
+      name: s.method.name, version: s.method.version, source: t(a.source), label: a.label ? ": " + a.label : "",
       h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
       distance: km(s.inputs.distance_m), ascent: metres(s.inputs.ascent_m), descent: metres(s.inputs.descent_m) })),
     scenarioRange(s) || el("span", {}),
-    table([[t("Scenario")], [t("Speed"), true], [t("Horizontal"), true], [t("Vertical"), true], [t("Moving"), true],
-      [t("Breaks + delay"), true], [t("Total"), true]], rows),
+    el("div", { class: "scroll" }, table([[t("Scenario")], [t("Speed"), true], [t("Horizontal"), true],
+      [t("Vertical"), true], [t("Moving"), true], [t("Breaks + delay"), true], [t("Total"), true]], rows)),
   ];
   if (s.personal) {
     const p = s.personal;
@@ -79,12 +80,12 @@ async function estimate(out, id) {
     parts.push(el("h3", { class: "observed" }, t("Observed (recorded, not estimated)")));
     parts.push(el("ul", { class: "notes" }, ...s.observed.map((o) => el("li", { class: "observed" },
       t("#{id} {name} ({relation}): moving {moving}, elapsed {elapsed}", {
-        id: o.track_id, name: o.name || t("(unnamed)"), relation: o.relation,
+        id: o.track_id, name: o.name || t("(unnamed)"), relation: t(o.relation),
         moving: hm(o.moving_time_s), elapsed: hm(o.elapsed_time_s) })
       + (o.implied_speed_multiplier == null ? "" : t(" — matches at ×{m} speed on its own route (one activity, not a personal model)",
         { m: num(o.implied_speed_multiplier, 2) }))))));
   }
-  parts.push(el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...s.uncertainty_notes.map((n) => el("li", {}, n))),
+  parts.push(el("h3", {}, t("Notes")), el("ul", { class: "notes" }, ...s.uncertainty_notes.map((n) => el("li", {}, noteText(n)))),
     seriesNote(s.elevation_series));
   const eq = new URLSearchParams({ topic: "scenarios", elevation: state.elevation });
   if (personal) eq.set("personal", "true");
