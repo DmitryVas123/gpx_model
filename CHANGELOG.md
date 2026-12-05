@@ -4,6 +4,14 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
+## Unreleased
+
+-   **Backups:** `alpha backup` copies a profile's database (SQLite online
+    backup, also while `alpha serve` runs) and its original GPX files into
+    `backups/`; `--all`, `--list`, and `--restore NAME --yes` (the current
+    database is copied first). A schema upgrade now copies the database
+    before it changes anything.
+
 ## 0.2.0 --- 2026-12-05
 
 Phase 12, activity context. Algorithm `0.3.0` (unchanged), report format

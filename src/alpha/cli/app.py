@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
+from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.elevation import (
@@ -84,7 +85,7 @@ from alpha.osm import OsmDownloadError
 from alpha.osm import download as osm_download
 from alpha.osm import fetch_index as osm_index
 from alpha.osm import file_size as osm_file_size
-from alpha.persistence import SchemaMismatchError
+from alpha.persistence import BackupError, SchemaMismatchError
 from alpha.report import (
     baseline_report,
     comparison_explanation_input,
@@ -505,6 +506,18 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "backup",
+        "copy the database and original GPX files of this profile into its "
+        "backups/ folder; --list, --restore NAME --yes",
+        _backup,
+    )
+    action = sub.add_mutually_exclusive_group()
+    action.add_argument("--list", action="store_true", help="list the backups")
+    action.add_argument("--restore", metavar="NAME", help="restore this backup")
+    sub.add_argument("--all", action="store_true", help="every profile")
+    sub.add_argument("--yes", action="store_true", help="really restore")
+
+    sub = command(
         "weather",
         "weather of a past activity from the Open-Meteo archive (asks first)",
         _weather,
@@ -635,6 +648,37 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _backup(args: argparse.Namespace, out: TextIO) -> int:
+    """Works on the files directly: opening the database would upgrade it."""
+    if args.all and args.restore:
+        print("error: restore one profile at a time (--profile NAME)", file=out)
+        return EXIT_BAD_PARAMS
+    profiles = (
+        [p for p in list_profiles(args.base_dir) if p.exists]
+        if args.all
+        else [args.profile_info]
+    )
+    try:
+        for profile in profiles:
+            if args.all:
+                print(f"== profile {profile.name}", file=out)
+            if args.list:
+                render.backup_list(list_backups(profile.data_dir), out)
+            elif args.restore:
+                if not args.yes:
+                    render.restore_plan(
+                        args.restore, list_backups(profile.data_dir), out
+                    )
+                    continue
+                render.restored(restore_backup(profile.data_dir, args.restore), out)
+            else:
+                render.backup_created(create_backup(profile.data_dir), out)
+    except BackupError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_INVALID
+    return EXIT_OK
 
 
 def _weather(args: argparse.Namespace, out: TextIO) -> int:

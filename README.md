@@ -344,6 +344,22 @@ through `data/local/references.json` (git-ignored; format in
 -   On a fresh clone the tests that need your files are skipped; the
     synthetic fixtures cover the same code.
 
+### Backups
+
+``` bash
+alpha backup                          # this profile: database + original GPX files
+alpha backup --all                    # every profile
+alpha backup --list                   # newest first, with schema and number of tracks
+alpha backup --restore NAME           # what would happen (nothing changes)
+alpha backup --restore NAME --yes     # restore; the current database is copied first
+```
+
+Backups go to `backups/` inside each profile's folder (in `data/local/`):
+`alpha-<UTC time>-<reason>.db`, and the original GPX files once each in
+`backups/files/`. A schema upgrade copies the database there by itself
+first (`before-schema-<n>`). Terrain tiles, the map, and OSM files are not
+copied: they can be downloaded again. Stop `alpha serve` before a restore.
+
 ## Safety boundary
 
 ALPHA is an experimental analysis tool. It is not a navigation system,

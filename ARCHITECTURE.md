@@ -97,6 +97,7 @@ gpx_model/
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
 │   │   ├── repository.py          # Database, Repository, records
+│   │   ├── backup.py              # SQLite online backup, restore, checks
 │   │   └── files.py               # FileStore: files/<sha256>.gpx
 │   ├── dem/
 │   │   ├── datasets.py            # COP30, BY_DGM1 with attribution
@@ -120,7 +121,9 @@ gpx_model/
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
 │   │   ├── profiles.py            # local profiles: folders, synthetic flag (ADR-021)
 │   │   ├── basemap.py             # track_boxes, offline_plan, fetch_basemap (ADR-023)
-│   │   └── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
+│   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
+│   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
+│   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
 │   │   ├── facts.py               # Fact, FactSet

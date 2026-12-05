@@ -1253,7 +1253,15 @@ source_files 1 ── * tracks 1 ── * track_points
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
 `terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`; 6
 added `track_weather`. Each upgrade only adds
-tables and runs automatically on first use (ADR-002).
+tables and runs automatically on first use (ADR-002), after a copy of the
+database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
+
+Backups (`alpha backup`): `<data dir>/backups/alpha-YYYYMMDD-HHMMSS-<reason>.db`
+(reason `manual`, `before-restore`, or `before-schema-<n>`), made with
+SQLite's online backup; original GPX files once each in
+`backups/files/<sha256>.gpx`. A restore checks the file (integrity, schema
+not newer than this ALPHA), copies the current database first, and puts
+back the original files the restored database refers to.
 
 ### `source_files`
 

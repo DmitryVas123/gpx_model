@@ -4,6 +4,7 @@ import hashlib
 from collections.abc import Sequence
 from typing import TextIO
 
+from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
@@ -1164,3 +1165,73 @@ def weather(view: WeatherView, *, asked: bool, out: TextIO) -> None:
     print(f"  {w.attribution}", file=out)
     for note in WEATHER_NOTES:
         print(f"  {note}", file=out)
+
+
+# --- backups ------------------------------------------------------------------------
+
+
+def _size(n: int) -> str:
+    return f"{n / 1e6:.1f} MB" if n >= 1e5 else f"{n / 1e3:.0f} kB"
+
+
+def _contents(b: BackupInfo) -> str:
+    c = b.contents
+    if c is None:
+        return "unreadable"
+    tracks = "?" if c.tracks is None else str(c.tracks)
+    return f"schema {c.schema_version}, {tracks} tracks"
+
+
+def backup_created(o: BackupOutcome, out: TextIO) -> None:
+    b = o.backup
+    print(
+        f"Backed up to backups/{b.name} ({_contents(b)}, {_size(b.size_bytes)})",
+        file=out,
+    )
+    print(
+        f"Original GPX files: {o.files_total}, {o.files_copied} new in backups/files/",
+        file=out,
+    )
+
+
+def backup_list(backups: Sequence[BackupInfo], out: TextIO) -> None:
+    if not backups:
+        print("No backups yet. Make one with: alpha backup", file=out)
+        return
+    width = max(len(b.name) for b in backups) + 2
+    print(
+        f"  {'NAME':<{width}}{'CREATED (UTC)':<18}{'CONTENTS':<24}{'SIZE':>9}", file=out
+    )
+    for b in backups:
+        print(
+            f"  {b.name:<{width}}{b.created_utc:%Y-%m-%d %H:%M}  "
+            f"{_contents(b):<24}{_size(b.size_bytes):>9}",
+            file=out,
+        )
+    print("Restore with: alpha backup --restore NAME --yes", file=out)
+
+
+def restore_plan(name: str, backups: Sequence[BackupInfo], out: TextIO) -> None:
+    match = next((b for b in backups if b.name == name), None)
+    if match is None:
+        print(f"No backup {name}. See: alpha backup --list", file=out)
+        return
+    print(f"Would restore backups/{match.name} ({_contents(match)}).", file=out)
+    print(
+        "The current database is backed up first (before-restore); original GPX "
+        "files it refers to are put back from backups/files/.",
+        file=out,
+    )
+    print("Stop alpha serve first. Nothing changed yet. Repeat with --yes.", file=out)
+
+
+def restored(o: RestoreOutcome, out: TextIO) -> None:
+    print(f"Restored backups/{o.restored.name} ({_contents(o.restored)}).", file=out)
+    print(f"The database before the restore: backups/{o.safety.backup.name}", file=out)
+    if o.files_restored:
+        print(f"Original GPX files put back: {o.files_restored}", file=out)
+    for relative in o.files_missing:
+        print(
+            f"  warning: {relative} is in neither files/ nor backups/files/", file=out
+        )
+    print("Restart alpha serve if it is running.", file=out)
