@@ -46,7 +46,22 @@ function renderExplanation(out, x, reword) {
       + "can give them in German, checked against the same numbers.")));
   }
   if (x.source === "template") {
-    parts.push(el("div", { class: "row reword-row" }, button(t("Reword with local model"), reword, {}, "reword")));
+    const status = el("span", { class: "muted", role: "status" });
+    parts.push(el("div", { class: "row reword-row" }, button(t("Reword with local model"), reword, {}, "reword"),
+      button(t("Check local model"), () => checkModel(status), {}, "info"), status));
   }
   out.replaceChildren(...parts);
+}
+
+// Phase 13.6: is Ollama running with the model, on the GPU? Asked only on a click.
+async function checkModel(out) {
+  out.textContent = t("Asking Ollama…");
+  try {
+    const m = await api("/llm/status");
+    if (!m.reachable || !m.model_installed) { out.textContent = m.problem; out.className = "warn"; return; }
+    out.className = "muted";
+    out.textContent = !m.model_loaded ? t("Ollama {v} is running; {model} loads on the next request.", { v: m.version, model: m.model })
+      : m.on_gpu ? t("Ollama {v} is running; {model} is loaded on the GPU.", { v: m.version, model: m.model })
+        : t("{model} is loaded on the CPU only (slower). To use the GPU, restart Ollama or the computer.", { model: m.model });
+  } catch (e) { out.textContent = String(e.message || e); out.className = "error"; }
 }

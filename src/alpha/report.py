@@ -38,6 +38,7 @@ from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
+from alpha.llm import OllamaStatus
 from alpha.modelling import (
     ContextFit,
     ContextParams,
@@ -1257,4 +1258,19 @@ def data_check_report(c: DataCheck) -> dict[str, Any]:
             for i in c.items
         ],
         "unnoted_activity_ids": list(c.unnoted_activity_ids),
+    }
+
+
+# --- local model status (Phase 13.6) --------------------------------------------
+
+
+def model_status_report(s: OllamaStatus) -> dict[str, Any]:
+    return {
+        "reachable": s.reachable,
+        "version": s.version,
+        "model": s.model,
+        "model_installed": s.model_installed,
+        "model_loaded": s.model_loaded,
+        "on_gpu": s.on_gpu,
+        "problem": s.problem,
     }

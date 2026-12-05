@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **Local model health (13.6):** clearer messages when Ollama's GPU
+    backend or model process fails (restart Ollama or the computer);
+    `alpha model-status` and "Check local model" on the page show whether
+    Ollama runs, the model is installed, and loaded on the GPU.
 -   **What to check (13.5):** `alpha check` and the page's "Check data"
     list guessed kinds, likely duplicates, and missing data, with GPS
     recording notes kept apart; "What would help" on Personal speeds says

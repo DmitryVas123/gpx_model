@@ -31,10 +31,11 @@ from alpha.application.tracks import show_track, track_records
 from alpha.dem import DEFAULT_DATASET
 from alpha.domain.scenarios import din_assumptions
 from alpha.explain import explain
-from alpha.llm import OllamaRewriter
+from alpha.llm import OllamaRewriter, ollama_status
 from alpha.report import (
     comparison_explanation_input,
     explanation_report,
+    model_status_report,
     path_comparison_report,
     path_report,
     stored_track_ref,
@@ -42,6 +43,15 @@ from alpha.report import (
 )
 
 router = APIRouter(tags=["explanations"])
+
+
+@router.get(
+    "/llm/status",
+    response_model=schemas.ModelStatus,
+    summary="Is the local Ollama server running with the model? (on request only)",
+)
+def model_status(context: ContextDep) -> dict[str, Any]:
+    return model_status_report(ollama_status(context.llm_model))
 
 
 def _explained(

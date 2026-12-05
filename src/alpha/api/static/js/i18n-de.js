@@ -462,4 +462,10 @@ export default {
   ", on at least {n} more routes": ", auf mindestens {n} weiteren Routen",
   "1 more route without it": "1 weitere Route ohne den Hinweis",
   "{n} more routes without it": "{n} weitere Routen ohne den Hinweis",
+  // Phase 13.6: local model status
+  "Check local model": "Lokales Modell prüfen",
+  "Asking Ollama…": "Frage Ollama…",
+  "Ollama {v} is running; {model} loads on the next request.": "Ollama {v} läuft; {model} wird bei der nächsten Anfrage geladen.",
+  "Ollama {v} is running; {model} is loaded on the GPU.": "Ollama {v} läuft; {model} ist auf der GPU geladen.",
+  "{model} is loaded on the CPU only (slower). To use the GPU, restart Ollama or the computer.": "{model} ist nur auf der CPU geladen (langsamer). Für die GPU Ollama oder den Computer neu starten.",
 };

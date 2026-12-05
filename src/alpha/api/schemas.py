@@ -1039,3 +1039,16 @@ class DataCheck(Strict):
         description="activities without an effort, or without any condition "
         "or equipment"
     )
+
+
+# --- local model status (Phase 13.6) ----------------------------------------------
+
+
+class ModelStatus(Strict):
+    reachable: bool = Field(description="a local Ollama server answered")
+    version: str | None
+    model: str
+    model_installed: bool
+    model_loaded: bool = Field(description="in memory now (unloads after a while)")
+    on_gpu: bool | None = Field(description="null: not loaded")
+    problem: str | None = Field(description="what to do, when something is not ready")

@@ -235,7 +235,13 @@ alpha explain baseline --llm           # reworded by a local model; every number
 
 ``` bash
 ollama pull llama3.1:8b    # about 5 GB; ALPHA's default model
+alpha model-status         # is Ollama running with the model, and on the GPU?
 ```
+
+If Ollama's GPU backend fails (a CUDA error, e.g. after a long uptime),
+ALPHA runs that request on the CPU and says so; restarting Ollama, or the
+computer, brings the GPU back. On the page, "Check local model" next to
+"Reword" shows the same status.
 
 A model answer is shown only if:
 -   every number and duration matches ALPHA's report, with the right

@@ -84,7 +84,7 @@ from alpha.domain.scenarios import (
 from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
 from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
-from alpha.llm import DEFAULT_MODEL, OllamaRewriter
+from alpha.llm import DEFAULT_MODEL, OllamaRewriter, ollama_status
 from alpha.modelling import EFFORT_SELECTIONS, BaselineParams
 from alpha.osm import OsmDownloadError
 from alpha.osm import download as osm_download
@@ -529,6 +529,13 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "model-status",
+        "is the local Ollama server running with the explanation model?",
+        _model_status,
+    )
+    sub.add_argument("--model", default=DEFAULT_MODEL)
+
+    sub = command(
         "check",
         "what to check in the stored tracks: warnings, guessed kinds, likely "
         "duplicates, activities not noted yet",
@@ -688,6 +695,12 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _model_status(args: argparse.Namespace, out: TextIO) -> int:
+    status = ollama_status(args.model)
+    render.model_status(status, out)
+    return EXIT_OK if status.reachable and status.model_installed else EXIT_UNAVAILABLE
 
 
 def _check(args: argparse.Namespace, out: TextIO) -> int:

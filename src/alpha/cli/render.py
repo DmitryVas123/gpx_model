@@ -31,6 +31,7 @@ from alpha.domain.scenarios import SCENARIO_METHODS, DinAssumptions
 from alpha.domain.track import Inference, Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
+from alpha.llm import OllamaStatus
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
 from alpha.report import CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
@@ -1353,5 +1354,29 @@ def data_check(c: DataCheck, out: TextIO) -> None:
         )
         print(
             f"  e.g. alpha edit {ids} --effort normal --add-conditions dry",
+            file=out,
+        )
+
+
+def model_status(s: OllamaStatus, out: TextIO) -> None:
+    if not s.reachable:
+        print(f"Local model: not available. {s.problem}", file=out)
+        return
+    print(f"Ollama {s.version or '(version unknown)'} is running.", file=out)
+    if not s.model_installed:
+        print(f"  {s.problem}", file=out)
+        return
+    where = (
+        "loaded on the GPU"
+        if s.on_gpu
+        else "loaded on the CPU only (slower)"
+        if s.model_loaded
+        else "installed, loaded on the next request"
+    )
+    print(f"  model {s.model}: {where}", file=out)
+    if s.model_loaded and not s.on_gpu:
+        print(
+            "  If the GPU should be used: restart Ollama (or the computer); a CUDA "
+            "error after long uptime is the usual cause.",
             file=out,
         )

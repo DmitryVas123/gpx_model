@@ -2,6 +2,18 @@
 computer. Besides ``alpha.dem``, the only package allowed to open network
 connections, and only to a loopback address."""
 
-from alpha.llm.ollama import DEFAULT_MODEL, DEFAULT_URL, OllamaRewriter
+from alpha.llm.ollama import (
+    DEFAULT_MODEL,
+    DEFAULT_URL,
+    OllamaRewriter,
+    OllamaStatus,
+    ollama_status,
+)
 
-__all__ = ["DEFAULT_MODEL", "DEFAULT_URL", "OllamaRewriter"]
+__all__ = [
+    "DEFAULT_MODEL",
+    "DEFAULT_URL",
+    "OllamaRewriter",
+    "OllamaStatus",
+    "ollama_status",
+]

@@ -12,7 +12,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **13.3 Suggested plan for an activity**
 - [x] **13.4 Annotate many activities at once**, with a "not noted yet" filter
 - [x] **13.5 "What is still missing" panel** and a data-quality list
-- [ ] **13.6 Local model (Ollama) health message**
+- [x] **13.6 Local model (Ollama) health message**
 - [ ] **13.7 Repeat the independent UX review**
 
 ### Phase 14 --- Planning a hike

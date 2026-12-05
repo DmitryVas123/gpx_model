@@ -616,7 +616,11 @@ extended list (UX review follow-up).
 -   **13.5 What is missing (plan):** on Personal speeds, what each model and
     context factor still needs; a data-quality list (GPS jumps, gaps,
     missing elevation, guessed kinds) with links to the tracks.
--   **13.6 Local model health:** detect a failing Ollama (e.g. the CUDA
+-   **13.6 built (2026-12-05):** clearer Ollama errors (GPU failure,
+    stopped model process: "restart Ollama, or the computer"; CPU retry
+    kept), `ollama_status`, `alpha model-status`, `GET /llm/status`, and
+    "Check local model" next to "Reword" (asked only on a click).
+-   **13.6 Local model health (plan):** detect a failing Ollama (e.g. the CUDA
     error after long uptime) and say clearly that it needs a restart; a
     small status on the page.
 -   **13.7 UX review again:** the same reviewer set-up as before (demo

@@ -320,6 +320,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /tracks/{id}/explanation?topic=track\|scenarios\|elevation\|paths` | Plain-language explanation; `llm=true` rewords locally |
 | `GET /baseline/explanation` | The same for the personal speeds |
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
+| `GET /llm/status` | Is the local Ollama server running with the model, and on the GPU? (asked on request) |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
 | `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
