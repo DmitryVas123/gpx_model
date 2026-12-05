@@ -115,8 +115,15 @@ $("profile-select").addEventListener("change", async (event) => {
 // then a summary; failures are listed by name.
 async function importFiles(files) {
   const gpx = [...files].filter((f) => /\.gpx$/i.test(f.name));
-  const skipped = files.length - gpx.length;
-  if (!gpx.length) { status(t("No GPX files among the dropped files."), true); return; }
+  const archives = [...files].filter((f) => /\.zip$/i.test(f.name));
+  const skipped = files.length - gpx.length - archives.length;
+  // Data exports can be gigabytes (photos): they are read in place by the CLI.
+  const archiveNote = archives.map((f) => " " + t("{name} is an archive: import it in a terminal with "
+    + "alpha import \"{name}\" (Strava and Garmin exports are read in place).", { name: f.name })).join("");
+  if (!gpx.length) {
+    status((archives.length ? "" : t("No GPX files among the dropped files.")) + archiveNote, true, archives.length > 0);
+    return;
+  }
   let imported = 0, known = 0, firstNew = null;
   const failed = [], added = [], duplicates = [];
   for (const [n, file] of gpx.entries()) {
@@ -138,6 +145,7 @@ async function importFiles(files) {
     + duplicates.map((d) => " " + t("#{id} looks like a duplicate of #{of} (same start and length): keep both, "
       + "or delete one.", { id: d.track_id, of: d.of_track_id })).join("")
     + (skipped ? " " + t("{n} files were not GPX.", { n: skipped }) : "")
+    + archiveNote
     + (failed.length ? " " + failed.join(" · ") : ""), failed.length > 0 || duplicates.length > 0, true);
   await loadTracks();
   if (firstNew != null) location.hash = `#/track/${firstNew}/overview`; else render();

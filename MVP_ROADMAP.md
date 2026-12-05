@@ -580,7 +580,13 @@ extended list (UX review follow-up).
     starting within 2 minutes, length within 3 %) is flagged on import, in
     the CLI and on the page, never merged or dropped on its own. The page
     shows the import summary visibly and names the new tracks.
--   **13.2 Export archives:** import the ZIP from Strava's or Garmin's
+-   **13.2 built (2026-12-05):** `alpha import export.zip` reads Strava-
+    and Garmin-style archives in place (GPX, `.gpx.gz`, nested ZIPs one
+    level deep; size limits on every member, also after decompression);
+    FIT and TCX are counted, not read. The archive's activity list is not
+    needed: Strava's GPX files carry name and type. The page points a
+    dropped ZIP to the command (exports with photos can be gigabytes).
+-   **13.2 Export archives (plan):** import the ZIP from Strava's or Garmin's
     "download your data", locally: its GPX files (also `.gpx.gz`), with the
     archive's activity list for names and types where it has them. Still a
     manual import, no account access (see "Later": automatic import is not

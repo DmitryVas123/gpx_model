@@ -6,6 +6,9 @@ with each release.
 
 ## Unreleased
 
+-   **Export archives (13.2):** `alpha import export.zip` imports the GPX
+    files of a Strava or Garmin data export in place (also gzipped and in
+    nested ZIPs), with size limits; FIT and TCX files are counted.
 -   **Import (13.1):** `alpha import` takes folders (every `*.gpx` inside)
     and ends with one summary; a new activity that starts within 2 minutes
     of a stored one with about the same length is flagged as a likely

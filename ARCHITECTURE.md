@@ -123,6 +123,7 @@ gpx_model/
 │   │   ├── basemap.py             # track_boxes, offline_plan, fetch_basemap (ADR-023)
 │   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
+│   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/

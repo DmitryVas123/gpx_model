@@ -88,6 +88,7 @@ alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-
 alpha analyse FILE.gpx        # analysis without storing; --json for the full report
 alpha import a.gpx b.gpx      # store; importing the same bytes again does nothing
 alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
+alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track
 alpha edit 1 --kind planned   # correct a guess (also --elevation-source)
@@ -98,6 +99,11 @@ A new activity that starts within 2 minutes of a stored one and has about
 the same length (within 3 %) is flagged as a likely duplicate, e.g. the
 same hike exported from the watch and from an app. ALPHA only says so; you
 keep both or delete one.
+
+A data-export ZIP is read in place, without unpacking it: its GPX files
+(also gzipped, and inside nested ZIPs one level deep) are imported; FIT and
+TCX files are counted but not read (export those activities as GPX). Your
+account is never contacted: you download the archive yourself.
 
 Analysis options (`--profile-bin-m`, `--ascent-threshold-m`,
 `--moving-min-speed-m-s`, …) change the assumptions. Every result states

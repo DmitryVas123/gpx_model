@@ -4,6 +4,7 @@ import hashlib
 from collections.abc import Sequence
 from typing import TextIO
 
+from alpha.application.archive import ArchiveOutcome
 from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
@@ -1262,5 +1263,29 @@ def import_summary(
             f"{d.start_difference_s / 60:.0f} min from #{d.of_track_id} and its "
             f"length differs by {d.length_difference:.1%}. Keep both, or remove "
             f"one with: alpha delete {d.track_id}",
+            file=out,
+        )
+
+
+def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
+    """One archive: new tracks listed, the rest counted."""
+    for member, result in o.imported:
+        if result.created:
+            for record in result.tracks:
+                print(f"  {member}: {record_line(record)}", file=out)
+    print(
+        f"{name}: {len(o.imported) + len(o.failed)} GPX files: {o.new} new, "
+        f"{o.known} already stored, {len(o.failed)} failed",
+        file=out,
+    )
+    for member, reason in o.failed:
+        print(f"  failed: {member}: {reason}", file=out)
+    duplicates = [d for _, r in o.imported for d in r.likely_duplicates]
+    import_summary(0, 0, 0, 0, duplicates, out)
+    if o.unsupported:
+        kinds = ", ".join(f"{n} {k.upper()}" for k, n in sorted(o.unsupported.items()))
+        print(
+            f"  not read: {kinds} files (ALPHA reads GPX only; export these "
+            "activities as GPX, e.g. from the activity's page)",
             file=out,
         )

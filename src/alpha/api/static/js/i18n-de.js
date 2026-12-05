@@ -409,4 +409,6 @@ export default {
   "New: {list}.": "Neu: {list}.",
   "#{id} looks like a duplicate of #{of} (same start and length): keep both, or delete one.": "#{id} sieht aus wie ein Duplikat von #{of} (gleicher Start, gleiche Länge): beide behalten oder eine löschen.",
   "Close": "Schließen",
+  // Phase 13.2: export archives
+  "{name} is an archive: import it in a terminal with alpha import \"{name}\" (Strava and Garmin exports are read in place).": "{name} ist ein Archiv: im Terminal mit alpha import \"{name}\" importieren (Strava- und Garmin-Exporte werden direkt gelesen).",
 };

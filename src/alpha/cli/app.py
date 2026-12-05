@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
+from alpha.application.archive import ArchiveError, import_archive
 from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
@@ -190,7 +191,8 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "import",
-        "store GPX files and analyse them (folders: every *.gpx inside)",
+        "store GPX files and analyse them (folders: every *.gpx inside; .zip: a "
+        "Strava or Garmin data export)",
         _import,
     )
     sub.add_argument("files", type=Path, nargs="+", metavar="FILE_OR_FOLDER")
@@ -723,8 +725,9 @@ def _gpx_files(paths: list[Path]) -> list[Path]:
 
 
 def _import(args: argparse.Namespace, out: TextIO) -> int:
-    files = _gpx_files(args.files)
-    if not files:
+    archives = [p for p in args.files if p.is_file() and p.suffix.lower() == ".zip"]
+    files = _gpx_files([p for p in args.files if p not in archives])
+    if not files and not archives:
         print("No GPX files found.", file=out)
         return EXIT_READ_ERROR
 
@@ -751,7 +754,18 @@ def _import(args: argparse.Namespace, out: TextIO) -> int:
             for record in outcome.tracks:
                 print(f"  {render.record_line(record)}", file=out)
             duplicates += outcome.likely_duplicates
-        render.import_summary(len(files), new, known, failed, duplicates, out)
+        if files:
+            render.import_summary(len(files), new, known, failed, duplicates, out)
+        for path in archives:
+            try:
+                result = import_archive(ws, path)
+            except ArchiveError as exc:
+                print(f"error: {exc}", file=out)
+                status = EXIT_READ_ERROR
+                continue
+            render.archive_summary(path.name, result, out)
+            if result.failed:
+                status = EXIT_READ_ERROR
         print(f"data directory: {args.data_dir}", file=out)
         return status
 
