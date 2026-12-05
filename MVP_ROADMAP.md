@@ -607,7 +607,13 @@ extended list (UX review follow-up).
 -   **13.4 Annotate many at once (plan):** select several rows in the list's Edit
     mode and set effort, conditions, or equipment once; a filter for
     activities without effort or notes.
--   **13.5 What is missing:** on Personal speeds, what each model and
+-   **13.5 built (2026-12-05):** `alpha check` and `GET /data-check`
+    (report format 26): things to fix, recording notes kept apart (usual
+    for GPS), activities not noted yet; the page's "Check data" view
+    (#/check, linked from the list) and "What would help" on Personal
+    speeds (routes per model, notes per context factor, not noted yet).
+    A duplicate of a track whose kind was edited is now found as well.
+-   **13.5 What is missing (plan):** on Personal speeds, what each model and
     context factor still needs; a data-quality list (GPS jumps, gaps,
     missing elevation, guessed kinds) with links to the tracks.
 -   **13.6 Local model health:** detect a failing Ollama (e.g. the CUDA

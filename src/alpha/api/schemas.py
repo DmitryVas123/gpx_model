@@ -1009,3 +1009,33 @@ class PlanSuggestions(Strict):
     provenance: Literal["calculated"]
     params: PlanSuggestionParams
     suggestions: list[PlanSuggestionItem]
+
+
+# --- data check (Phase 13.5) ------------------------------------------------------
+
+
+class DataIssue(Strict):
+    code: str = Field(
+        description="a warning code, KIND_GUESSED, NO_TIMES, or LIKELY_DUPLICATE"
+    )
+    message: str
+    to_fix: bool = Field(
+        description="false: a recording note, usual for GPS, handled by the analysis"
+    )
+
+
+class DataCheckItem(Strict):
+    track_id: int
+    name: str | None
+    kind: TrackKind
+    issues: list[DataIssue]
+
+
+class DataCheck(Strict):
+    format_version: str
+    tracks_checked: int
+    items: list[DataCheckItem]
+    unnoted_activity_ids: list[int] = Field(
+        description="activities without an effort, or without any condition "
+        "or equipment"
+    )

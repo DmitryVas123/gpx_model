@@ -13,6 +13,7 @@ from alpha.application.archive import ArchiveError, import_archive
 from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
+from alpha.application.check import check_data
 from alpha.application.elevation import (
     elevation_check,
     enrich_all,
@@ -94,6 +95,7 @@ from alpha.report import (
     baseline_report,
     comparison_explanation_input,
     comparison_report,
+    data_check_report,
     elevation_check_report,
     explanation_report,
     file_report,
@@ -527,6 +529,14 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--yes", action="store_true", help="really delete")
 
     sub = command(
+        "check",
+        "what to check in the stored tracks: warnings, guessed kinds, likely "
+        "duplicates, activities not noted yet",
+        _check,
+    )
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
+
+    sub = command(
         "suggest-plan",
         "which stored planned route an activity seems to have followed "
         "(nothing is linked)",
@@ -678,6 +688,18 @@ def _with_workspace(
         return EXIT_UNAVAILABLE
     finally:
         ws.close()
+
+
+def _check(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        result = check_data(ws)
+        if args.json:
+            out.write(to_json(data_check_report(result)))
+        else:
+            render.data_check(result, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _suggest_plan(args: argparse.Namespace, out: TextIO) -> int:

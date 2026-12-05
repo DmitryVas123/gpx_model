@@ -91,6 +91,7 @@ alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
 alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha suggest-plan 4          # which stored plan activity 4 seems to have followed
 alpha edit 3 4 5 --effort normal --add-conditions mud   # the same for several activities
+alpha check                   # what to fix (guessed kinds, duplicates, missing data), not noted yet
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track
 alpha edit 1 --kind planned   # correct a guess (also --elevation-source)

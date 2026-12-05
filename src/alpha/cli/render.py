@@ -8,6 +8,7 @@ from alpha.application.archive import ArchiveOutcome
 from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
+from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.paths import (
     OfflineOsmPlan,
@@ -1314,5 +1315,43 @@ def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:
     if not best.linked:
         print(
             f"Link it with: alpha edit {v.track_id} --planned-track {best.plan_id}",
+            file=out,
+        )
+
+
+def data_check(c: DataCheck, out: TextIO) -> None:
+    fix = [i for i in c.items if any(x.to_fix for x in i.issues)]
+    if fix:
+        print(
+            f"To check ({_plural(len(fix), 'track', 'tracks')} of {c.tracks_checked}):",
+            file=out,
+        )
+        for i in fix:
+            print(f"  #{i.track_id} {i.name or '(unnamed)'} ({i.kind})", file=out)
+            for x in i.issues:
+                if x.to_fix:
+                    print(f"    {x.code}: {x.message}", file=out)
+    else:
+        print(f"Nothing to fix in {c.tracks_checked} tracks.", file=out)
+    notes = [i for i in c.items if any(not x.to_fix for x in i.issues)]
+    if notes:
+        print(
+            "Recording notes (usual for GPS; the analysis handles them): "
+            + "; ".join(
+                f"#{i.track_id} " + ", ".join(x.code for x in i.issues if not x.to_fix)
+                for i in notes
+            ),
+            file=out,
+        )
+    if c.unnoted_activity_ids:
+        ids = " ".join(str(i) for i in c.unnoted_activity_ids)
+        print(
+            f"Not noted yet (no effort, or no condition or equipment): "
+            f"{_plural(len(c.unnoted_activity_ids), 'activity', 'activities')}: "
+            f"{ids}",
+            file=out,
+        )
+        print(
+            f"  e.g. alpha edit {ids} --effort normal --add-conditions dry",
             file=out,
         )

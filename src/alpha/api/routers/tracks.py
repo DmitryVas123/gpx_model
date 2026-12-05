@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from alpha.api import schemas
 from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
+from alpha.application.check import check_data
 from alpha.application.paths import path_comparison, path_view
 from alpha.application.plans import suggest_plans
 from alpha.application.tracks import (
@@ -22,6 +23,7 @@ from alpha.application.tracks import (
 from alpha.domain.paths import PathParams
 from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
+    data_check_report,
     geometry_report,
     list_item_report,
     path_comparison_report,
@@ -87,6 +89,16 @@ async def upload(
 )
 def plan_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
     return plan_suggestions_report(suggest_plans(ws, track_id))
+
+
+@router.get(
+    "/data-check",
+    response_model=schemas.DataCheck,
+    summary="What to check in the stored tracks (warnings, guesses, duplicates, "
+    "activities not noted yet)",
+)
+def data_check(ws: WorkspaceDep) -> dict[str, Any]:
+    return data_check_report(check_data(ws))
 
 
 @router.get("/tracks", response_model=list[schemas.TrackListItem])

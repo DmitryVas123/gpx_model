@@ -101,3 +101,15 @@ def test_api_reports_likely_duplicates(tmp_path: Path) -> None:
         (d,) = second.json()["likely_duplicates"]
         assert d["of_track_id"] == first.json()["tracks"][0]["id"]
         assert d["start_difference_s"] == 45
+
+
+def test_a_duplicate_of_an_edited_track_is_still_found(tmp_path: Path) -> None:
+    from alpha.application.tracks import edit_track
+    from alpha.domain.track import TrackKind
+
+    ws = Workspace(tmp_path)
+    first = import_file(ws, "watch.gpx", hike("From the watch")).tracks[0].id
+    edit_track(ws, first, kind=TrackKind.ACTIVITY)  # drops its cached analysis
+    second = import_file(ws, "app.gpx", hike("From the app", 2000, 20))
+    assert [d.of_track_id for d in second.likely_duplicates] == [first]
+    ws.close()

@@ -126,6 +126,7 @@ gpx_model/
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
+│   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
@@ -321,6 +322,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /comparisons/explanation?a=&b=` | The same for a comparison of b against a |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
 | `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
 | `GET /comparisons/paths?a=&b=` | The same for track b against track a, e.g. plan and activity (ADR-025) |

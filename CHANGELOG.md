@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **What to check (13.5):** `alpha check` and the page's "Check data"
+    list guessed kinds, likely duplicates, and missing data, with GPS
+    recording notes kept apart; "What would help" on Personal speeds says
+    how many routes and noted activities each model and note still needs.
+    Duplicate detection now also finds duplicates of tracks whose kind was
+    edited.
 -   **Several at once (13.4):** `alpha edit 3 4 5 --effort normal
     --add-conditions mud` (all tracks checked first; `--add-…` keeps the
     notes each activity has); on the page, tick rows in the list's Edit

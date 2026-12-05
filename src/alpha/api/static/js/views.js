@@ -6,6 +6,7 @@ import { el, num, routes, showError, svgEl } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { t } from "./i18n.js";
 import { factorLine, routeGates } from "./infographics.js";
+import { helpPanel } from "./check.js";
 
 export function renderSpeeds(view) {
   const pictures = el("div", {}, el("p", { class: "muted" }, t("Loading…")));
@@ -19,9 +20,11 @@ export function renderSpeeds(view) {
       el("h3", {}, t("In words")),
       explainBlock("/baseline/explanation", new URLSearchParams({ elevation: state.elevation }),
         t("Explain again"), { autoload: true }))));
-  api(`/baseline?${new URLSearchParams({ elevation: state.elevation })}`).then((report) => {
+  Promise.all([api(`/baseline?${new URLSearchParams({ elevation: state.elevation })}`),
+    api("/data-check").catch(() => null)]).then(([report, check]) => {
     const line = factorLine(report);
     pictures.replaceChildren(...[
+      ...helpPanel(report, check),
       el("h3", {}, t("Your speed factor") + " ", el("span", { class: "tag" }, t("fitted"))),
       line || el("p", { class: "muted" }, t("No fitted activities yet.")),
       el("h3", {}, t("Routes the models need")),

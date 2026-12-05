@@ -67,9 +67,9 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
         state.tracks.length ? t("No track matches.") : t("No tracks yet. Import GPX files with the button at the top.")));
     }
     const guessed = state.tracks.some((i) => i.record.kind.inferred_by === "heuristic");
-    foot.textContent = t("{shown} of {all} tracks", { shown: shown.length, all: state.tracks.length })
+    foot.replaceChildren(t("{shown} of {all} tracks", { shown: shown.length, all: state.tracks.length })
       + (guessed ? t(" · ? = kind guessed from the data") : "")
-      + (filters.editing ? "" : t(" · ↑ ↓ to move"));
+      + (filters.editing ? "" : t(" · ↑ ↓ to move")) + " · ", el("a", { href: "#/check" }, t("Check data")));
   };
   search.addEventListener("input", () => { filters.text = search.value; fill(); });
   kind.addEventListener("change", () => { filters.kind = kind.value; fill(); });

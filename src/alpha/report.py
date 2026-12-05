@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from alpha.application.baseline import BaselineView, PersonalAssumptions
+from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView
 from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.plans import PlanSuggestions
@@ -59,7 +60,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "25"
+REPORT_FORMAT_VERSION = "26"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1232,4 +1233,28 @@ def plan_suggestions_report(v: PlanSuggestions) -> dict[str, Any]:
             }
             for s in v.suggestions
         ],
+    }
+
+
+# --- data check (Phase 13.5) -------------------------------------------------
+
+
+def data_check_report(c: DataCheck) -> dict[str, Any]:
+    """Tracks with something to check, and activities not noted yet."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "tracks_checked": c.tracks_checked,
+        "items": [
+            {
+                "track_id": i.track_id,
+                "name": i.name,
+                "kind": str(i.kind),
+                "issues": [
+                    {"code": x.code, "message": x.message, "to_fix": x.to_fix}
+                    for x in i.issues
+                ],
+            }
+            for i in c.items
+        ],
+        "unnoted_activity_ids": list(c.unnoted_activity_ids),
     }

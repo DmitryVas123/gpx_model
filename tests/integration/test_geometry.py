@@ -93,6 +93,7 @@ def test_no_other_response_contains_coordinates(
         "/baseline/explanation",
         "/tracks/1/weather",
         "/tracks/1/plan-suggestions",
+        "/data-check",
         "/progress",
         "/openapi.json",
     ]

@@ -6,6 +6,7 @@ Each use case owns its transaction. Analyses are cached per
 
 import hashlib
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,6 +121,11 @@ def likely_duplicates(
     same length as the given ones (never compared with each other twice)."""
     summaries = repo.summaries(ALGORITHM_VERSION, params_hash(params))
     records = {r.id: r for r in repo.list_tracks()}
+    # An edited kind drops the cached analysis: compute what is missing.
+    for r in records.values():
+        if r.started_at_utc is not None and r.id not in summaries:
+            with suppress(DemProfileMissingError):
+                summaries[r.id] = analysis_for(repo, r.id, params)[1].summary
     found: list[LikelyDuplicate] = []
     for track_id in track_ids:
         new = records.get(track_id)

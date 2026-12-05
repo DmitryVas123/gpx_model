@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `25`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `26`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -505,7 +505,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"25"`).
+(currently `"26"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -575,6 +575,7 @@ Format history:
 -   24 added `context_factors` to the baseline report (ADR-030).
 -   25 added the plan-suggestion report (`alpha suggest-plan --json`,
     `GET /tracks/{id}/plan-suggestions`).
+-   26 added the data-check report (`alpha check --json`, `GET /data-check`).
 
 The report itself contains:
 
@@ -1178,6 +1179,21 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
     (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
     `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
+
+### 7.13 Data check (Phase 13.5)
+
+-   Per track, issues with `code`, `message`, and `to_fix`: a guessed kind
+    (`KIND_GUESSED`), an activity without times (`NO_TIMES`), a likely
+    duplicate (`LIKELY_DUPLICATE`, the 13.1 rule over the whole library),
+    and ALPHA's reading and analysis warnings (recorded elevation).
+    `RECORDING_GAP`, `GPS_JUMP_DETECTED`, `ELEVATION_SPIKE_DETECTED`,
+    `DUPLICATE_POINTS`, `SOURCE_SEGMENT_GAP`, and `GRADIENT_OUTLIER` are
+    recording notes (`to_fix` false): usual for GPS and handled by the
+    analysis.
+-   `unnoted_activity_ids`: activities without an effort, or without any
+    condition or equipment.
+-   JSON: `format_version`, `tracks_checked`, `items[]` (`track_id`,
+    `name`, `kind`, `issues[]`), `unnoted_activity_ids`. Nothing is changed.
 
 ## 8. Data quality
 

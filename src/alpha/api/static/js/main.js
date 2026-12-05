@@ -2,7 +2,7 @@
 //   #/tracks                  the list (opens the newest track)
 //   #/track/ID/TAB            a track; TAB = overview|map|paths|elevation|scenarios
 //   #/compare[/A/B]           B against A
-//   #/progress, #/speeds
+//   #/progress, #/speeds, #/check (what to check in the data, Phase 13.5)
 
 import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
@@ -13,8 +13,9 @@ import { icon } from "./icons.js";
 import { fillSparklines, focusSearch, neighbour, renderTrackList } from "./tracks.js";
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
+import { renderCheck } from "./check.js";
 
-const VIEWS = ["tracks", "compare", "progress", "speeds"];
+const VIEWS = ["tracks", "compare", "progress", "speeds", "check"];
 
 function parse() {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -50,6 +51,8 @@ async function render() {
     renderCompare($("view-compare"), route.a, route.b);
   } else if (route.view === "progress") {
     renderProgress($("view-progress"));
+  } else if (route.view === "check") {
+    renderCheck($("view-check"));
   } else {
     renderSpeeds($("view-speeds"));
   }
