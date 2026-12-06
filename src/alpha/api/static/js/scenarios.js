@@ -15,21 +15,47 @@ export const TIMELINE_KINDS = {
 
 // Kept while the page is open, so switching tracks keeps your inputs. The
 // start time and breaks are shared with the printable sheet (Phase 15.4).
-const form = { source: "standard", h: "", up: "", down: "", breakMin: "0", start: "" };
+const form = { source: "standard", h: "", up: "", down: "", breakMin: "0", start: "", date: "" };
 export const planInputs = form;
 
 // Start time and breaks as query parameters (empty start: none).
 export function planQuery() {
   const q = {};
   if (form.start) q.start = form.start;
+  if (form.date) q.date = form.date;
   if (form.breakMin && Number(form.breakMin) > 0) q.break_min = form.breakMin;
   return q;
 }
 
+// Daylight at a clock time (Phase 15.5): a neutral tag, never a verdict.
+const LIGHT = { dawn: "before sunrise", dusk: "after sunset", dark: "dark" };
+
 // A time cell: moving time, and with a start time the clock time too.
 export function timeCell(point, label) {
   const c = point.clock_s?.[label];
-  return c == null ? hm(point.moving_s[label]) : `${hm(point.moving_s[label])} · ${clock(c)}`;
+  if (c == null) return hm(point.moving_s[label]);
+  const light = point.light?.[label];
+  return el("span", {}, `${hm(point.moving_s[label])} · ${clock(c)}`,
+    light && light !== "day" ? el("span", { class: "tag light" }, t(LIGHT[light])) : null);
+}
+
+// Sunrise and sunset at the start (Phase 15.5); times only.
+export function daylightLine(d) {
+  if (!d) return null;
+  const events = d.polar === "day" ? t("the sun does not set")
+    : d.polar === "night" ? t("the sun does not rise")
+      : [["civil dawn", d.civil_dawn_s], ["sunrise", d.sunrise_s], ["sunset", d.sunset_s], ["civil dusk", d.civil_dusk_s]]
+        .filter(([, s]) => s != null).map(([name, s]) => `${t(name)} ${clock(s)}`).join(" · ");
+  return el("div", {},
+    el("p", {}, t("Daylight on {date} (UTC{offset}): {events}", { date: d.date, offset: d.utc_offset, events })),
+    el("p", { class: "muted" }, noteText(d.note)));
+}
+
+// The optional date for daylight (default today), shared with the sheet.
+export function dateInput(onChange) {
+  const field = el("input", { type: "date", value: form.date, "aria-label": t("Date") });
+  field.addEventListener("change", () => { form.date = field.value; if (onChange) onChange(); });
+  return el("label", { title: t("For sunrise and sunset at the start; empty: today.") }, t("Date"), field);
 }
 
 // With a start time: when the hike ends (all scenarios, breaks included).
@@ -67,6 +93,7 @@ export function renderScenarios(box, id) {
       el("label", {}, t("Descent (m/h)"), speedFields[2]),
       el("label", {}, t("Breaks (min)"), input("breakMin", "5", "0")),
       startInput(),
+      dateInput(),
       button(t("Estimate"), run, { class: "primary" }, "scenarios")),
     el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
       + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds).")),
@@ -101,6 +128,7 @@ async function estimate(out, id) {
   else { add("horizontal_speed_km_h", form.h); add("ascent_rate_m_h", form.up); add("descent_rate_m_h", form.down); }
   add("break_min", form.breakMin);
   add("start", form.start);
+  add("date", form.date);
   q.set("elevation", state.elevation);
   out.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   let s;
@@ -143,6 +171,7 @@ async function estimate(out, id) {
           el("td", {}, t(TIMELINE_KINDS[p.kind] || p.kind)),
           ...labels.map((l) => el("td", { class: "num" }, timeCell(p, l))))))),
       endLine(s.timeline, labels),
+      daylightLine(s.daylight),
       el("p", { class: "muted" }, noteText(s.timeline.clock_note || s.timeline.note)));
     if (trackItem(id)?.record.kind.value === "planned") parts.push(gpxLink(id, personal));
   }

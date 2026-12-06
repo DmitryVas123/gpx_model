@@ -15,6 +15,7 @@ from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.check import check_data
+from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import (
     elevation_check,
     enrich_all,
@@ -308,6 +309,12 @@ def _parser() -> argparse.ArgumentParser:
         metavar="HH:MM",
         type=_start_time,
         help="start time: adds estimated clock times, breaks spread along",
+    )
+    sub.add_argument(
+        "--date",
+        metavar="YYYY-MM-DD",
+        type=date.fromisoformat,
+        help="date for sunrise and sunset at the start (default today with --start)",
     )
     sub.add_argument(
         "--speed-multipliers",
@@ -1246,6 +1253,11 @@ def _scenarios(args: argparse.Namespace, out: TextIO) -> int:
         except BaselineNotFittedError as exc:
             print(f"error: {exc}", file=out)
             return EXIT_INVALID
+        day_light = (
+            None
+            if args.start is None and args.date is None
+            else daylight_at_start(ws, args.track_id, args.date)
+        )
         if args.json:
             r = view.record
             ref = stored_track_ref(r.id, r.source_filename, r.planned_track_id)
@@ -1258,11 +1270,12 @@ def _scenarios(args: argparse.Namespace, out: TextIO) -> int:
                         view.dem,
                         view.personal,
                         args.start,
+                        day_light,
                     )
                 )
             )
             return EXIT_OK
-        render.scenarios(view, out, args.start)
+        render.scenarios(view, out, args.start, day_light)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

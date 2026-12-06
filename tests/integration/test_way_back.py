@@ -2,6 +2,7 @@
 
 import io
 import sqlite3
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -277,3 +278,57 @@ def test_start_time_gives_clock_times(tmp_path: Path) -> None:
     late = export_plan(ws, p, start_s=23 * 3600.0)
     ws.close()
     assert late.waypoints[-1].name.endswith("+1 d")
+
+
+def test_daylight_at_the_start(tmp_path: Path) -> None:
+    """Phase 15.5: sunrise and sunset at the route's start for a date, and
+    timeline points tagged with the light at their clock time."""
+    from datetime import date
+
+    from alpha.application.daylight import daylight_at_start
+
+    ws = Workspace(tmp_path)
+    p = plan(ws, "up.gpx", up())
+    edit_track(ws, p, return_way=ReturnWay.SAME)
+    d = daylight_at_start(ws, p, date(2026, 12, 20), UTC)
+    ws.close()
+    # 46 N 8 E in December: sunrise about 07:06 UTC, sunset about 15:45 UTC.
+    assert d is not None and d.sunrise_s is not None and d.sunset_s is not None
+    assert d.sunrise_s == pytest.approx(7 * 3600 + 6 * 60, abs=300)
+    assert d.sunset_s == pytest.approx(15 * 3600 + 45 * 60, abs=300)
+
+    with TestClient(create_app(tmp_path)) as client:
+        plain = client.get(f"/tracks/{p}/scenarios").json()
+        assert (
+            plain["daylight"] is None
+            and plain["timeline"]["points"][0]["light"] is None
+        )
+        late = client.get(
+            f"/tracks/{p}/scenarios", params={"start": "12:00", "date": "2026-12-20"}
+        ).json()
+        day = late["daylight"]
+        assert day["date"] == "2026-12-20" and day["polar"] is None
+        assert day["sunrise_s"] < day["sunset_s"] < day["civil_dusk_s"]
+        assert day["utc_offset"][0] in "+-" and "sea-level horizon" in day["note"]
+        assert late["timeline"]["points"][0]["light"]["baseline"] == "day"
+        night = client.get(
+            f"/tracks/{p}/scenarios", params={"start": "23:00", "date": "2026-12-20"}
+        ).json()
+        assert night["timeline"]["points"][-1]["light"]["baseline"] == "dark"
+        # Only a date: daylight without clock times.
+        only = client.get(f"/tracks/{p}/scenarios", params={"date": "2026-06-21"})
+        assert only.json()["daylight"]["date"] == "2026-06-21"
+        assert only.json()["timeline"]["points"][0]["light"] is None
+        assert (
+            client.get(
+                f"/tracks/{p}/scenarios", params={"date": "2026-13-01"}
+            ).status_code
+            == 422
+        )
+        text = str(late)
+        assert LAT_TEXT not in text  # times only, never the place
+
+    out = io.StringIO()
+    args = ["--data-dir", str(tmp_path), "scenarios", str(p), "--start", "15:00"]
+    assert main([*args, "--date", "2026-12-20"], out=out) == EXIT_OK
+    assert "Daylight on 2026-12-20" in out.getvalue() and "sunset" in out.getvalue()

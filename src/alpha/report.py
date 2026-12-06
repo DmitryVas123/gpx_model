@@ -30,6 +30,7 @@ from alpha.domain.analysis import (
 )
 from alpha.domain.climbs import ClimbSection, climb_elapsed_s
 from alpha.domain.comparison import ComparisonResult
+from alpha.domain.daylight import DaylightClock, light_at
 from alpha.domain.geometry import TrackGeometry
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
@@ -68,7 +69,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "32"
+REPORT_FORMAT_VERSION = "33"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -382,6 +383,7 @@ def scenario_report(
     dem: DemProfileRecord | None = None,
     personal: PersonalAssumptions | None = None,
     start_s: float | None = None,
+    daylight: DaylightClock | None = None,
 ) -> dict[str, Any]:
     """Scenario estimates with their assumptions, plus observed times. With
     ``start_s`` (seconds after midnight, Phase 15.4) the timeline carries
@@ -462,12 +464,48 @@ def scenario_report(
                         s.label: round(c / 60) * 60
                         for s, c in zip(result.scenarios, clocks[i], strict=True)
                     },
+                    # Daylight at that clock time (Phase 15.5).
+                    "light": None
+                    if clocks is None or daylight is None
+                    else {
+                        s.label: light_at(daylight, c)
+                        for s, c in zip(result.scenarios, clocks[i], strict=True)
+                    },
                 }
                 for i, p in enumerate(result.timeline)
             ],
         },
+        "daylight": daylight_report(daylight),
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
+    }
+
+
+DAYLIGHT_NOTE = (
+    "Sunrise and sunset at the route's start for this date, in this "
+    "computer's time zone, for a sea-level horizon: mountains can hide the "
+    "sun earlier, and a summit sees it longer. Civil dusk: about when it "
+    "gets too dark to see without a lamp in open terrain; earlier in a "
+    "forest or a valley."
+)
+
+
+def daylight_report(d: DaylightClock | None) -> dict[str, Any] | None:
+    """Phase 15.5: times only, never the place they were computed for."""
+    if d is None:
+        return None
+    sign = "-" if d.utc_offset_s < 0 else "+"
+    minutes = round(abs(d.utc_offset_s) / 60)
+    return {
+        "provenance": "calculated",
+        "date": d.day.isoformat(),
+        "utc_offset": f"{sign}{minutes // 60:02d}:{minutes % 60:02d}",
+        "civil_dawn_s": _round(d.civil_dawn_s, 0),
+        "sunrise_s": _round(d.sunrise_s, 0),
+        "sunset_s": _round(d.sunset_s, 0),
+        "civil_dusk_s": _round(d.civil_dusk_s, 0),
+        "polar": d.polar,
+        "note": DAYLIGHT_NOTE,
     }
 
 

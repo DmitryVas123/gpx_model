@@ -33,6 +33,7 @@ from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import MetricDelta
+from alpha.domain.daylight import DaylightClock, light_at
 from alpha.domain.profile import GRADIENT_BANDS, UNKNOWN_BAND
 from alpha.domain.quality import QualityWarning, check_track
 from alpha.domain.scenarios import (
@@ -47,7 +48,13 @@ from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.llm import OllamaStatus
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
-from alpha.report import CLOCK_NOTE, CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
+from alpha.report import (
+    CLOCK_NOTE,
+    CONTEXT_NOTE,
+    CONTEXT_PARAMS,
+    DAYLIGHT_NOTE,
+    WEATHER_NOTES,
+)
 
 UNKNOWN = "unknown"
 
@@ -394,7 +401,12 @@ def comparison(c: TrackComparison, out: TextIO) -> None:
 # --- scenarios ----------------------------------------------------------------------
 
 
-def scenarios(v: ScenarioView, out: TextIO, start_s: float | None = None) -> None:
+def scenarios(
+    v: ScenarioView,
+    out: TextIO,
+    start_s: float | None = None,
+    day_light: DaylightClock | None = None,
+) -> None:
     r = v.result
     a = r.assumptions
     spec = SCENARIO_METHODS[r.method]
@@ -466,6 +478,7 @@ def scenarios(v: ScenarioView, out: TextIO, start_s: float | None = None) -> Non
     if r.timeline:
         print(file=out)
         labels = [s.label for s in r.scenarios]
+        base = labels.index("baseline") if "baseline" in labels else 0
         print(
             "  Timeline (moving time from the start, estimated): " + " / ".join(labels),
             file=out,
@@ -476,6 +489,9 @@ def scenarios(v: ScenarioView, out: TextIO, start_s: float | None = None) -> Non
             times = " / ".join(hm(m) for m in p.moving_s)
             if clocks is not None:
                 times += "   " + " / ".join(format_clock(c) for c in clocks[i])
+                if day_light is not None:
+                    light = light_at(day_light, clocks[i][base])
+                    times += "" if light == "day" else f"  ({_LIGHT[light]})"
             print(
                 f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<10} {times}",
                 file=out,
@@ -490,6 +506,8 @@ def scenarios(v: ScenarioView, out: TextIO, start_s: float | None = None) -> Non
                 f"    Start {format_clock(start_s)}. {CLOCK_NOTE}",
                 file=out,
             )
+    if day_light is not None:
+        daylight_lines(day_light, out)
 
     print(file=out)
     print("  Notes", file=out)
@@ -1546,3 +1564,29 @@ def route(r: RouteInfo | None, track_id: int, out: TextIO) -> None:
         )
     if r.gap_m:
         print(f"    gap between the legs {m(r.gap_m)} (not counted)", file=out)
+
+
+_LIGHT = {"dawn": "before sunrise", "dusk": "after sunset", "dark": "dark"}
+
+
+def daylight_lines(d: DaylightClock, out: TextIO) -> None:
+    """Sunrise and sunset at the start (Phase 15.5): times only."""
+    sign = "-" if d.utc_offset_s < 0 else "+"
+    zone = f"UTC{sign}{format_clock(abs(d.utc_offset_s))}"
+    if d.polar == "day":
+        events = "the sun does not set"
+    elif d.polar == "night":
+        events = "the sun does not rise"
+    else:
+        names = (
+            ("civil dawn", d.civil_dawn_s),
+            ("sunrise", d.sunrise_s),
+            ("sunset", d.sunset_s),
+            ("civil dusk", d.civil_dusk_s),
+        )
+        events = ", ".join(
+            f"{name} {format_clock(s)}" for name, s in names if s is not None
+        )
+    print(file=out)
+    print(f"  Daylight on {d.day.isoformat()} ({zone}): {events}", file=out)
+    print(f"    {DAYLIGHT_NOTE}", file=out)

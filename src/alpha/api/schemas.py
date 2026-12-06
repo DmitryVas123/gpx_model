@@ -464,10 +464,28 @@ class Scenarios(Strict):
     observed: list[Observed]
     uncertainty_notes: list[str]
     timeline: "Timeline"
+    daylight: "Daylight | None" = Field(
+        description="with a start time or a date: at the route's start (15.5)"
+    )
     elevation_series: ElevationSeries
     personal: PersonalInfo | None = Field(
         description="what fitted personal speeds rest on (ADR-019)"
     )
+
+
+class Daylight(Strict):
+    """Phase 15.5 (ADR-034): seconds after local midnight of ``date``, in
+    this computer's time zone; null when it does not happen that day."""
+
+    provenance: Literal["calculated"]
+    date: str
+    utc_offset: str
+    civil_dawn_s: float | None
+    sunrise_s: float | None
+    sunset_s: float | None
+    civil_dusk_s: float | None
+    polar: Literal["day", "night"] | None
+    note: str
 
 
 class TimelinePoint(Strict):
@@ -478,6 +496,9 @@ class TimelinePoint(Strict):
     clock_s: dict[str, float] | None = Field(
         description="with a start time: seconds after midnight of the start day, "
         "per scenario label (Phase 15.4)"
+    )
+    light: dict[str, Literal["day", "dawn", "dusk", "dark"]] | None = Field(
+        description="with a start time: daylight at the clock time (Phase 15.5)"
     )
 
 

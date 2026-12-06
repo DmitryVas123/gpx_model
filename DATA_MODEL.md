@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `32`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `33`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"32"`).
+(currently `"33"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -591,6 +591,8 @@ Format history:
     and the timeline kinds `turnaround` and `back` (§7.15, ADR-032).
 -   32 added `start_time`, `clock_note`, and `points[].clock_s` to the
     scenario timeline (null without a start time; §7.2, ADR-033).
+-   33 added `daylight` to scenario reports and `points[].light` to the
+    timeline (null without a start time or a date; §7.2, ADR-034).
 
 The report itself contains:
 
@@ -792,6 +794,20 @@ start + estimated duration. JSON: `timeline.start_time` (`HH:MM`),
 midnight of the start day, rounded to 60 s; above 86400 on the next day);
 all null without a start time. CLI `alpha scenarios ID --start HH:MM`; API
 `start=HH:MM` (422 when malformed).
+
+**Daylight** (Phase 15.5, ADR-034): `alpha.domain.daylight.daylight(day,
+lat, lon)` (NOAA approximation; sea-level horizon, zenith 90.833 degrees,
+civil 96 degrees) at the route's first point, converted by
+`application.daylight.daylight_at_start` with this computer's time zone at
+noon of the date (`on_clock` -> `DaylightClock`, seconds after local
+midnight). JSON `daylight` (null without a start time or `date`):
+`provenance` `calculated`, `date`, `utc_offset` (`+01:00`),
+`civil_dawn_s`, `sunrise_s`, `sunset_s`, `civil_dusk_s` (null when the
+event does not happen), `polar` (`day` | `night` | null), `note`. With a
+start time, `points[].light` per scenario label: `day`, `dawn`, `dusk`, or
+`dark` (`light_at`; next-day times use the same daylight). Times only,
+never the place. CLI `--date YYYY-MM-DD`; API `date=` (default today with
+a start time).
 
 **Plan against activity** (Phase 14.2, `application.scenarios`): when a
 comparison pairs a planned route with an activity (either order), the

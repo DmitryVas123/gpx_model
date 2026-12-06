@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **Daylight (15.5):** with a start time or a date (`alpha scenarios ID
+    --start 10:00 --date 2026-12-20`, "Date" on the Scenarios tab and the
+    sheet), civil dawn, sunrise, sunset, and civil dusk at the route's
+    start, computed offline in this computer's time zone; timeline points
+    after sunset are tagged (report format `33`, ADR-034).
 -   **Start time (15.4):** a start time (`alpha scenarios ID --start
     10:00`, "Start time" on the Scenarios tab and the printable sheet)
     adds estimated clock times to the timeline and the estimated end;

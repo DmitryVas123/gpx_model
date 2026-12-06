@@ -1,5 +1,6 @@
 """Comparisons, duration scenarios, and the personal speed baseline."""
 
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Response
@@ -83,6 +84,14 @@ def scenarios(
     ] = "standard",
     effort: EffortQuery = DEFAULT_EFFORT,
     start: StartQuery = None,
+    date_: Annotated[
+        date | None,
+        Query(
+            alias="date",
+            description="YYYY-MM-DD for daylight at the start (Phase 15.5); "
+            "default today when a start time is given",
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     personal = assumptions_source == "personal"
     speeds = (horizontal_speed_km_h, ascent_rate_m_h, descent_rate_m_h)
@@ -120,6 +129,7 @@ def scenarios(
         break_s=break_min * 60,
         delay_s=delay_min * 60,
         start_s=_start(start),
+        day=date_,
     )
 
 

@@ -27,10 +27,10 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Round trips and winter conditions | ✅ | Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time | 030, 032, 033 |
+| 15 Round trips and winter conditions | in progress | Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start; next: plan against activity per section, elevation bands, UX review | 030, 032–034 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `32`, database schema `7`.
+Versions: algorithm `0.3.0`, report format `33`, database schema `7`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -59,7 +59,7 @@ original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
 Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 (planning a hike) too (PR #11). Phase 15 (round trips and winter
-conditions) is done on the branch `ph-15`, not merged yet.
+conditions) is in progress on the branch `ph-15`: 15.1 to 15.5 are built.
 
 ## Open items
 
@@ -692,7 +692,7 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Round trips and winter conditions (done, 2026-12-06)
+### Phase 15 --- Round trips and winter conditions (in progress)
 
 **Why:** many planned routes go one way only, up to a summit or a hut,
 and the hike ends back at the start. The estimate should cover the whole
@@ -748,6 +748,35 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
 -   **15.4 Start time (plan):** with a start time (e.g. 10:00) the
     timeline, the sheet, and the export show estimated clock times and
     the end of the hike.
+-   **15.5 built (2026-12-06, ADR-034):** `alpha.domain.daylight` (NOAA
+    approximation, tested against almanac values), `daylight_at_start` in
+    this computer's time zone, `daylight` and `points[].light` in the
+    scenario report (format 33), `--date` / `date=`, a date field and a
+    daylight line on the Scenarios tab and the sheet, tags "after sunset"
+    and "dark" in the timeline.
+-   **15.5 Daylight on the plan (plan):** sunrise, sunset, and civil
+    dusk at the plan's start point for a chosen date (default today),
+    computed offline (solar position, no network), in this computer's
+    time zone for that date (the page names the zone). Shown next to the
+    estimated end; with a start time, timeline points after sunset get a
+    neutral tag "after sunset". The start point stays in the backend; only
+    times leave it. Sea-level horizon: mountains can hide the sun earlier,
+    and the page says so. Never a verdict such as "too late".
+-   **15.6 Plan against activity, per section (plan):** in Compare, the
+    plan's timeline points (tops, bottoms, turnaround, end) are found in
+    order along the activity (within a distance limit, so the start and
+    the end of a round trip stay apart); per point the estimated moving
+    time (DIN, personal if fitted) beside the recorded moving time to that
+    place, and per stretch between points. Points the activity did not
+    pass are listed as not reached.
+-   **15.7 Elevation along the way (plan):** 500 m height bands covering
+    the route, with distance and estimated moving time in each (baseline
+    scenario, same method as the timeline), and the longest stretches
+    climbing without a real descent. Descriptive, from the analysis only.
+-   **15.8 UX review of planning (plan):** an independent review of the
+    planning views (plan page, Scenarios, sheet, Compare, export) on the
+    synthetic profile, with attention to crowded screens; fixes, then the
+    phase is closed.
 -   **Not planned:** a way back routed by ALPHA on OpenStreetMap paths
     (that is navigation, and would suggest that a way is passable); a
     season factor in estimates before it passes the gates ("Later,
@@ -755,7 +784,10 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
 -   **Exit criteria:** a one-way plan marked as there and back, or
     combined with a second plan, shows the whole hike in every view, the
     sheet, and the export, with one-way values still visible; winter
-    conditions appear in the context factors with their gate status; English and
+    conditions appear in the context factors with their gate status; a
+    start time gives clock times, daylight, and the end; a plan compared
+    with an activity shows where the time went; the UX review's findings
+    are fixed; English and
     German for every new text; a new ADR for the return setting
     (ADR-032).
 

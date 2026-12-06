@@ -576,4 +576,17 @@ export default {
   "end about {time}": "Ende etwa {time}",
   "start {time}": "Start {time}",
   "breaks {time}": "Pausen {time}",
+  // Phase 15.5: daylight
+  "Sunrise and sunset at the route's start for this date, in this computer's time zone, for a sea-level horizon: mountains can hide the sun earlier, and a summit sees it longer. Civil dusk: about when it gets too dark to see without a lamp in open terrain; earlier in a forest or a valley.": "Sonnenaufgang und -untergang am Start der Route für dieses Datum, in der Zeitzone dieses Computers, für einen Horizont auf Meereshöhe: Berge können die Sonne früher verdecken, und ein Gipfel sieht sie länger. Bürgerliche Abenddämmerung: etwa ab wann es im offenen Gelände ohne Lampe zu dunkel wird; im Wald oder im Tal früher.",
+  "before sunrise": "vor Sonnenaufgang",
+  "after sunset": "nach Sonnenuntergang",
+  "dark": "dunkel",
+  "civil dawn": "bürgerliche Morgendämmerung",
+  "sunrise": "Sonnenaufgang",
+  "sunset": "Sonnenuntergang",
+  "civil dusk": "bürgerliche Abenddämmerung",
+  "the sun does not set": "die Sonne geht nicht unter",
+  "the sun does not rise": "die Sonne geht nicht auf",
+  "Daylight on {date} (UTC{offset}): {events}": "Tageslicht am {date} (UTC{offset}): {events}",
+  "For sunrise and sunset at the start; empty: today.": "Für Sonnenauf- und -untergang am Start; leer: heute.",
 };

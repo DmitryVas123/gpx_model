@@ -2,9 +2,11 @@
 explain. JSON itself is still built only in ``alpha.report``; this module
 only calls the use case and passes its result on."""
 
+from datetime import date
 from typing import Any
 
 from alpha.application.baseline import personal_baseline
+from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import ElevationView, elevation_check
 from alpha.application.scenarios import (
     ScenarioView,
@@ -50,6 +52,7 @@ def scenarios_json(
     break_s: float = 0.0,
     delay_s: float = 0.0,
     start_s: float | None = None,
+    day: date | None = None,
 ) -> dict[str, Any]:
     """With ``assumptions`` the given (standard or user) speeds; without,
     personal speeds fitted with ``baseline`` (raises if none is fitted)."""
@@ -80,6 +83,9 @@ def scenarios_json(
         view.dem,
         view.personal,
         start_s,
+        None
+        if start_s is None and day is None
+        else daylight_at_start(ws, track_id, day),
     )
 
 

@@ -287,3 +287,6 @@ button.danger { color: var(--warn); border-color: var(--warn); }
   .sheet svg.profile { max-height: 170px; }
   th, td { padding: 2px 6px; }
 }
+
+/* Daylight tag beside a clock time (Phase 15.5). */
+.tag.light { margin-left: 6px; }

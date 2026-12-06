@@ -95,6 +95,7 @@ gpx_model/
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
 │   │   ├── overlap.py             # how far two lines follow each other (13.3)
 │   │   ├── route.py               # a plan with its way back (ADR-032)
+│   │   ├── daylight.py            # sunrise, sunset, civil twilight (ADR-034)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -133,6 +134,7 @@ gpx_model/
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
+│   │   ├── daylight.py            # daylight_at_start: local times, no coordinates out
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/

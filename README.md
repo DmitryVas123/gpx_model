@@ -172,6 +172,7 @@ alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 alpha scenarios 1 --start 10:00 --break-min 45  # with clock times: when at the top, when back
+alpha scenarios 1 --start 10:00 --date 2026-12-20 # and sunrise, sunset, civil dusk at the start
 ```
 
 Every estimate ends with a **timeline**: the moving time from the start to
@@ -180,8 +181,10 @@ the end, for the faster, baseline, and slower scenario (breaks not
 included). It is an estimate, not a schedule. With a start time (the
 "Start time" field on the Scenarios tab and the sheet, or `--start`) it
 also shows clock times and the estimated end; breaks are spread along the
-route in proportion to the moving time. Daylight and conditions are yours
-to check.
+route in proportion to the moving time. With a date (default today) it
+also shows civil dawn, sunrise, sunset, and civil dusk at the start, in
+this computer's time zone, and tags timeline points "after sunset" or
+"dark"; offline, for a sea-level horizon. Conditions are yours to check.
 
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the

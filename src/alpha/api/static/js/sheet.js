@@ -10,7 +10,9 @@ import { noteText } from "./notes.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote } from "./route.js";
-import { TIMELINE_KINDS, endLine, gpxLink, planInputs, planQuery, startInput, timeCell } from "./scenarios.js";
+import {
+  TIMELINE_KINDS, dateInput, daylightLine, endLine, gpxLink, planInputs, planQuery, startInput, timeCell,
+} from "./scenarios.js";
 
 export async function renderSheet(view, id) {
   const item = id == null ? null : trackItem(id);
@@ -26,6 +28,7 @@ export async function renderSheet(view, id) {
     el("a", { href: `#/track/${id}/overview` }, t("Back to the track")),
     button(t("Print or save as PDF"), () => window.print(), { class: "primary" }),
     startInput(again),
+    dateInput(again),
     el("label", {}, t("Breaks (min)"), breaks),
     el("span", { class: "muted" }, t("The browser's print dialog can save the sheet as a PDF.")));
   const sheet = el("article", { class: "sheet" }, el("p", { class: "muted" }, t("Loading…")));
@@ -120,6 +123,7 @@ function timeline(din, personal) {
     el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
     table(head, rows),
     endLine(din.timeline, labels),
+    daylightLine(din.daylight),
     el("p", { class: "muted" }, noteText(din.timeline.clock_note || din.timeline.note)),
   ];
 }
