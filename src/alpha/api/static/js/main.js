@@ -3,6 +3,8 @@
 //   #/track/ID/TAB            a track; TAB = overview|map|paths|elevation|scenarios
 //   #/compare[/A/B]           B against A
 //   #/progress, #/speeds, #/check (what to check in the data, Phase 13.5)
+//   #/plans[/1,2,3]           routes side by side (Phase 14.3)
+//   #/sheet/ID                printable plan sheet (Phase 14.4)
 
 import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
@@ -14,14 +16,18 @@ import { fillSparklines, focusSearch, neighbour, renderTrackList } from "./track
 import { renderProgress } from "./progress.js";
 import { renderSpeeds } from "./views.js";
 import { renderCheck } from "./check.js";
+import { renderPlans } from "./plans.js";
+import { renderSheet } from "./sheet.js";
 
-const VIEWS = ["tracks", "compare", "progress", "speeds", "check"];
+const VIEWS = ["tracks", "compare", "progress", "speeds", "check", "plans", "sheet"];
 
 function parse() {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const num = (s) => (/^\d+$/.test(s || "") ? Number(s) : null);
   if (head === "track") return { view: "tracks", id: num(rest[0]), tab: rest[1] || "overview" };
   if (head === "compare") return { view: "compare", a: num(rest[0]), b: num(rest[1]) };
+  if (head === "sheet") return { view: "sheet", id: num(rest[0]) };
+  if (head === "plans") return { view: "plans", ids: (rest[0] || "").split(",").map(num).filter((x) => x != null) };
   return { view: VIEWS.includes(head) ? head : "tracks", id: null, tab: "overview" };
 }
 
@@ -39,7 +45,7 @@ async function render() {
   }
   for (const view of VIEWS) $(`view-${view}`).hidden = view !== route.view;
   for (const link of document.querySelectorAll("nav.views a")) {
-    link.classList.toggle("active", link.dataset.view === route.view);
+    link.classList.toggle("active", link.dataset.view === (route.view === "plans" ? "compare" : route.view === "sheet" ? "tracks" : route.view));
   }
   $("main").classList.toggle("fill", route.view === "tracks");
   if (route.view === "tracks") {
@@ -53,6 +59,10 @@ async function render() {
     renderProgress($("view-progress"));
   } else if (route.view === "check") {
     renderCheck($("view-check"));
+  } else if (route.view === "sheet") {
+    renderSheet($("view-sheet"), route.id);
+  } else if (route.view === "plans") {
+    renderPlans($("view-plans"), route.ids);
   } else {
     renderSpeeds($("view-speeds"));
   }

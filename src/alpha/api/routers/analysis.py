@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from alpha.api import schemas
 from alpha.api.context import (
@@ -13,6 +13,7 @@ from alpha.api.context import (
 )
 from alpha.api.errors import ERROR_RESPONSES, invalid_params
 from alpha.api.reports import baseline_json, comparison_json, scenarios_json
+from alpha.application.export import export_plan
 from alpha.application.progress import progress
 from alpha.domain.progress import ProgressParams
 from alpha.domain.scenarios import din_assumptions
@@ -102,6 +103,49 @@ def scenarios(
         multipliers=tuple(speed_multiplier) if speed_multiplier else None,
         break_s=break_min * 60,
         delay_s=delay_min * 60,
+    )
+
+
+@router.get(
+    "/tracks/{track_id}/export.gpx",
+    responses={
+        **ERROR_RESPONSES,
+        200: {"content": {"application/gpx+xml": {}}, "description": "GPX 1.1"},
+    },
+    response_class=Response,
+    summary="A planned route as GPX with estimated moving times as waypoints",
+    description=(
+        "Phase 14.5 (ADR-031): a download the user asked for on this computer. "
+        "Like /geometry it contains coordinates; never logged. 409 for a track "
+        "that is not a planned route, or personal speeds not fitted yet."
+    ),
+)
+def export_gpx(
+    track_id: int,
+    ws: WorkspaceDep,
+    params: ParamsDep,
+    assumptions_source: Annotated[
+        Literal["standard", "personal"],
+        Query(alias="assumptions", description="standard: DIN 33466; personal: fitted"),
+    ] = "standard",
+    effort: EffortQuery = DEFAULT_EFFORT,
+) -> Response:
+    result = export_plan(
+        ws,
+        track_id,
+        params,
+        personal=assumptions_source == "personal",
+        baseline_params=baseline_params(effort),
+    )
+    suffix = "_personal" if assumptions_source == "personal" else ""
+    return Response(
+        result.gpx,
+        media_type="application/gpx+xml",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="alpha_plan_{track_id}{suffix}_times.gpx"'
+            )
+        },
     )
 
 

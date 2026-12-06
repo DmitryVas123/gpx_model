@@ -63,6 +63,7 @@ nav:
   - Data model: data-model.md
   - Architecture: architecture.md
   - Roadmap: roadmap.md
+  - Backlog: backlog.md
   - Changelog: changelog.md
   - Decisions:
       - adr/index.md
@@ -94,4 +95,5 @@ nav:
       - adr/028-activity-context-annotations.md
       - adr/029-historical-weather-archive.md
       - adr/030-context-factors.md
+      - adr/031-plan-export-with-times.md
   - For AI assistants: ai-assistants.md

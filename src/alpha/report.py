@@ -11,6 +11,7 @@ from dataclasses import fields
 from datetime import UTC, datetime
 from typing import Any
 
+from alpha.application.alternatives import Alternatives
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView
@@ -18,7 +19,7 @@ from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.plans import PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
-from alpha.application.scenarios import ObservedTime
+from alpha.application.scenarios import ObservedTime, PlanAgainstActivity
 from alpha.application.tracks import ProfilePreview, TrackView
 from alpha.application.weather import WeatherView
 from alpha.domain.analysis import (
@@ -62,7 +63,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "27"
+REPORT_FORMAT_VERSION = "30"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -282,6 +283,7 @@ def comparison_report(
     result: ComparisonResult,
     dem_a: DemProfileRecord | None = None,
     dem_b: DemProfileRecord | None = None,
+    plan: PlanAgainstActivity | None = None,
 ) -> dict[str, Any]:
     """B compared against A. Unknown values are null, never zero."""
 
@@ -331,7 +333,41 @@ def comparison_report(
             "a": elevation_series_report(dem_a),
             "b": elevation_series_report(dem_b),
         },
+        "plan_against_activity": _plan_report(plan),
     }
+
+
+def _plan_report(p: PlanAgainstActivity | None) -> dict[str, Any] | None:
+    """The plan's estimated moving time next to the recorded one (14.2)."""
+    if p is None:
+        return None
+    return {
+        "plan_id": p.plan_id,
+        "activity_id": p.activity_id,
+        "recorded": {
+            "provenance": "observed",
+            "moving_time_s": _round(p.recorded_moving_s, 0),
+            "elapsed_time_s": _round(p.recorded_elapsed_s, 0),
+        },
+        "estimates": [
+            {
+                "provenance": "estimated",
+                "source": e.source,
+                "label": e.label,
+                "moving_s": round(e.moving_s),
+                "range_s": [round(e.range_s[0]), round(e.range_s[1])],
+            }
+            for e in p.estimates
+        ],
+        "note": PLAN_NOTE,
+    }
+
+
+PLAN_NOTE = (
+    "Estimated moving time of the plan (no breaks) next to the recorded moving "
+    "time. The activity may have taken a different line or conditions than "
+    "planned; the difference is what happened, not a judgement."
+)
 
 
 def scenario_report(
@@ -395,9 +431,34 @@ def scenario_report(
             for o in observed
         ],
         "uncertainty_notes": list(result.uncertainty_notes),
+        # Phase 14.1: moving time from the start to points of the route.
+        "timeline": {
+            "provenance": "estimated",
+            "note": TIMELINE_NOTE,
+            "points": [
+                {
+                    "distance_m": round(p.distance_m, 0),
+                    "elevation_m": _round(p.elevation_m, 0),
+                    "kind": p.kind,
+                    "moving_s": {
+                        s.label: round(m, 0)
+                        for s, m in zip(result.scenarios, p.moving_s, strict=True)
+                    },
+                }
+                for p in result.timeline
+            ],
+        },
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
     }
+
+
+TIMELINE_NOTE = (
+    "Moving time from the start, by the same method and speeds as the "
+    "scenarios, applied to the route up to each point. Breaks and delay are "
+    "not placed along the route; add your own. Times are estimates, not a "
+    "schedule to keep."
+)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -1288,3 +1349,64 @@ def model_status_report(s: OllamaStatus) -> dict[str, Any]:
         "on_gpu": s.on_gpu,
         "problem": s.problem,
     }
+
+
+# --- alternatives side by side (Phase 14.3) ----------------------------------------
+
+
+def alternatives_report(v: Alternatives) -> dict[str, Any]:
+    """Two to four tracks side by side; calculated values and estimates,
+    never a ranking."""
+
+    def shares(by: dict[str, float], total: float) -> dict[str, float]:
+        return {k: round(m / total, 3) for k, m in by.items()} if total > 0 else {}
+
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "osm_available": v.osm_available,
+        "items": [
+            {
+                "track": stored_track_ref(
+                    a.record.id, a.record.source_filename, a.record.planned_track_id
+                ),
+                "name": a.record.name,
+                "kind": str(a.record.kind),
+                "provenance": "calculated",
+                "distance_m": round(a.distance_m, 1),
+                "ascent_m": _round(a.ascent_m, 1),
+                "descent_m": _round(a.descent_m, 1),
+                "max_elevation_m": _round(a.max_elevation_m, 1),
+                "steep_m": round(a.steep_m, 1),
+                "climbs": a.climbs,
+                "largest_climb_m": _round(a.largest_climb_m, 1),
+                "estimates": [
+                    {
+                        "provenance": "estimated",
+                        "source": e.source,
+                        "label": e.label,
+                        "moving_s": round(e.moving_s),
+                        "range_s": [round(e.range_s[0]), round(e.range_s[1])],
+                    }
+                    for e in a.estimates
+                ],
+                "paths": None
+                if a.paths is None
+                else {
+                    "provenance": "as mapped",
+                    "by_category": shares(a.paths.by_category_m, a.paths.total_m),
+                    "by_surface_group": shares(
+                        a.paths.by_surface_group_m, a.paths.total_m
+                    ),
+                },
+            }
+            for a in v.items
+        ],
+        "note": ALTERNATIVES_NOTE,
+    }
+
+
+ALTERNATIVES_NOTE = (
+    "Side by side, not ranked: steep distance is steeper than 25 % up or "
+    "down; estimated moving times exclude breaks; path types are as mapped in "
+    "OpenStreetMap. Which route suits the day is your decision."
+)

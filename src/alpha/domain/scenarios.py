@@ -87,6 +87,17 @@ class ScenarioInputs:
 
 
 @dataclass(frozen=True)
+class TimelinePoint:
+    """Estimated moving time from the start to a point of the route (Phase
+    14.1): the method applied to the route up to here, per scenario."""
+
+    distance_m: float  # along the profile
+    elevation_m: float | None
+    kind: str  # "start" | "top" | "bottom" | "highest" | "end"
+    moving_s: tuple[float, ...]  # one per speed multiplier, as the scenarios
+
+
+@dataclass(frozen=True)
 class ScenarioResult:
     method: str
     method_version: str
@@ -96,6 +107,7 @@ class ScenarioResult:
     inputs: ScenarioInputs
     scenarios: tuple[DurationScenario, ...]  # ordered as the multipliers given
     uncertainty_notes: tuple[str, ...]
+    timeline: tuple[TimelinePoint, ...] = ()  # empty without a usable profile
 
 
 class ScenarioInputError(ValueError):
@@ -195,7 +207,69 @@ def run_scenarios(
         scenarios=scenarios,
         uncertainty_notes=_notes(analysis, assumptions, speed_multipliers)
         + extra_notes,
+        timeline=timeline(analysis, assumptions, speed_multipliers, spec.breakdown),
     )
+
+
+def timeline(
+    analysis: Analysis,
+    assumptions: DinAssumptions,
+    speed_multipliers: tuple[float, ...],
+    breakdown: Callable[..., ScenarioBreakdown] | None = None,
+) -> tuple[TimelinePoint, ...]:
+    """Moving time from the start to the top of each climb, the bottom of
+    each descent, the highest point, and the end (Phase 14.1).
+
+    The method is applied to the route up to each point. Distance, ascent,
+    and descent up to a point come from the 50 m profile bins, scaled so that
+    their totals equal the route's (the hysteresis ascent of the analysis):
+    the last point therefore equals the scenario's moving time. Breaks and
+    delay are not placed along the route. Empty without complete elevation.
+    """
+    calc = breakdown or din33466_breakdown
+    bins = analysis.profile
+    s = analysis.summary
+    if not bins or s.ascent_m is None or s.descent_m is None:
+        return ()
+    changes = [b.ele_change_m for b in bins]
+    if any(c is None for c in changes):
+        return ()
+    ups = [max(c, 0.0) for c in changes if c is not None]
+    downs = [max(-c, 0.0) for c in changes if c is not None]
+    total_d = bins[-1].end_distance_m
+    sum_up, sum_down = sum(ups), sum(downs)
+    scale_d = s.distance_m / total_d if total_d > 0 else 0.0
+    scale_up = s.ascent_m / sum_up if sum_up > 0 else 0.0
+    scale_down = s.descent_m / sum_down if sum_down > 0 else 0.0
+
+    # Points at bin ends: index -> kind (the first named wins).
+    kinds: dict[int, str] = {}
+    for c in analysis.climbs:
+        kinds.setdefault(c.end_bin, "top" if str(c.direction) == "up" else "bottom")
+    known = [(b.ele_end_m, i) for i, b in enumerate(bins) if b.ele_end_m is not None]
+    if known:
+        kinds.setdefault(max(known)[1], "highest")
+    kinds.setdefault(len(bins) - 1, "end")
+
+    def point(
+        distance: float, up: float, down: float, ele: float | None, kind: str
+    ) -> TimelinePoint:
+        inputs = ScenarioInputs(distance * scale_d, up * scale_up, down * scale_down)
+        return TimelinePoint(
+            distance,
+            ele,
+            kind,
+            tuple(calc(inputs, assumptions, k).moving_s for k in speed_multipliers),
+        )
+
+    points = [point(0.0, 0.0, 0.0, bins[0].ele_start_m, "start")]
+    up = down = 0.0
+    for i, b in enumerate(bins):
+        up += ups[i]
+        down += downs[i]
+        if i in kinds:
+            points.append(point(b.end_distance_m, up, down, b.ele_end_m, kinds[i]))
+    return tuple(points)
 
 
 def implied_speed_multiplier(

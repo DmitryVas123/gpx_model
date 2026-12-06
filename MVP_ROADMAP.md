@@ -25,10 +25,12 @@
 | 10 Route section details | ✅ | Path type and surface per climb section from a local OSM extract (`get-osm`, `paths`, `explain paths`); on the page: map coloured by path type or surface, per-climb shares, plan vs activity (`paths A B`) | 025 |
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
+| 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
+| 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
 
-Release `0.2.0` (CHANGELOG.md). Versions: algorithm `0.3.0`, report format
-`24`, database schema `6`.
-The test suite has about 1,345 tests, including architecture rules,
+Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
+Versions: algorithm `0.3.0`, report format `30`, database schema `6`.
+The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -54,8 +56,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-In progress: Phase 13 (easier data, clearer feedback) is done; Phase 14
-(planning a hike) is next.
+Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
+(planning a hike) is done on the branch `ph-14`, not merged yet.
 
 ## Open items
 
@@ -638,19 +640,55 @@ extended list (UX review follow-up).
     suggestion; many activities can be annotated at once; the page says
     what data is missing; German for every new text.
 
-### Phase 14 --- Planning a hike (planned)
+### Phase 14 --- Planning a hike (done, 2026-12-05)
 
--   A **timeline** for a planned route: estimated time at each climb
-    section (ranges, personal or DIN speeds); times only, never advice.
--   A **printable plan sheet**: profile, climbs, path types, timeline.
--   **Alternatives side by side**: two or three plans in one table, not
-    ranked.
--   **Export** of a plan with estimated times as GPX waypoints.
--   **Plan against activity in Compare**: the plan's estimated time next
-    to the activity's recorded time (UX review 2), so Compare answers
-    "how did the hike differ from the plan".
--   **"What if" with a note**, only once a real context factor passes its
-    gates (ADR-030).
+**Why:** ALPHA pays off before a hike: how long, where the time goes,
+how alternatives compare, and what to take along on paper or on the
+watch. Estimates only, never advice (PROJECT_VISION.md).
+
+-   **14.1 built (2026-12-05):** a **timeline** in every scenario report
+    (report format 28): moving time from the start to the end of each
+    climb section, the highest point, and the end, per scenario
+    (faster / baseline / slower; DIN or personal speeds). Distance,
+    ascent, and descent up to a point come from the profile bins, scaled
+    to the route's totals, so the end equals the scenario. Shown in
+    `alpha scenarios` and on the Scenarios tab.
+-   **14.2 built (2026-12-05):** `plan_against_activity` in comparison
+    reports (report format 29), `alpha compare` prints it, and Compare
+    shows recorded moving time beside the plan's estimate (DIN and, if
+    fitted, personal speeds, with ranges) and links to the plan's
+    timeline.
+-   **14.2 Plan against activity in Compare (plan):** the plan's estimated time
+    next to the activity's recorded time (UX review 2), so Compare
+    answers "how did the hike differ from the plan".
+-   **14.3 built (2026-12-05):** `compare_alternatives` (2 to 4 tracks,
+    report format 30), `alpha alternatives`, `GET /alternatives`, and the
+    page's "Routes side by side" (`#/plans/1,2`, linked from Compare and
+    a plan's header): size, steep distance, climbs, estimated moving time
+    (DIN, personal), path types; not ranked.
+-   **14.3 Alternatives side by side (plan):** two or three planned routes in
+    one table (distance, ascent, steep share, path types, estimated
+    time), not ranked.
+-   **14.4 built (2026-12-05):** the page's printable sheet (`#/sheet/ID`,
+    linked from a planned route's header) from the existing endpoints:
+    calculated metrics, profile, climb sections with path types, estimated
+    moving times (DIN, personal when fitted), the timeline, a notes box;
+    print styles keep it to one A4 page in light colours.
+-   **14.4 Printable plan sheet (plan):** profile, climbs, path types, and the
+    timeline on one page (print styles; print or save as PDF).
+-   **14.5 built (2026-12-05):** `export_plan` (ADR-031), `alpha
+    export-plan ID --out FILE [--personal]`, `GET /tracks/{id}/export.gpx`,
+    download links in the Scenarios tab and on the sheet: the route with a
+    waypoint per timeline point named with the estimated moving time.
+-   **14.5 Export (plan):** a planned route with estimated times as GPX
+    waypoints (e.g. "Top of climb 2, about 2:40 h"), for a watch or an
+    app.
+-   **Later, gated:** "what if" with a note, only once a real context
+    factor passes its gates (ADR-030).
+-   **Exit criteria:** for a planned route, the page and the CLI show
+    where the time goes, compare it with what was walked and with
+    alternatives, and give a printable sheet and a GPX with times; every
+    time is labelled as an estimate; German for every new text.
 
 ### Later (only when a real need appears)
 

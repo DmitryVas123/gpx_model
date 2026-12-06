@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `27`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `30`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"27"`).
+(currently `"30"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -582,6 +582,10 @@ Format history:
 -   27 added `elapsed_s` and `rate_m_h` to climb sections (observed time in
     the section's bins, stops included; null for a plan) and
     `related_track_id` to data-check issues.
+-   28 added `timeline` to scenario reports (Phase 14.1).
+-   29 added `plan_against_activity` to comparison reports (Phase 14.2).
+-   30 added the alternatives report (`alpha alternatives --json`,
+    `GET /alternatives?ids=`; Phase 14.3).
 
 The report itself contains:
 
@@ -606,9 +610,10 @@ The report itself contains:
 
 ### 6.2 Track geometry (ADR-022)
 
-The only output with coordinates. It is served to the local page as
+The only report with coordinates. It is served to the local page as
 `GET /tracks/{id}/geometry`; no CLI command prints it, and no other
-report, log, or prompt contains coordinates.
+report, log, or prompt contains coordinates. The one other output with
+coordinates is the GPX export of a planned route (§7.14, ADR-031).
 
 -   `track_geometry(track, tolerance_m=2.0, min_step_m=0.0)`:
     -   Douglas-Peucker per source segment, in local metres;
@@ -750,7 +755,40 @@ class ScenarioResult:
     inputs: ScenarioInputs
     scenarios: tuple[DurationScenario, ...]
     uncertainty_notes: tuple[str, ...]
+    timeline: tuple[TimelinePoint, ...]   # Phase 14.1; empty without elevation
+
+@dataclass(frozen=True)
+class TimelinePoint:
+    distance_m: float                 # along the profile
+    elevation_m: float | None
+    kind: str                         # start | top | bottom | highest | end
+    moving_s: tuple[float, ...]       # one per speed multiplier
 ```
+
+**Timeline** (Phase 14.1): the method applied to the route from the start
+up to the end of each climb section (`top` for a climb, `bottom` for a
+descent), the highest point, and the end. Distance, ascent, and descent up
+to a point come from the profile bins, scaled so their totals equal the
+route's (hysteresis ascent), so the last point equals the scenario's moving
+time exactly. Breaks and delay are not placed along the route. JSON:
+`timeline` with `provenance` `estimated`, `note`, and `points[]`
+(`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
+
+**Plan against activity** (Phase 14.2, `application.scenarios`): when a
+comparison pairs a planned route with an activity (either order), the
+comparison report carries `plan_against_activity`: `plan_id`,
+`activity_id`, `recorded` (observed moving and elapsed time), and
+`estimates[]` (provenance `estimated`): the plan's baseline moving time and
+faster/slower range with the DIN 33466 standard and, when a personal model
+is fitted, with the personal speeds (`source` `preset` or `fitted`). No
+breaks; null for two activities or two plans, or without elevation.
+
+**Alternatives side by side** (Phase 14.3, `application.alternatives`): two
+to four tracks in the order given, each with distance, ascent, descent,
+highest point, `steep_m` (gradient bands `< -25`, `25..40`, `>= 40`),
+uphill climb count and the largest, the estimates as above, and path type
+and surface shares when OSM data is stored. No ranking. JSON: `items[]`,
+`osm_available`, `note`.
 
 **Uncertainty notes**:
 
@@ -1200,6 +1238,29 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     condition or equipment.
 -   JSON: `format_version`, `tracks_checked`, `items[]` (`track_id`,
     `name`, `kind`, `issues[]`), `unnoted_activity_ids`. Nothing is changed.
+
+### 7.14 Plan export with estimated times (Phase 14.5, ADR-031)
+
+-   `export_plan(ws, track_id, params, personal=False)`: planned routes
+    only (`INVALID_EDIT` otherwise); personal speeds must be fitted
+    (`BASELINE_NOT_FITTED`, no fallback).
+-   GPX 1.1, creator `ALPHA (alpha-gpx)`: the track's points as read
+    (`ele_raw_m`, no `<time>`), one `<trkseg>` per source segment, and a
+    `<wpt>` per timeline point after the start (§7.2: `top`, `bottom`,
+    `highest`, `end`).
+-   Waypoint position: `positions_at(track, distances_m, min_step_m)`,
+    linear between the neighbouring points at the timeline's
+    `distance_m` on the profile axis; `<ele>` is the interpolated
+    recorded elevation, rounded to 0.1 m.
+-   Waypoint `name`: "Top of climb N" / "Bottom of descent N" / "Highest
+    point" / "End", then ", about H:MM h" (baseline moving time from the
+    start, rounded to 5 min). `desc`: the time to the minute, the range
+    (fastest to slowest scenario), the assumptions, km, elevation of the
+    analysis series, "An estimate, not a schedule."
+-   CLI `alpha export-plan ID --out FILE [--force] [--personal]`; API
+    `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
+    (`application/gpx+xml`, attachment
+    `alpha_plan_{id}[_personal]_times.gpx`).
 
 ## 8. Data quality
 

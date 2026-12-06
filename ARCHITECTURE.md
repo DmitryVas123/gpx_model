@@ -90,11 +90,13 @@ gpx_model/
 │   │   ├── scenarios.py           # method registry, din33466, assumptions
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
 │   │   ├── terrain.py             # terrain slope from DEM probes
-│   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
+│   │   ├── geometry.py            # simplified geometry for the map (ADR-022),
+│   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
 │   │   ├── overlap.py             # how far two lines follow each other (13.3)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
+│   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
 │   │   ├── repository.py          # Database, Repository, records
@@ -127,6 +129,8 @@ gpx_model/
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
+│   │   ├── alternatives.py        # compare_alternatives: routes side by side
+│   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
@@ -145,7 +149,7 @@ gpx_model/
 │       ├── errors.py              # ApiError, exception -> status mapping
 │       ├── request_log.py         # one privacy-preserving log line per request
 │       ├── reports.py             # use case -> report, shared by routes
-│       ├── routers/               # meta, tracks, analysis, elevation, explanations
+│       ├── routers/               # meta, tracks, analysis, elevation, explanations, weather
 │       ├── schemas.py             # Pydantic models (extra="forbid")
 │       ├── server.py              # uvicorn runner (alpha serve)
 │       └── static/
@@ -154,9 +158,13 @@ gpx_model/
 │           ├── map.js             # map module (MapLibre), ADR-022
 │           ├── js/                # ES modules, no build step:
 │           │                      #   main (router), api (state), dom, i18n, i18n-de,
-│           │                      #   tracks (list), detail (tabs), profile,
-│           │                      #   paths, dem, scenarios, compare, explain,
-│           │                      #   progress (charts), infographics, views
+│           │                      #   tracks (list, Edit mode), detail (tabs), profile,
+│           │                      #   paths, dem, scenarios (timeline), compare, explain,
+│           │                      #   progress (charts), infographics, views (speeds),
+│           │                      #   context (notes, season), weather, check (data
+│           │                      #   check, what would help), notes (server texts in
+│           │                      #   German), plans (side by side), sheet
+│           │                      #   (printable plan sheet), icons
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -170,6 +178,7 @@ gpx_model/
 │   ├── simulate_baseline.py       # simulation study of the speed models (ADR-021)
 │   ├── simulate_misspecification.py # the models under other time models (ADR-024)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
+│   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml
@@ -323,6 +332,8 @@ if transparent models stop being enough), and PostGIS.
 | `GET /llm/status` | Is the local Ollama server running with the model, and on the GPU? (asked on request) |
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
+| `GET /alternatives?ids=1,2` | Two to four tracks side by side (not ranked) |
+| `GET /tracks/{id}/export.gpx` | A planned route as GPX with estimated times as waypoints (a download; ADR-031) |
 | `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
 | `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
@@ -383,8 +394,9 @@ says so. Personal profiles never fit on generated hikes.
     including planned routes; only synthetic test fixtures are.
 -   Start and end points can reveal home or accommodation: they are
     never logged. Coordinates appear only in `GET /tracks/{id}/geometry`
-    for the local map; never in other reports, CLI output, logs, or
-    prompts (ADR-022, checked by a test).
+    for the local map, and in the GPX export of a planned route that the
+    user asks for (a file or a download, ADR-031); never in other
+    reports, CLI output, logs, or prompts (ADR-022, checked by a test).
 -   **Network access is opt-in and limited to four adapters:**
     -   `osm` (`alpha get-osm --yes`): Geofabrik's region list and whole
         regional files, MD5-verified; Geofabrik learns the regions,

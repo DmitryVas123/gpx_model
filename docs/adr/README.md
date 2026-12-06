@@ -34,6 +34,7 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [028](028-activity-context-annotations.md) | Conditions and equipment as the user's notes, from fixed lists, in a tag table | 12 | Accepted |
 | [029](029-historical-weather-archive.md) | Weather of a past activity from the Open-Meteo archive, on request, location on a 0.1° grid | 12 | Accepted |
 | [030](030-context-factors.md) | Context factors from the user's notes, gated by a simulation study (8 activities on 5 routes) | 12 | Accepted |
+| [031](031-plan-export-with-times.md) | A planned route as GPX with estimated times as waypoints; coordinates in a file the user asks for | 14 | Accepted |
 
 Numbers not in the table were reserved during planning and never
 written:

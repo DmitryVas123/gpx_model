@@ -311,6 +311,31 @@ class Comparison(Strict):
     steepest_climb: ClimbPair
     notes: list[str]
     elevation_series: ElevationSeriesPair
+    plan_against_activity: "PlanAgainstActivity | None" = Field(
+        description="when one is a plan and the other an activity (Phase 14.2)"
+    )
+
+
+class PlanRecorded(Strict):
+    provenance: Literal["observed"]
+    moving_time_s: float | None
+    elapsed_time_s: float | None
+
+
+class PlanEstimate(Strict):
+    provenance: Literal["estimated"]
+    source: str = Field(description="preset (DIN 33466 standard) or fitted")
+    label: str
+    moving_s: float
+    range_s: list[float] = Field(description="faster, slower scenario")
+
+
+class PlanAgainstActivity(Strict):
+    plan_id: int
+    activity_id: int
+    recorded: PlanRecorded
+    estimates: list[PlanEstimate]
+    note: str
 
 
 # --- scenarios ---------------------------------------------------------------------
@@ -401,10 +426,24 @@ class Scenarios(Strict):
     scenarios: list[DurationScenario]
     observed: list[Observed]
     uncertainty_notes: list[str]
+    timeline: "Timeline"
     elevation_series: ElevationSeries
     personal: PersonalInfo | None = Field(
         description="what fitted personal speeds rest on (ADR-019)"
     )
+
+
+class TimelinePoint(Strict):
+    distance_m: float
+    elevation_m: float | None
+    kind: Literal["start", "top", "bottom", "highest", "end"]
+    moving_s: dict[str, float] = Field(description="per scenario label")
+
+
+class Timeline(Strict):
+    provenance: Literal["estimated"]
+    note: str
+    points: list[TimelinePoint] = Field(description="empty without complete elevation")
 
 
 # --- DEM elevation (ADR-012) ------------------------------------------------------
@@ -1057,3 +1096,35 @@ class ModelStatus(Strict):
     model_loaded: bool = Field(description="in memory now (unloads after a while)")
     on_gpu: bool | None = Field(description="null: not loaded")
     problem: str | None = Field(description="what to do, when something is not ready")
+
+
+# --- alternatives side by side (Phase 14.3) -------------------------------------
+
+
+class AlternativePaths(Strict):
+    provenance: Literal["as mapped"]
+    by_category: dict[str, float] = Field(description="share of the length")
+    by_surface_group: dict[str, float]
+
+
+class AlternativeItem(Strict):
+    track: StoredRef
+    name: str | None
+    kind: TrackKind
+    provenance: Literal["calculated"]
+    distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+    max_elevation_m: float | None
+    steep_m: float = Field(description="steeper than 25 % up or down")
+    climbs: int
+    largest_climb_m: float | None
+    estimates: list[PlanEstimate]
+    paths: AlternativePaths | None
+
+
+class Alternatives(Strict):
+    format_version: str
+    osm_available: bool
+    items: list[AlternativeItem]
+    note: str

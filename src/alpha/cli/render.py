@@ -2,14 +2,17 @@
 
 import hashlib
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TextIO
 
+from alpha.application.alternatives import Alternatives
 from alpha.application.archive import ArchiveOutcome
 from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
+from alpha.application.export import PlanExport
 from alpha.application.paths import (
     OfflineOsmPlan,
     OsmResult,
@@ -18,7 +21,7 @@ from alpha.application.paths import (
 )
 from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
-from alpha.application.scenarios import ScenarioView
+from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
 from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
@@ -449,6 +452,25 @@ def scenarios(v: ScenarioView, out: TextIO) -> None:
                     "(one activity: a reference point, not a personal model)",
                     file=out,
                 )
+
+    if r.timeline:
+        print(file=out)
+        labels = [s.label for s in r.scenarios]
+        print(
+            "  Timeline (moving time from the start, estimated): " + " / ".join(labels),
+            file=out,
+        )
+        for p in r.timeline:
+            ele = "" if p.elevation_m is None else f"{p.elevation_m:>6.0f} m"
+            times = " / ".join(hm(m) for m in p.moving_s)
+            print(
+                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<8} {times}",
+                file=out,
+            )
+        print(
+            "    Breaks are not placed along the route; times are not a schedule.",
+            file=out,
+        )
 
     print(file=out)
     print("  Notes", file=out)
@@ -1380,3 +1402,96 @@ def model_status(s: OllamaStatus, out: TextIO) -> None:
             "error after long uptime is the usual cause.",
             file=out,
         )
+
+
+def plan_against_activity(p: PlanAgainstActivity | None, out: TextIO) -> None:
+    if p is None:
+        return
+    print(file=out)
+    print(
+        f"Plan #{p.plan_id} against activity #{p.activity_id} (moving time, no breaks)",
+        file=out,
+    )
+    print(
+        f"  recorded on #{p.activity_id}: {hm(p.recorded_moving_s)} (observed)",
+        file=out,
+    )
+    for e in p.estimates:
+        lo, hi = e.range_s
+        print(
+            f"  estimated, {e.label}: {hm(e.moving_s)} ({hm(lo)}-{hm(hi)})",
+            file=out,
+        )
+    print(
+        "  The activity may have taken another line or met other conditions; the "
+        "difference is what happened, not a judgement.",
+        file=out,
+    )
+
+
+def alternatives(v: Alternatives, out: TextIO) -> None:
+    """Columns side by side; nothing is ranked."""
+    items = v.items
+    width = 24
+
+    def row(label: str, values: list[str]) -> None:
+        print(f"  {label:<22}" + "".join(f"{x:>{width}}" for x in values), file=out)
+
+    row("", [f"#{a.record.id}" for a in items])
+    row("", [(a.record.name or "(unnamed)")[: width - 2] for a in items])
+    row("kind", [str(a.record.kind) for a in items])
+    row("distance", [km(a.distance_m) for a in items])
+    row("ascent / descent", [f"{m(a.ascent_m)} / {m(a.descent_m)}" for a in items])
+    row("highest point", [m(a.max_elevation_m) for a in items])
+    row("steeper than 25 %", [km(a.steep_m) for a in items])
+    row("climbs, largest", [f"{a.climbs}, {m(a.largest_climb_m)}" for a in items])
+    for source, label in (
+        ("preset", "est. DIN standard"),
+        ("fitted", "est. your speeds"),
+    ):
+        if not any(x.source == source for a in items for x in a.estimates):
+            continue
+        values = []
+        for a in items:
+            found = next((x for x in a.estimates if x.source == source), None)
+            if found is None:
+                values.append("-")
+                continue
+            lo, hi = found.range_s
+            values.append(f"{hm(found.moving_s)} ({hm(lo)}-{hm(hi)})")
+        row(label, values)
+    if v.osm_available:
+        for key in ("path", "track", "road"):
+            values = []
+            for a in items:
+                paths = a.paths
+                share = (
+                    paths.by_category_m.get(key, 0.0) / paths.total_m
+                    if paths and paths.total_m
+                    else None
+                )
+                values.append("-" if share is None else f"{share:.0%}")
+            row(f"{key} (as mapped)", values)
+    print(
+        "  Not ranked. Estimates exclude breaks; which route suits the day is your "
+        "decision.",
+        file=out,
+    )
+
+
+def plan_export(v: PlanExport, path: Path, out: TextIO) -> None:
+    """Names and descriptions only: the file's coordinates are never printed."""
+    name = v.record.name or "(unnamed)"
+    print(
+        f"Wrote {path}: plan #{v.record.id} {name} with {len(v.waypoints)} "
+        f"waypoints, estimated with {v.assumptions}.",
+        file=out,
+    )
+    for w in v.waypoints:
+        print(f"  {w.name}", file=out)
+        print(f"    {w.description}", file=out)
+    print(
+        "The file contains the route's coordinates: share it as you would the "
+        "original GPX.",
+        file=out,
+    )

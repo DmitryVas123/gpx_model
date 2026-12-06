@@ -77,7 +77,8 @@ def test_geometry_errors(client: TestClient) -> None:
 def test_no_other_response_contains_coordinates(
     client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Exit criterion of Phase 9: coordinates leave only through /geometry."""
+    """Exit criterion of Phase 9: coordinates leave only through /geometry
+    (and the GPX export a user asks for, ADR-031)."""
     lat_text, lon_text = f"{LAT:.3f}", f"{LON:.3f}"
     caplog.set_level(logging.INFO)
     paths = [
@@ -103,6 +104,9 @@ def test_no_other_response_contains_coordinates(
         text = json.dumps(response.json())
         assert lat_text not in text and lon_text not in text, path
     client.get("/tracks/1/geometry")
+    # The other file with coordinates, on request (ADR-031): not logged either.
+    client.patch("/tracks/1", json={"kind": "planned"})
+    assert client.get("/tracks/1/export.gpx").status_code == 200
     logged = caplog.text
     assert lat_text not in logged and lon_text not in logged
 

@@ -1,6 +1,6 @@
 // Duration scenarios for the selected track (Phase 4; personal: ADR-019).
 
-import { api, state } from "./api.js";
+import { api, state, trackItem } from "./api.js";
 import { button, el, hm, km, metres, seriesNote, showError, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { scenarioRange } from "./infographics.js";
@@ -41,6 +41,17 @@ export function renderScenarios(box, id) {
   run();
 }
 
+// Phase 14.5: the plan as GPX with the timeline as waypoints (DIN 33466 or,
+// when chosen, personal speeds; the speeds typed here are not used).
+export function gpxLink(id, personal, note = true) {
+  const q = new URLSearchParams({ elevation: state.elevation });
+  if (personal) q.set("assumptions", "personal");
+  return el("p", {}, el("a", { href: `/tracks/${id}/export.gpx?${q}`, download: "" },
+    personal ? t("Download GPX with these times (your speeds)") : t("Download GPX with these times (DIN 33466 standard)")),
+  note ? " " : null, note ? el("span", { class: "muted" },
+    t("Times as waypoints for a watch or an app; the file contains the route's coordinates.")) : null);
+}
+
 async function estimate(out, id) {
   const q = new URLSearchParams();
   const personal = form.source === "personal";
@@ -76,6 +87,22 @@ async function estimate(out, id) {
       + "(effort '{effort}'); leave-one-route-out error median {error} %. Faster/slower: {meaning}.", {
       model: p.model, n: p.n_activities, routes: p.n_routes, effort: p.effort,
       error: Math.round(100 * p.loo_median_abs_error), meaning: p.range_meaning })));
+  }
+  // Phase 14.1: moving time from the start to points of the route.
+  const points = s.timeline?.points || [];
+  if (points.length > 2) {
+    const labels = s.scenarios.map((x) => x.label);
+    const kinds = { start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point", end: "end" };
+    parts.push(el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
+      el("div", { class: "scroll" }, table(
+        [[t("km"), true], [t("Elevation"), true], [t("Point")], ...labels.map((l) => [t(l), true])],
+        points.map((p) => el("tr", { class: p.kind === "end" ? "total" : null },
+          el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
+          el("td", { class: "num" }, metres(p.elevation_m)),
+          el("td", {}, t(kinds[p.kind] || p.kind)),
+          ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))))))),
+      el("p", { class: "muted" }, noteText(s.timeline.note)));
+    if (trackItem(id)?.record.kind.value === "planned") parts.push(gpxLink(id, personal));
   }
   if (s.observed.length) {
     parts.push(el("h3", { class: "observed" }, t("Observed (recorded, not estimated)")));

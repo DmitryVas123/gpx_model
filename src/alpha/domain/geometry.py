@@ -88,3 +88,52 @@ def _douglas_peucker(x: FloatArray, y: FloatArray, tolerance_m: float) -> IntArr
             keep[mid] = True
             stack += [(start, mid), (mid, end)]
     return np.flatnonzero(keep).astype(np.int32)
+
+
+@dataclass(frozen=True)
+class RoutePosition:
+    """A place on the track at a distance along the profile axis."""
+
+    distance_m: float
+    lat_deg: float
+    lon_deg: float
+    ele_m: float | None  # recorded elevation there; None when missing
+
+
+def positions_at(
+    track: Track, distances_m: tuple[float, ...], min_step_m: float = 0.0
+) -> tuple[RoutePosition, ...]:
+    """Positions at distances along the profile axis (Phase 14.5).
+
+    ``min_step_m`` must be the analysis's ``distance_min_step_m``, so a
+    distance of the profile and the timeline finds the same place. Between
+    two points the position is interpolated linearly (steps are metres
+    long). Distances outside the track are clamped to its ends; a step never
+    spans two source segments, because no distance accrues across them.
+    """
+    if track.point_count == 0:
+        return ()
+    distance = cumulative_distance_m(track, min_step_m)
+    total = float(distance[-1])
+    out = []
+    for d in distances_m:
+        target = min(max(float(d), 0.0), total)
+        i = int(np.searchsorted(distance, target, side="left"))
+        if i == 0:
+            j, f = 0, 0.0
+        else:
+            j = i - 1
+            span = float(distance[i] - distance[j])
+            f = (target - float(distance[j])) / span if span > 0 else 1.0
+        k = min(j + 1, track.point_count - 1)
+        lat = float(track.lat_deg[j] + f * (track.lat_deg[k] - track.lat_deg[j]))
+        lon = float(track.lon_deg[j] + f * (track.lon_deg[k] - track.lon_deg[j]))
+        e0, e1 = float(track.ele_raw_m[j]), float(track.ele_raw_m[k])
+        if np.isfinite(e0) and np.isfinite(e1):
+            ele: float | None = e0 + f * (e1 - e0)
+        elif np.isfinite(e0) or np.isfinite(e1):
+            ele = e0 if np.isfinite(e0) else e1
+        else:
+            ele = None
+        out.append(RoutePosition(target, lat, lon, ele))
+    return tuple(out)

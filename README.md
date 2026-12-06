@@ -3,23 +3,33 @@
 ALPHA analyses GPX planned routes and recorded hikes on your own
 computer. It shows:
 
--   distance, ascent, gradient, and the steep sections of a route;
--   how a plan compares with hikes you have done;
--   how long a route may take, from assumptions you can see. These can
-    be published standard speeds or speeds fitted from your own
-    activities.
+-   distance, ascent, gradient, the climbs, and the steep sections of a
+    route;
+-   how long a route may take and where the time goes, from assumptions
+    you can see: published standard speeds or speeds fitted from your
+    own activities;
+-   how a hike went compared with its plan and with your other hikes;
+-   your progress over time, with your own notes on effort, conditions,
+    and equipment.
 
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** Phases 0–11 are done:
--   analysis, storage, comparison, scenarios, API and page;
+**Status:** release `0.2.0`; Phases 0–14 are done (13 and 14 not yet
+released):
+-   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
 -   an offline map, and path type and surface from OpenStreetMap;
--   a redesigned page (list and details, English and German) with a
-    progress view and charts.
+-   a page with list and details, English and German, progress and charts;
+-   notes per activity, season, archived weather on request, context
+    factors (Phase 12);
+-   folder and export-archive import, duplicate warnings, plan
+    suggestions, editing many at once, a data check, backups (Phase 13);
+-   planning a hike: a timeline, plan against activity, routes side by
+    side, a printable sheet, and a GPX with estimated times (Phase 14).
 
-See [MVP_ROADMAP.md](MVP_ROADMAP.md).
+See [MVP_ROADMAP.md](MVP_ROADMAP.md), [Project_Backlog.md](Project_Backlog.md),
+and [CHANGELOG.md](CHANGELOG.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -32,6 +42,8 @@ a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
 | [DATA_MODEL.md](DATA_MODEL.md) | Every metric, formula, contract, report format, and table. **Authoritative for calculations.** |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Packages, dependency rules, data flows, API, security |
 | [MVP_ROADMAP.md](MVP_ROADMAP.md) | What is done, what is open, phase exit criteria |
+| [Project_Backlog.md](Project_Backlog.md) | Planned steps and open ideas, short |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/adr/](docs/adr/README.md) | The reasoning and measurements behind each decision |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI coding assistants in this repository |
 
@@ -51,7 +63,11 @@ alpha serve                     # the same in the browser: http://127.0.0.1:8000
 ```
 
 Data lives in `data/local/` (git-ignored); use `--data-dir DIR` or
-`ALPHA_DATA_DIR` for another place.
+`ALPHA_DATA_DIR` for another place. Run `alpha` from the project folder.
+
+Without an activated environment (e.g. over SSH) call it directly:
+`.venv\Scripts\alpha check` or `.venv\Scripts\python -m alpha check`
+(Git Bash: `.venv/Scripts/alpha check`).
 
 ### Profiles and synthetic hikes
 
@@ -81,7 +97,7 @@ personal speed models against hikers who do not follow DIN 33466
 
 ## Using ALPHA
 
-### Analyse
+### Import and look at tracks
 
 ``` bash
 alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings
@@ -89,12 +105,8 @@ alpha analyse FILE.gpx        # analysis without storing; --json for the full re
 alpha import a.gpx b.gpx      # store; importing the same bytes again does nothing
 alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
 alpha import export.zip       # a Strava or Garmin "download your data" archive
-alpha suggest-plan 4          # which stored plan activity 4 seems to have followed
-alpha edit 3 4 5 --effort normal --add-conditions mud   # the same for several activities
-alpha check                   # what to fix (guessed kinds, duplicates, missing data), not noted yet
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
-alpha show 3 [--json]         # analysis of a stored track
-alpha edit 1 --kind planned   # correct a guess (also --elevation-source)
+alpha show 3 [--json]         # analysis of a stored track, with time and m/h per climb
 alpha delete 2                # shows what would be deleted; add --yes to delete
 ```
 
@@ -108,6 +120,21 @@ A data-export ZIP is read in place, without unpacking it: its GPX files
 TCX files are counted but not read (export those activities as GPX). Your
 account is never contacted: you download the archive yourself.
 
+### Keep your data tidy
+
+``` bash
+alpha check                   # what to fix (guessed kinds, duplicates, missing data), not noted yet
+alpha edit 1 --kind planned   # correct a guess (also --elevation-source)
+alpha edit 2 --effort hard    # your judgement; personal speeds use normal efforts
+alpha edit 2 --conditions wet,mud --equipment poles   # your notes ("none" clears)
+alpha edit 3 4 5 --effort normal --add-conditions mud # the same for several activities
+alpha backup --all            # database and original GPX files of every profile
+```
+
+On the page, the list's **Edit** mode does the same for many activities
+at once (tick rows, choose effort and notes), its filter "not noted yet"
+finds what is missing, and **Check data** lists what to fix.
+
 Analysis options (`--profile-bin-m`, `--ascent-threshold-m`,
 `--moving-min-speed-m-s`, …) change the assumptions. Every result states
 the algorithm version and a hash of the options used, and results are
@@ -116,21 +143,51 @@ comparable only when both match.
 ### Compare a plan with what you did
 
 ``` bash
+alpha suggest-plan 3             # which stored plan activity 3 seems to have followed
 alpha edit 3 --planned-track 1   # activity 3 followed plan 1
 alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs
 ```
+
+When one of the two is a planned route and the other an activity, the
+comparison also shows the recorded moving time beside the plan's
+estimate (DIN 33466 standard and, once fitted, your personal speeds).
+
+``` bash
+alpha alternatives 1 2 5         # two to four routes side by side: size, steepness, time, path types
+```
+
+Alternatives are not ranked: which route suits the day is your decision.
+On the page: Compare → "Several routes side by side".
 
 ### Estimate durations
 
 ``` bash
 alpha scenarios 1 --break-min 30                                 # DIN 33466 standard hiker
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
-alpha edit 2 --effort hard        # your judgement; personal speeds use normal efforts
-alpha edit 2 --conditions wet,mud --equipment poles   # your notes ("none" clears)
 alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 ```
+
+Every estimate ends with a **timeline**: the moving time from the start to
+the top of each climb, the bottom of each descent, the highest point, and
+the end, for the faster, baseline, and slower scenario (breaks not
+included). It is an estimate, not a schedule.
+
+A planned route's header on the page links to a **printable sheet**
+(`#/sheet/ID`): profile, climb sections, path types, estimated times, the
+timeline, and space for your notes on one page. Print it, or save it as a
+PDF from the browser's print dialog.
+
+``` bash
+alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …
+alpha export-plan 1 --out plan_times.gpx --personal   # the same with your fitted speeds
+```
+
+The exported GPX has the planned route and a waypoint at each timeline
+point, named with the estimated moving time, for a watch or a phone app.
+It contains the route's coordinates, like the original file. On the
+page: the Scenarios tab of a planned route, or its printable sheet.
 
 `alpha baseline` fits:
 -   one speed factor once you have 5 different routes;
@@ -253,9 +310,8 @@ A model answer is shown only if:
 Otherwise you get the template text and the reason. `--language` is
 English or German, the languages the checks understand.
 
-On an RTX 3050 an explanation takes about 15–30 s. If Ollama's GPU
-backend fails, ALPHA retries on the CPU (slower) and says so; updating
-the graphics driver usually fixes this.
+On an RTX 3050 an explanation takes about 15–30 s; the first one also
+loads the model.
 
 `python scripts/eval_explain.py --templates --attacks` measures the
 checker against a catalogue of adversarial answers on your reports.
@@ -270,22 +326,27 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 ```
 
 The page can:
--   import files (button or drag and drop), list and edit tracks (one by
-    one, or kind and effort for many in the list's Edit mode), and link a
-    hike to its plan;
--   draw the elevation and gradient profile, and the track on a map (the
-    two follow each other's pointer);
--   compare two tracks;
--   estimate durations with standard or personal speeds;
--   show the terrain-model check, adding terrain data after a
-    confirmation;
--   explain results, including a comparison;
--   show your progress: speed factor by date, months, repeated routes,
-    and personal bests.
+-   import files (button or drag and drop; a ZIP gets the command to use),
+    with a summary naming new tracks and likely duplicates;
+-   list, edit, and delete tracks; note effort, conditions, and
+    equipment, one by one or for many at once; suggest the plan an
+    activity followed;
+-   draw the elevation and gradient profile, the climbs with their time,
+    and the track on a map (the two follow each other's pointer);
+-   compare two tracks, and a plan with the activity that followed it;
+-   estimate durations with standard or personal speeds, with a timeline;
+-   put two to four routes side by side, print a plan sheet, and download
+    a plan as GPX with its estimated times;
+-   show the terrain-model check, the path types, and archived weather,
+    each fetched only after a confirmation;
+-   explain results, optionally reworded by the local model;
+-   show your progress, your personal speeds with "what would help", and
+    a data check.
 
 The page is in English or German (switch in the header, or `?lang=de` in
-the address). ALPHA's own notes and warnings stay English; explanations
-are reworded in German by the local model.
+the address). ALPHA's own explanations are written in English; "Reword
+with local model" gives them in German, checked against the same
+numbers.
 
 It loads nothing from the internet: the map library and fonts are part
 of ALPHA (`scripts/vendor_map_assets.py` recreates them from pinned

@@ -6,6 +6,28 @@ with each release.
 
 ## Unreleased
 
+-   **Plan as GPX with times (14.5):** `alpha export-plan ID --out FILE`
+    and the page's download links (Scenarios tab, printable sheet) write
+    a planned route with a waypoint at each timeline point, named with
+    the estimated moving time ("Top of climb 1, about 2:25 h"), DIN or
+    personal speeds. The file contains the route's coordinates; ADR-031
+    extends ADR-022 for this export only.
+-   **Printable plan sheet (14.4):** a planned route's header links to a
+    sheet with the profile, climb sections, path types, estimated moving
+    times (DIN and personal, with ranges), the timeline, and space for
+    notes, on one printed page (print styles; save as PDF from the
+    browser). No new report: the page combines existing endpoints.
+-   **Routes side by side (14.3):** `alpha alternatives 1 2 5` and the
+    page's "Routes side by side" put two to four routes in one table
+    (size, steepness, climbs, estimated time, path types), not ranked
+    (report format `30`).
+-   **Plan against activity (14.2):** comparing a planned route with an
+    activity shows the recorded moving time beside the plan's estimate
+    (DIN and personal speeds, with ranges), in Compare and `alpha compare`
+    (report format `29`).
+-   **Timeline (14.1):** every estimate shows the moving time from the
+    start to the top of each climb, the bottom of each descent, the
+    highest point, and the end, per scenario (report format `28`).
 -   **From the second UX review (13.7):** delete a GPX file from the
     track header (showing its tracks first); likely duplicates named in
     "What would help"; time and m/h per climb section (report format

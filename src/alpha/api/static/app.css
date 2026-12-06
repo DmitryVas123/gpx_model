@@ -146,7 +146,7 @@ svg text { fill: var(--muted); font-size: 11px; }
 ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .scroll { overflow-x: auto; }
 label { color: var(--muted); font-size: 13px; }
-label input[type="number"] { width: 80px; margin-left: 4px; }
+label input[type="number"] { width: 92px; margin-left: 4px; }
 .map { height: 420px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .explain { margin-top: 12px; }
 .synthetic-banner { margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--warn);
@@ -250,3 +250,40 @@ button.danger { color: var(--warn); border-color: var(--warn); }
 .list-tools select { flex: 1; width: auto; }
 .bulk-choices { display: grid; gap: 6px; }
 .bulk-choices[hidden] { display: none; }
+
+/* routes side by side (Phase 14.3) */
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin: 8px 0; }
+.picks .pick { font-size: 13px; }
+
+/* --- printable plan sheet (Phase 14.4) ------------------------------------------------ */
+.sheet-tools { margin-bottom: 12px; }
+.sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
+.sheet .metrics { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.sheet-notes { min-height: 90px; border: 1px solid var(--line); border-radius: 6px;
+               background: repeating-linear-gradient(transparent 0 27px, var(--line) 27px 28px); }
+@media print {
+  :root, :root[data-theme="dark"], :root:not([data-theme="light"]) {
+    --bg: #fff; --panel: #fff; --text: #000; --muted: #444; --line: #bbb; --accent: #2b5c8f;
+    --area: rgba(43, 92, 143, 0.14); --est: #6b3fa0; --obs: #1f7a4d; --warn: #9a5b00;
+    --g0: #e8eef5; --g1: #b9cde3; --g2: #f2c46d; --g3: #e48a3c; --g4: #c0392b; --g5: #7d1d12;
+    color-scheme: light;
+  }
+  @page { margin: 12mm; }
+  body { display: block; height: auto; font-size: 11px; }
+  main, main.fill { overflow: visible; }
+  .topbar, .statusbar, .intro, .no-print { display: none !important; }
+  .page { max-width: none; padding: 0; }
+  .sheet { border: none; padding: 0; }
+  .synthetic-banner { font-size: 10px; padding: 3px 8px; margin: 0 0 6px; }
+  .sheet h2 { margin-bottom: 2px; }
+  .sheet h3 { margin: 8px 0 3px; }
+  .sheet p { margin: 4px 0; }
+  .sheet .metrics { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .sheet .metric { padding: 3px 8px; }
+  .sheet .metric .value { font-size: 14px; }
+  .sheet .metric .label, .sheet .legend { font-size: 10px; }
+  .sheet-notes { min-height: 56px; break-inside: avoid; }
+  .sheet tr, .sheet .metric, .sheet svg { break-inside: avoid; }
+  .sheet svg.profile { max-height: 170px; }
+  th, td { padding: 2px 6px; }
+}
