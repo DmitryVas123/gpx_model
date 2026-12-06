@@ -1466,6 +1466,34 @@ def plan_against_activity(p: PlanAgainstActivity | None, out: TextIO) -> None:
         "difference is what happened, not a judgement.",
         file=out,
     )
+    if not p.points:
+        return
+    print(file=out)
+    print(
+        "  Per point (moving time from the start; recorded where the activity "
+        "passed the point):",
+        file=out,
+    )
+    names = "  ".join(
+        f"{'DIN' if e.source == 'preset' else 'your speeds':>14}" for e in p.estimates
+    )
+    print(
+        f"    {'km':>5}  {'point':<10}  {names}  {'recorded':>9}  {'elapsed':>9}",
+        file=out,
+    )
+    for x in p.points:
+        est = "  ".join(f"{hm(v):>14}" for v in x.estimated_s)
+        if x.recorded_moving_s is None and x.offset_m is None:
+            rec = f"{'not passed':>9}  {'':>9}"
+        else:
+            rec = f"{hm(x.recorded_moving_s):>9}  {hm(x.recorded_elapsed_s):>9}"
+        print(f"    {x.distance_m / 1000:>5.1f}  {x.kind:<10}  {est}  {rec}", file=out)
+    if not p.start_passed:
+        print(
+            "  The activity did not pass the plan's start: recorded times count "
+            "from the activity's own start.",
+            file=out,
+        )
 
 
 def alternatives(v: Alternatives, out: TextIO) -> None:

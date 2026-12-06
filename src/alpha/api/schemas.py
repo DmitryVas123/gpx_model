@@ -367,12 +367,23 @@ class PlanEstimate(Strict):
     range_s: list[float] = Field(description="faster, slower scenario")
 
 
+class PlanPoint(Strict):
+    kind: str
+    distance_m: int
+    estimated_s: list[int]  # baseline, aligned with estimates
+    recorded: PlanRecorded
+    offset_m: float | None
+
+
 class PlanAgainstActivity(Strict):
     plan_id: int
     activity_id: int
     recorded: PlanRecorded
     estimates: list[PlanEstimate]
     note: str
+    start_passed: bool
+    points: list[PlanPoint]
+    points_note: str
 
 
 # --- scenarios ---------------------------------------------------------------------

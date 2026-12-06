@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from alpha.domain.geodesy import filtered_step_distances_m, within_segment
-from alpha.domain.timing import TimeMetrics, time_metrics, windowed_speed_m_s
+from alpha.domain.timing import (
+    TimeMetrics,
+    cumulative_moving_s,
+    time_metrics,
+    windowed_speed_m_s,
+)
 from alpha.domain.track import Track
 from tests.helpers import DEG_PER_METRE, LAT0, line_track, make_track
 
@@ -170,3 +175,17 @@ def test_faster_threshold_never_increases_moving_time() -> None:
         for v in (0.1, 0.3, 0.5, 0.7)
     ]
     assert moving == sorted(moving, reverse=True)
+
+
+def test_cumulative_moving_time_ends_at_the_moving_time() -> None:
+    track = walk_with_pause(120)
+    m = metrics(track)
+    cum = cumulative_moving_s(track, GAP_S, WINDOW_S, MIN_SPEED)
+    assert m is not None and cum is not None
+    assert len(cum) == track.point_count and cum[0] == 0.0
+    assert cum[-1] == pytest.approx(m.moving_time_s)
+    assert np.all(np.diff(cum) >= 0)  # standing still adds nothing
+
+
+def test_cumulative_moving_time_unknown_without_times() -> None:
+    assert cumulative_moving_s(line_track(10, 100), GAP_S, WINDOW_S, MIN_SPEED) is None

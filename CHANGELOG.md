@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **Plan against activity per point (15.6):** comparing a plan with an
+    activity (`alpha compare`, Compare on the page) now shows, at each
+    point of the plan's timeline (tops, bottoms, turnaround, end), the
+    estimated moving time beside the recorded moving and elapsed time to
+    where the activity passed it, or "not passed" (report format `34`,
+    ADR-035).
 -   **Daylight (15.5):** with a start time or a date (`alpha scenarios ID
     --start 10:00 --date 2026-12-20`, "Date" on the Scenarios tab and the
     sheet), civil dawn, sunrise, sunset, and civil dusk at the route's

@@ -10,6 +10,7 @@ import { gradientPairs, metricPairs, profileOverlay } from "./infographics.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 import { renderPathComparison } from "./paths.js";
+import { TIMELINE_KINDS } from "./scenarios.js";
 
 const METRIC_LABELS = {
   distance_m: ["Distance", km], distance_3d_m: ["Distance 3D", km], ascent_m: ["Ascent", metres],
@@ -134,6 +135,39 @@ function summary(c, a) {
         e.source === "fitted" ? t("Estimated, your speeds") : t("Estimated, DIN 33466 standard"),
         `${hm(e.moving_s)} (${hm(e.range_s[0])}–${hm(e.range_s[1])})`))),
     el("p", { class: "muted" }, noteText(p.note), " ",
-      el("a", { href: `#/track/${p.plan_id}/scenarios` }, t("Timeline of the plan"))));
+      el("a", { href: `#/track/${p.plan_id}/scenarios` }, t("Timeline of the plan"))),
+    ...planPoints(p));
   return el("div", {}, box, plan);
+}
+
+// Recorded minus estimated, in minutes ("+10 min", "−5 min").
+function minutesDiff(s) {
+  const min = Math.round(s / 60);
+  return t("{sign}{min} min", { sign: min > 0 ? "+" : min < 0 ? "−" : "±", min: Math.abs(min) });
+}
+
+// Phase 15.6: the plan's timeline points where the activity passed them, folded
+// away so the comparison stays short.
+function planPoints(p) {
+  if (!p.points?.length) return [];
+  const head = [[t("km"), true], [t("Point")],
+    ...p.estimates.map((e) => [e.source === "fitted" ? t("Your speeds") : t("DIN 33466 standard"), true]),
+    [t("Recorded moving time"), true], [t("Recorded elapsed time"), true]];
+  const rows = p.points.map((x) => {
+    const rec = x.recorded.moving_time_s;
+    const passed = x.offset_m != null;
+    return el("tr", { class: passed ? null : "muted" },
+      el("td", { class: "num" }, num(x.distance_m / 1000, 1)),
+      el("td", {}, t(TIMELINE_KINDS[x.kind] || x.kind)),
+      ...x.estimated_s.map((v) => el("td", { class: "num" }, hm(v),
+        rec == null || x.kind === "start" ? null : el("span", { class: "muted" }, ` (${minutesDiff(rec - v)})`))),
+      passed ? el("td", { class: "num" }, hm(rec)) : el("td", { class: "num" }, t("not passed")),
+      el("td", { class: "num" }, passed ? hm(x.recorded.elapsed_time_s) : ""));
+  });
+  const notes = [t("Moving time from the start of the plan to each point: estimated (in brackets: recorded "
+    + "minus estimated) and recorded where the activity passed the point. Elapsed time includes stops.")];
+  if (!p.start_passed) notes.push(t("The activity did not pass the plan's start: recorded times count from "
+    + "the activity's own start."));
+  return [el("details", {}, el("summary", {}, t("Per point of the plan's timeline")),
+    table(head, rows.filter((r) => r != null)), el("p", { class: "muted" }, notes.join(" ")))];
 }

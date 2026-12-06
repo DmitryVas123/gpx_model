@@ -37,15 +37,10 @@ def time_metrics(
     normally the jitter-filtered distance; it is only used to report
     ``distance_while_stopped_m``.
     """
-    if not track.has_timestamps or track.point_count < 2:
+    steps = _steps(track, gap_threshold_s, window_s, min_speed_m_s)
+    if steps is None:
         return None
-    dt = np.diff(track.time_utc_s)
-    if np.any(dt < 0):
-        return None
-
-    gap = ~within_segment(track) | (dt > gap_threshold_s)
-    speed = windowed_speed_m_s(track, gap, window_s)
-    moving = ~gap & (speed[:-1] > min_speed_m_s)
+    dt, gap, moving = steps
     stopped = ~gap & ~moving
 
     return TimeMetrics(
@@ -104,3 +99,31 @@ def _count_runs(mask: BoolArray, dt: FloatArray, min_duration_s: float) -> int:
             duration = 0.0
     count += duration >= min_duration_s and duration > 0
     return count
+
+
+def cumulative_moving_s(
+    track: Track, gap_threshold_s: float, window_s: float, min_speed_m_s: float
+) -> FloatArray | None:
+    """Moving time from the first point to each point (length n), by the same
+    rule as ``time_metrics`` (its last value equals ``moving_time_s``).
+    ``None`` when time is unknown, as there (Phase 15.6)."""
+    steps = _steps(track, gap_threshold_s, window_s, min_speed_m_s)
+    if steps is None:
+        return None
+    dt, _, moving = steps
+    return np.concatenate([[0.0], np.cumsum(np.where(moving, dt, 0.0))])
+
+
+def _steps(
+    track: Track, gap_threshold_s: float, window_s: float, min_speed_m_s: float
+) -> tuple[FloatArray, BoolArray, BoolArray] | None:
+    """Per step (length n-1): duration, recording gap, moving. ``None`` unless
+    every point has a timestamp and time never runs backwards."""
+    if not track.has_timestamps or track.point_count < 2:
+        return None
+    dt = np.diff(track.time_utc_s)
+    if np.any(dt < 0):
+        return None
+    gap = ~within_segment(track) | (dt > gap_threshold_s)
+    speed = windowed_speed_m_s(track, gap, window_s)
+    return dt, gap, ~gap & (speed[:-1] > min_speed_m_s)

@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"33"`).
+(currently `"34"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -593,6 +593,8 @@ Format history:
     scenario timeline (null without a start time; §7.2, ADR-033).
 -   33 added `daylight` to scenario reports and `points[].light` to the
     timeline (null without a start time or a date; §7.2, ADR-034).
+-   34 added `points`, `start_passed`, and `points_note` to
+    `plan_against_activity` in comparison reports (ADR-035).
 
 The report itself contains:
 
@@ -817,6 +819,17 @@ comparison report carries `plan_against_activity`: `plan_id`,
 faster/slower range with the DIN 33466 standard and, when a personal model
 is fitted, with the personal speeds (`source` `preset` or `fitted`). No
 breaks; null for two activities or two plans, or without elevation.
+Per timeline point (Phase 15.6, ADR-035), `points[]`: `kind`,
+`distance_m` along the plan, `estimated_s[]` (baseline moving time from the
+start, one per estimate, in the order of `estimates`), `recorded` (moving
+and elapsed time from where the activity passed the plan's start to where
+it passed the point; null if not passed or without times), and `offset_m`
+(straight line from the plan point to the activity's nearest point of the
+pass; null: not passed). The points are found in order within
+`OverlapParams.point_distance_m` (100 m), each at least
+`min_along_share` (0.5) of the plan's distance from the previous one along
+the activity, less 100 m. `start_passed` false: recorded times count from
+the activity's start. Empty without timestamps.
 
 **Alternatives side by side** (Phase 14.3, `application.alternatives`): two
 to four tracks in the order given, each with distance, ascent, descent,

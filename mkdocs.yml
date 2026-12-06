@@ -99,4 +99,5 @@ nav:
       - adr/032-way-back-of-a-plan.md
       - adr/033-clock-times-from-a-start-time.md
       - adr/034-daylight-at-the-start.md
+      - adr/035-plan-points-on-an-activity.md
   - For AI assistants: ai-assistants.md

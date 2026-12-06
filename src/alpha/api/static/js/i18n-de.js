@@ -546,6 +546,13 @@ export default {
   "Space for your own notes": "Platz für eigene Notizen",
   "The browser's print dialog can save the sheet as a PDF.": "Der Druckdialog des Browsers kann das Blatt als PDF speichern.",
   "Your speeds": "Deine Geschwindigkeiten",
+  "Recorded moving time": "Aufgezeichnete Gehzeit",
+  "Recorded elapsed time": "Aufgezeichnete Gesamtzeit",
+  "not passed": "nicht passiert",
+  "{sign}{min} min": "{sign}{min} min",
+  "Per point of the plan's timeline": "Je Punkt des Zeitverlaufs",
+  "Moving time from the start of the plan to each point: estimated (in brackets: recorded minus estimated) and recorded where the activity passed the point. Elapsed time includes stops.": "Gehzeit vom Start des Plans bis zu jedem Punkt: geschätzt (in Klammern: aufgezeichnet minus geschätzt) und aufgezeichnet dort, wo die Aktivität den Punkt passierte. Die Gesamtzeit enthält Stopps.",
+  "The activity did not pass the plan's start: recorded times count from the activity's own start.": "Die Aktivität passierte den Start des Plans nicht: Die aufgezeichneten Zeiten zählen ab dem Start der Aktivität.",
   "Your notes": "Deine Notizen",
   "printed {date}": "gedruckt am {date}",
   // Phase 14.5: GPX with times

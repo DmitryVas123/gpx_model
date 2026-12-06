@@ -4,7 +4,7 @@ shares are known."""
 import numpy as np
 import pytest
 
-from alpha.domain.overlap import OverlapParams, overlap
+from alpha.domain.overlap import OverlapParams, first_passes, overlap
 from alpha.domain.track import Track
 from tests.helpers import DEG_PER_METRE, LAT0, LON0, make_track
 
@@ -67,3 +67,36 @@ def test_params_are_checked() -> None:
         OverlapParams(max_distance_m=0)
     with pytest.raises(ValueError):
         OverlapParams(min_share=0)
+
+
+def place(north: float, east: float = 0.0) -> tuple[float, float]:
+    return (LAT0 + north * DEG_PER_METRE, LON0 + east * EAST)
+
+
+def test_out_and_back_passes_the_start_and_the_end_apart() -> None:
+    # 1 km north and back (point every 10 m): start and end are the same place.
+    walked = track(np.concatenate([line(0, 1000), line(0, 990)[::-1]]))
+    places = (place(0), place(1000), place(0))
+    start, top, end = first_passes(walked, places, 100, (0.0, 500.0, 500.0))
+    assert start is not None and start.index == 0
+    assert top is not None and top.index == 100 and top.offset_m == pytest.approx(0)
+    assert end is not None and end.index == walked.point_count - 1
+    # With no point between them, only the distance along the activity keeps
+    # the end from being found at the start.
+    assert first_passes(walked, (place(0), place(0)), 100)[1] == start
+    _, end_again = first_passes(walked, (place(0), place(0)), 100, (0.0, 1000.0))
+    assert end_again == end
+
+
+def test_a_place_not_passed_gives_none_and_the_search_goes_on() -> None:
+    walked = track(line(0, 1000))
+    places = (place(0), place(500, east=300), place(1000))
+    start, off, end = first_passes(walked, places, 100)
+    assert start is not None and off is None
+    assert end is not None and end.index == 100
+
+
+def test_the_nearest_point_of_the_pass_is_taken() -> None:
+    walked = track(line(0, 1000), east=30)  # 30 m beside the plan's line
+    (p,) = first_passes(walked, (place(500),), 100)
+    assert p is not None and p.index == 50 and p.offset_m == pytest.approx(30, abs=0.5)

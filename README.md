@@ -149,12 +149,16 @@ comparable only when both match.
 ``` bash
 alpha suggest-plan 3             # which stored plan activity 3 seems to have followed
 alpha edit 3 --planned-track 1   # activity 3 followed plan 1
-alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs
+alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs;
+                                 # a plan and an activity: times per point of the plan
 ```
 
 When one of the two is a planned route and the other an activity, the
 comparison also shows the recorded moving time beside the plan's
 estimate (DIN 33466 standard and, once fitted, your personal speeds).
+At each point of the plan's timeline (tops, bottoms, turnaround, end) it
+shows the estimated moving time beside the recorded time to where the
+activity passed that point, or "not passed".
 
 ``` bash
 alpha alternatives 1 2 5         # two to four routes side by side: size, steepness, time, path types

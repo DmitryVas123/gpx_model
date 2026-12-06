@@ -5,6 +5,7 @@ given the analysis, the method, and the assumptions (ADR-005).
 """
 
 import dataclasses
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -19,9 +20,12 @@ from alpha.application.tracks import (
     analysis_for,
     dem_profile_for,
     require_track,
+    route_track,
     timeline_marks,
 )
 from alpha.domain.analysis import Analysis, AnalysisParams
+from alpha.domain.geometry import positions_at
+from alpha.domain.overlap import OverlapParams, first_passes
 from alpha.domain.scenarios import (
     DEFAULT_SPEED_MULTIPLIERS,
     DIN_33466_STANDARD,
@@ -31,7 +35,8 @@ from alpha.domain.scenarios import (
     run_scenarios,
     scenario_inputs,
 )
-from alpha.domain.track import TrackKind
+from alpha.domain.timing import cumulative_moving_s
+from alpha.domain.track import FloatArray, Track, TrackKind
 from alpha.modelling import BaselineParams, extrapolation
 from alpha.persistence import DemProfileRecord, TrackRecord
 
@@ -212,6 +217,20 @@ class PlanTime:
 
 
 @dataclass(frozen=True)
+class PlanPointTime:
+    """A timeline point of the plan, found on the activity (Phase 15.6).
+    Times are from the plan's start point; recorded ones from where the
+    activity passed it (or from the activity's start if it did not)."""
+
+    kind: str  # as TimelinePoint.kind
+    distance_m: float  # along the plan's profile
+    estimated_s: tuple[float, ...]  # baseline moving time, one per estimate
+    recorded_moving_s: float | None  # None: not passed, or no times
+    recorded_elapsed_s: float | None
+    offset_m: float | None  # straight line from the plan point to the pass
+
+
+@dataclass(frozen=True)
 class PlanAgainstActivity:
     """When a planned route is compared with an activity: the plan's
     estimated moving time next to the activity's recorded one."""
@@ -221,6 +240,8 @@ class PlanAgainstActivity:
     recorded_moving_s: float | None
     recorded_elapsed_s: float | None
     estimates: tuple[PlanTime, ...]  # DIN standard, then personal if fitted
+    points: tuple[PlanPointTime, ...] = ()  # Phase 15.6; empty without times
+    start_passed: bool = True  # the activity passed the plan's start point
 
 
 def plan_against_activity(
@@ -244,26 +265,99 @@ def plan_against_activity(
         plan_id, activity_id = plans[0], acts[0]
         _, plan_analysis = analysis_for(repo, plan_id, p)
         _, act_analysis = analysis_for(repo, activity_id, p)
+        marks = timeline_marks(repo, records[plan_id], p)
+        plan_track = route_track(repo, plan_id)
+        act_track = repo.load_track(activity_id)
     if plan_analysis.summary.ascent_m is None:
         return None  # no usable elevation: no estimate
-    estimates = [
-        plan_time(plan_analysis, DIN_33466_STANDARD, DEFAULT_SPEED_MULTIPLIERS)
-    ]
+    runs = [(DIN_33466_STANDARD, DEFAULT_SPEED_MULTIPLIERS)]
     try:
         personal = personal_assumptions(personal_baseline(ws, p, baseline_params))
     except BaselineNotFittedError:
         personal = None
     if personal is not None:
-        estimates.append(
-            plan_time(plan_analysis, personal.assumptions, personal.range_multipliers)
-        )
+        runs.append((personal.assumptions, personal.range_multipliers))
+    results = [
+        run_scenarios(plan_analysis, a, k, timeline_marks=marks) for a, k in runs
+    ]
     s = act_analysis.summary
+    points, start_passed = _points_on_activity(results, plan_track, act_track, p)
     return PlanAgainstActivity(
         plan_id,
         activity_id,
         s.moving_time_s,
         s.elapsed_time_s,
-        tuple(estimates),
+        tuple(_plan_time(r) for r in results),
+        points,
+        start_passed,
+    )
+
+
+def _baseline_index(result: ScenarioResult) -> int:
+    labels = [x.label for x in result.scenarios]
+    return labels.index("baseline") if "baseline" in labels else 0
+
+
+def _points_on_activity(
+    results: list[ScenarioResult],
+    plan_track: Track,
+    act_track: Track,
+    p: AnalysisParams,
+    overlap: OverlapParams | None = None,
+) -> tuple[tuple[PlanPointTime, ...], bool]:
+    """The plan's timeline points where the activity passed them, in order."""
+    timeline = results[0].timeline
+    moving = cumulative_moving_s(
+        act_track, p.quality.gap_threshold_s, p.moving_window_s, p.moving_min_speed_m_s
+    )
+    if not timeline or moving is None:
+        return (), True
+    places = positions_at(
+        plan_track, tuple(pt.distance_m for pt in timeline), p.distance_min_step_m
+    )
+    o = overlap or OverlapParams()
+    distances = [pt.distance_m for pt in timeline]
+    passes = first_passes(
+        act_track,
+        tuple((x.lat_deg, x.lon_deg) for x in places),
+        o.point_distance_m,
+        tuple(
+            o.min_along_share * (d - prev)
+            for prev, d in zip([0.0, *distances], distances, strict=False)
+        ),
+    )
+    start = passes[0].index if passes[0] is not None else 0
+    times = act_track.time_utc_s
+    out = []
+    for i, pt in enumerate(timeline):
+        passed = passes[i]
+        j = passed.index if passed is not None and passed.index >= start else None
+        out.append(
+            PlanPointTime(
+                pt.kind,
+                pt.distance_m,
+                tuple(r.timeline[i].moving_s[_baseline_index(r)] for r in results),
+                None if j is None else float(moving[j] - moving[start]),
+                None if j is None else _elapsed(times, start, j),
+                None if passed is None else passed.offset_m,
+            )
+        )
+    return tuple(out), passes[0] is not None
+
+
+def _elapsed(times: FloatArray, start: int, j: int) -> float | None:
+    seconds = float(times[j] - times[start])
+    return seconds if math.isfinite(seconds) else None
+
+
+def _plan_time(result: ScenarioResult) -> PlanTime:
+    a = result.assumptions
+    by_label = {x.label: x.breakdown.moving_s for x in result.scenarios}
+    return PlanTime(
+        str(a.source),
+        a.label or str(a.source),
+        by_label["baseline"],
+        (by_label["faster"], by_label["slower"]),
     )
 
 

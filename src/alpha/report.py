@@ -69,7 +69,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "33"
+REPORT_FORMAT_VERSION = "34"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -366,6 +366,22 @@ def _plan_report(p: PlanAgainstActivity | None) -> dict[str, Any] | None:
             for e in p.estimates
         ],
         "note": PLAN_NOTE,
+        "start_passed": p.start_passed,
+        "points": [
+            {
+                "kind": x.kind,
+                "distance_m": round(x.distance_m),
+                "estimated_s": [round(v) for v in x.estimated_s],
+                "recorded": {
+                    "provenance": "observed",
+                    "moving_time_s": _round(x.recorded_moving_s, 0),
+                    "elapsed_time_s": _round(x.recorded_elapsed_s, 0),
+                },
+                "offset_m": _round(x.offset_m, 0),
+            }
+            for x in p.points
+        ],
+        "points_note": PLAN_POINTS_NOTE if p.start_passed else PLAN_POINTS_NOTE_OFF,
     }
 
 
@@ -373,6 +389,19 @@ PLAN_NOTE = (
     "Estimated moving time of the plan (no breaks) next to the recorded moving "
     "time. The activity may have taken a different line or conditions than "
     "planned; the difference is what happened, not a judgement."
+)
+
+PLAN_POINTS_NOTE = (
+    "Per timeline point: the estimated moving time from the plan's start "
+    "(baseline, per estimate) and the recorded moving and elapsed time from "
+    "where the activity passed the start to where it passed the point (its "
+    "nearest point, the offset in metres). Points the activity did not pass "
+    "have no recorded time."
+)
+PLAN_POINTS_NOTE_OFF = (
+    PLAN_POINTS_NOTE
+    + " The activity did not pass the plan's start: its recorded times count "
+    "from the activity's own start."
 )
 
 

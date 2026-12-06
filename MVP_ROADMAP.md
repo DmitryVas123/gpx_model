@@ -762,6 +762,14 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     neutral tag "after sunset". The start point stays in the backend; only
     times leave it. Sea-level horizon: mountains can hide the sun earlier,
     and the page says so. Never a verdict such as "too late".
+-   **15.6 built (2026-12-06, ADR-035):** `first_passes` finds the plan's
+    timeline points in order along the activity (100 m, and half the
+    plan's distance between points along the activity, so a loop's start
+    and end stay apart); `plan_against_activity.points` (report format
+    34) with the estimated moving time per estimate and the recorded
+    moving and elapsed time; a folded table "Per point of the plan's
+    timeline" in Compare with "recorded minus estimated" per point, and a
+    per-point table in `alpha compare`.
 -   **15.6 Plan against activity, per section (plan):** in Compare, the
     plan's timeline points (tops, bottoms, turnaround, end) are found in
     order along the activity (within a distance limit, so the start and

@@ -22,12 +22,26 @@ class OverlapParams:
     max_distance_m: float = 50.0  # GPS error plus planning on a map
     sample_spacing_m: float = 25.0
     min_share: float = 0.6  # both shares at least this: a suggestion
+    # A plan's timeline point counts as passed within this distance of an
+    # activity point (Phase 15.6): plan points sit on the drawn line, the
+    # recording a few metres off it, at its own point spacing.
+    point_distance_m: float = 100.0
+    # Between two passes the activity covers at least this share of the
+    # plan's distance between the points: the end of a round trip is not
+    # "passed" at the start (Phase 15.6).
+    min_along_share: float = 0.5
 
     def __post_init__(self) -> None:
-        if not (self.max_distance_m > 0 and self.sample_spacing_m > 0):
+        if not (
+            self.max_distance_m > 0
+            and self.sample_spacing_m > 0
+            and self.point_distance_m > 0
+        ):
             raise ValueError("distances must be > 0")
         if not 0 < self.min_share <= 1:
             raise ValueError("min_share must be in (0, 1]")
+        if not 0 <= self.min_along_share <= 1:
+            raise ValueError("min_along_share must be in [0, 1]")
 
 
 @dataclass(frozen=True)
@@ -117,3 +131,59 @@ def overlap(a: Track, b: Track, params: OverlapParams | None = None) -> Overlap:
     if float(np.hypot(*gap)) > p.max_distance_m:
         return Overlap(0.0, 0.0)
     return Overlap(_share(sa, sb, p.max_distance_m), _share(sb, sa, p.max_distance_m))
+
+
+@dataclass(frozen=True)
+class Passage:
+    index: int  # point of the track nearest to the place, on its first pass
+    offset_m: float  # straight-line distance between the two
+
+
+def first_passes(
+    track: Track,
+    places: tuple[tuple[float, float], ...],
+    max_distance_m: float,
+    min_along_m: tuple[float, ...] | None = None,
+) -> tuple[Passage | None, ...]:
+    """Where ``track`` passes each place (lat, lon), in order (Phase 15.6).
+
+    For each place, the search starts where the activity has covered
+    ``min_along_m[k]`` metres since the previous place's passage (0 if not
+    given, less ``max_distance_m``); the first run of points within
+    ``max_distance_m`` is the pass, and its nearest point is taken. So the
+    start and the end of a round trip, or a top passed twice, are told apart
+    by their order. Distance
+    along the activity is not counted across source-segment boundaries.
+    None: not passed (the search for the next place continues from the
+    last passage).
+    """
+    if track.point_count == 0:
+        return tuple(None for _ in places)
+    lat0 = float(np.mean(track.lat_deg))
+    lon0 = float(np.mean(track.lon_deg))
+    x, y = _xy(track, lat0, lon0)
+    step = np.hypot(np.diff(x), np.diff(y))
+    step[np.diff(track.source_segment) != 0] = 0.0
+    along = np.concatenate([[0.0], np.cumsum(step)])
+    scale = EARTH_RADIUS_M * np.cos(np.radians(lat0))
+    out: list[Passage | None] = []
+    last = 0
+    for k, (lat, lon) in enumerate(places):
+        # Less the pass radius: two points a few metres apart on the plan
+        # may be passed at the same activity point.
+        need = 0.0 if min_along_m is None else max(0.0, min_along_m[k] - max_distance_m)
+        start = int(np.searchsorted(along, along[last] + need))
+        px = scale * np.radians(lon - lon0)
+        py = EARTH_RADIUS_M * np.radians(lat - lat0)
+        d = np.hypot(x[start:] - px, y[start:] - py)
+        near = np.flatnonzero(d <= max_distance_m)
+        if near.size == 0:
+            out.append(None)
+            continue
+        first = int(near[0])
+        gaps = np.flatnonzero(d[first:] > max_distance_m)
+        end = first + int(gaps[0]) if gaps.size else len(d)
+        i = first + int(np.argmin(d[first:end]))
+        out.append(Passage(start + i, float(d[i])))
+        last = start + i
+    return tuple(out)
