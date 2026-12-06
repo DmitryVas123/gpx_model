@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from alpha.domain.analysis import Analysis, TrackSummary
+from alpha.domain.heights import HeightParams, HeightProfile, height_profile
 
 DEFAULT_SPEED_MULTIPLIERS: tuple[float, ...] = (1.2, 1.0, 0.8)
 
@@ -109,6 +110,9 @@ class ScenarioResult:
     scenarios: tuple[DurationScenario, ...]  # ordered as the multipliers given
     uncertainty_notes: tuple[str, ...]
     timeline: tuple[TimelinePoint, ...] = ()  # empty without a usable profile
+    # Height bands and climbing stretches, baseline scenario (Phase 15.7);
+    # None without a usable profile.
+    heights: HeightProfile | None = None
 
 
 class ScenarioInputError(ValueError):
@@ -178,6 +182,7 @@ def run_scenarios(
     method: str = "din33466",
     extra_notes: tuple[str, ...] = (),
     timeline_marks: tuple[tuple[float, str], ...] = (),
+    height_params: HeightParams | None = None,
 ) -> ScenarioResult:
     """Apply a registered method to an analysis, once per speed multiplier.
 
@@ -212,6 +217,13 @@ def run_scenarios(
         timeline=timeline(
             analysis, assumptions, speed_multipliers, spec.breakdown, timeline_marks
         ),
+        heights=heights(
+            analysis,
+            assumptions,
+            1.0 if 1.0 in speed_multipliers else speed_multipliers[0],
+            spec.breakdown,
+            height_params,
+        ),
     )
 
 
@@ -237,19 +249,10 @@ def timeline(
     """
     calc = breakdown or din33466_breakdown
     bins = analysis.profile
-    s = analysis.summary
-    if not bins or s.ascent_m is None or s.descent_m is None:
+    scaled = _scales(analysis)
+    if scaled is None:
         return ()
-    changes = [b.ele_change_m for b in bins]
-    if any(c is None for c in changes):
-        return ()
-    ups = [max(c, 0.0) for c in changes if c is not None]
-    downs = [max(-c, 0.0) for c in changes if c is not None]
-    total_d = bins[-1].end_distance_m
-    sum_up, sum_down = sum(ups), sum(downs)
-    scale_d = s.distance_m / total_d if total_d > 0 else 0.0
-    scale_up = s.ascent_m / sum_up if sum_up > 0 else 0.0
-    scale_down = s.descent_m / sum_down if sum_down > 0 else 0.0
+    ups, downs, (scale_d, scale_up, scale_down) = scaled
 
     # Points at bin ends: index -> kind (the first named wins).
     kinds: dict[int, str] = {}
@@ -282,6 +285,62 @@ def timeline(
         if i in kinds:
             points.append(point(b.end_distance_m, up, down, b.ele_end_m, kinds[i]))
     return tuple(points)
+
+
+def _scales(
+    analysis: Analysis,
+) -> tuple[list[float], list[float], tuple[float, float, float]] | None:
+    """Per bin ascent and descent, and the scales (distance, up, down) that
+    make the bins' totals equal the route's. None without complete
+    elevation."""
+    bins = analysis.profile
+    s = analysis.summary
+    if not bins or s.ascent_m is None or s.descent_m is None:
+        return None
+    changes = [b.ele_change_m for b in bins]
+    if any(c is None for c in changes):
+        return None
+    ups = [max(c, 0.0) for c in changes if c is not None]
+    downs = [max(-c, 0.0) for c in changes if c is not None]
+    total_d = bins[-1].end_distance_m
+    sum_up, sum_down = sum(ups), sum(downs)
+    return (
+        ups,
+        downs,
+        (
+            s.distance_m / total_d if total_d > 0 else 0.0,
+            s.ascent_m / sum_up if sum_up > 0 else 0.0,
+            s.descent_m / sum_down if sum_down > 0 else 0.0,
+        ),
+    )
+
+
+def heights(
+    analysis: Analysis,
+    assumptions: DinAssumptions,
+    speed_multiplier: float = 1.0,
+    breakdown: Callable[..., ScenarioBreakdown] | None = None,
+    params: HeightParams | None = None,
+) -> HeightProfile | None:
+    """Height bands and climbing stretches (Phase 15.7) with the method's
+    moving time up to each bin boundary, as in the timeline."""
+    calc = breakdown or din33466_breakdown
+    scaled = _scales(analysis)
+    if scaled is None:
+        return None
+    ups, downs, (scale_d, scale_up, scale_down) = scaled
+    moving = [0.0]
+    up = down = 0.0
+    for b, u, d in zip(analysis.profile, ups, downs, strict=True):
+        up += u
+        down += d
+        inputs = ScenarioInputs(
+            b.end_distance_m * scale_d, up * scale_up, down * scale_down
+        )
+        moving.append(calc(inputs, assumptions, speed_multiplier).moving_s)
+    return height_profile(
+        analysis.profile, scale_d, (scale_up, scale_down), moving, params
+    )
 
 
 def implied_speed_multiplier(

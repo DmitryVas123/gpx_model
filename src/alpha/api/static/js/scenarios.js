@@ -68,6 +68,33 @@ export function endLine(timeline, labels) {
     lo: clock(Math.min(...times)), hi: clock(Math.max(...times)) }));
 }
 
+// Phase 15.7: distance and estimated moving time per height band (highest
+// first), and the longest climbs without a real descent. Folded on the
+// Scenarios tab; open on the printed sheet.
+export function heightsBlock(h, folded, speeds = null) {
+  if (!h || !h.bands.length) return [];
+  const bands = table([[t("Height")], [t("Distance"), true], [t("Moving time"), true]],
+    h.bands.map((b) => el("tr", {},
+      el("td", {}, t("{from}–{to} m", { from: b.from_m, to: b.to_m })),
+      el("td", { class: "num" }, km(b.distance_m)),
+      el("td", { class: "num" }, hm(b.moving_s)))));
+  const climbs = h.stretches.length
+    ? el("ul", { class: "notes" }, ...h.stretches.map((x) => el("li", {},
+      t("km {from}–{to}: {low} to {high}, +{ascent} in about {time}", {
+        from: num(x.start_distance_m / 1000, 1), to: num(x.end_distance_m / 1000, 1),
+        low: metres(x.from_elevation_m), high: metres(x.to_elevation_m), ascent: metres(x.ascent_m),
+        time: hm(x.moving_s) }))))
+    : el("p", { class: "muted" }, t("No climb of {gain} m or more.", { gain: h.params.stretch_min_gain_m }));
+  const body = [el("div", { class: "scroll" }, bands),
+    el("h4", {}, t("Longest climbs without a real descent")), climbs,
+    el("p", { class: "muted" }, t("Estimated moving time without breaks (baseline scenario). A climb ends where the "
+      + "way descends more than {drop} m. Elevation only: nothing about weather, snow, or conditions up there.",
+    { drop: h.params.stretch_drop_m }) + (speeds ? " " + t("Speeds: {speeds}.", { speeds }) : ""))];
+  const title = t("Elevation along the way");
+  if (folded) return [el("details", {}, el("summary", {}, title), ...body)];
+  return [el("h3", {}, title + " ", el("span", { class: "tag estimated" }, t("estimated"))), ...body];
+}
+
 export function renderScenarios(box, id) {
   const out = el("div", { class: "scroll" });
   const input = (key, step, placeholder) => {
@@ -175,6 +202,7 @@ async function estimate(out, id) {
       el("p", { class: "muted" }, noteText(s.timeline.clock_note || s.timeline.note)));
     if (trackItem(id)?.record.kind.value === "planned") parts.push(gpxLink(id, personal));
   }
+  parts.push(...heightsBlock(s.heights, true));
   if (s.observed.length) {
     parts.push(el("h3", { class: "observed" }, t("Observed (recorded, not estimated)")));
     parts.push(el("ul", { class: "notes" }, ...s.observed.map((o) => el("li", { class: "observed" },

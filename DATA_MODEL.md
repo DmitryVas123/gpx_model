@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"34"`).
+(currently `"35"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -593,6 +593,7 @@ Format history:
     scenario timeline (null without a start time; §7.2, ADR-033).
 -   33 added `daylight` to scenario reports and `points[].light` to the
     timeline (null without a start time or a date; §7.2, ADR-034).
+-   35 added `heights` to scenario reports (§7.2, ADR-036).
 -   34 added `points`, `start_passed`, and `points_note` to
     `plan_against_activity` in comparison reports (ADR-035).
 
@@ -796,6 +797,22 @@ start + estimated duration. JSON: `timeline.start_time` (`HH:MM`),
 midnight of the start day, rounded to 60 s; above 86400 on the next day);
 all null without a start time. CLI `alpha scenarios ID --start HH:MM`; API
 `start=HH:MM` (422 when malformed).
+
+**Elevation along the way** (Phase 15.7, ADR-036,
+`alpha.domain.heights`): the scenario report's `heights` (provenance
+`estimated`; null without a complete elevation profile). `bands[]`, highest
+first, only those the route enters: `from_m`, `to_m` (edges at multiples
+of `band_m`, 500), `distance_m` (profile bins scaled to the route's
+distance), `moving_s` (baseline scenario, no breaks: the method's moving
+time up to each bin's end minus up to its start, as the timeline, so the
+bands add up to the scenario's moving time; a bin across an edge is split
+in proportion to its elevation change). `stretches[]`, in route order: the
+`stretch_count` (3) longest by estimated time of the stretches from a low
+point to a high point without a fall of more than `stretch_drop_m` (50 m)
+below the highest point so far and a net gain of at least
+`stretch_min_gain_m` (100 m): `start_distance_m`, `end_distance_m`,
+`from_elevation_m`, `to_elevation_m`, `ascent_m`, `descent_m` (the dips
+inside), `moving_s`. `params` and `note`.
 
 **Daylight** (Phase 15.5, ADR-034): `alpha.domain.daylight.daylight(day,
 lat, lon)` (NOAA approximation; sea-level horizon, zenith 90.833 degrees,

@@ -478,10 +478,48 @@ class Scenarios(Strict):
     daylight: "Daylight | None" = Field(
         description="with a start time or a date: at the route's start (15.5)"
     )
+    heights: "Heights | None" = Field(
+        description="height bands and climbing stretches (15.7); null without "
+        "a complete elevation profile"
+    )
     elevation_series: ElevationSeries
     personal: PersonalInfo | None = Field(
         description="what fitted personal speeds rest on (ADR-019)"
     )
+
+
+class HeightBand(Strict):
+    from_m: int
+    to_m: int
+    distance_m: int
+    moving_s: int
+
+
+class ClimbStretch(Strict):
+    start_distance_m: int
+    end_distance_m: int
+    from_elevation_m: float | None
+    to_elevation_m: float | None
+    ascent_m: int
+    descent_m: int
+    moving_s: int
+
+
+class HeightParams(Strict):
+    stretch_drop_m: float
+    stretch_min_gain_m: float
+    stretch_count: int
+
+
+class Heights(Strict):
+    """Phase 15.7 (ADR-036): bands highest first, stretches in route order."""
+
+    provenance: Literal["estimated"]
+    band_m: float
+    bands: list[HeightBand]
+    stretches: list[ClimbStretch]
+    params: HeightParams
+    note: str
 
 
 class Daylight(Strict):

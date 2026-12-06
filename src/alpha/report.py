@@ -32,6 +32,7 @@ from alpha.domain.climbs import ClimbSection, climb_elapsed_s
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.daylight import DaylightClock, light_at
 from alpha.domain.geometry import TrackGeometry
+from alpha.domain.heights import HeightProfile
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
@@ -69,7 +70,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "34"
+REPORT_FORMAT_VERSION = "35"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -505,8 +506,57 @@ def scenario_report(
             ],
         },
         "daylight": daylight_report(daylight),
+        "heights": heights_report(result.heights),
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
+    }
+
+
+HEIGHTS_NOTE = (
+    "Distance and estimated moving time (baseline scenario, no breaks) in "
+    "each height band, from the elevation profile; a stretch of the profile "
+    "that crosses a band edge is split in proportion. Climbing stretches: "
+    "from a low point to a high point without a descent of more than {drop} "
+    "m in between, the longest by estimated time. Elevation only: it says "
+    "nothing about weather, snow, or conditions at that height."
+)
+
+
+def heights_report(h: HeightProfile | None) -> dict[str, Any] | None:
+    """Phase 15.7: height bands and climbing stretches, estimated."""
+    if h is None:
+        return None
+    p = h.params
+    return {
+        "provenance": "estimated",
+        "band_m": p.band_m,
+        "bands": [
+            {
+                "from_m": round(b.from_m),
+                "to_m": round(b.to_m),
+                "distance_m": round(b.distance_m),
+                "moving_s": round(b.moving_s),
+            }
+            for b in h.bands
+        ],
+        "stretches": [
+            {
+                "start_distance_m": round(x.start_distance_m),
+                "end_distance_m": round(x.end_distance_m),
+                "from_elevation_m": _round(x.from_elevation_m, 0),
+                "to_elevation_m": _round(x.to_elevation_m, 0),
+                "ascent_m": round(x.ascent_m),
+                "descent_m": round(x.descent_m),
+                "moving_s": round(x.moving_s),
+            }
+            for x in h.stretches
+        ],
+        "params": {
+            "stretch_drop_m": p.stretch_drop_m,
+            "stretch_min_gain_m": p.stretch_min_gain_m,
+            "stretch_count": p.stretch_count,
+        },
+        "note": HEIGHTS_NOTE.format(drop=f"{p.stretch_drop_m:g}"),
     }
 
 

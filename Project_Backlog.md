@@ -31,7 +31,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **15.4 Start time:** estimated clock times and the end of the hike
 - [x] **15.5 Daylight on the plan:** sunrise and sunset for the plan's start point and a chosen date, shown next to the estimated end ("end about 16:20, sunset 16:45"). Can be also marked in timeline.
 - [x] **15.6 Plans against activities**: Plan against activity, per section.
-- [ ] **15.7 Elevation along the way for clothing and water planning**: The highest point, the time spent above, say, 2,000 m, and long stretches without much descent. This only uses existing data.
+- [x] **15.7 Elevation along the way for clothing and water planning**: The highest point, the time spent above, say, 2,000 m, and long stretches without much descent. This only uses existing data.
 - [ ] **15.8 UX-Session**: Test for planning section of site. Check for overloading of GUI. Then confirmation of end of phase 15 after fixes.
 
 ## High Priority

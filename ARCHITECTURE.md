@@ -96,6 +96,7 @@ gpx_model/
 │   │   ├── overlap.py             # how far two lines follow each other (13.3); plan points on an activity (15.6)
 │   │   ├── route.py               # a plan with its way back (ADR-032)
 │   │   ├── daylight.py            # sunrise, sunset, civil twilight (ADR-034)
+│   │   ├── heights.py             # height bands, climbing stretches (ADR-036)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)

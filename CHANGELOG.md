@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **Elevation along the way (15.7):** the Scenarios tab ("Elevation
+    along the way", folded), the printable sheet, and `alpha scenarios`
+    show the distance and estimated moving time in each 500 m height
+    band, and the longest climbs without a descent of more than 50 m
+    (report format `35`, ADR-036).
 -   **Plan against activity per point (15.6):** comparing a plan with an
     activity (`alpha compare`, Compare on the page) now shows, at each
     point of the plan's timeline (tops, bottoms, turnaround, end), the

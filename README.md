@@ -190,6 +190,11 @@ also shows civil dawn, sunrise, sunset, and civil dusk at the start, in
 this computer's time zone, and tags timeline points "after sunset" or
 "dark"; offline, for a sea-level horizon. Conditions are yours to check.
 
+**Elevation along the way** follows the timeline: the distance and
+estimated moving time in each 500 m height band (so "how long above
+2,000 m" is the sum of the bands above it), and the longest climbs without
+a descent of more than 50 m, with their ascent and estimated time.
+
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the
 timeline, and space for your notes on one page. Print it, or save it as a

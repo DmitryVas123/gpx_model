@@ -100,4 +100,5 @@ nav:
       - adr/033-clock-times-from-a-start-time.md
       - adr/034-daylight-at-the-start.md
       - adr/035-plan-points-on-an-activity.md
+      - adr/036-elevation-along-the-way.md
   - For AI assistants: ai-assistants.md

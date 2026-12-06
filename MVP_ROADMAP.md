@@ -777,6 +777,12 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     time (DIN, personal if fitted) beside the recorded moving time to that
     place, and per stretch between points. Points the activity did not
     pass are listed as not reached.
+-   **15.7 built (2026-12-06, ADR-036):** `alpha.domain.heights`: 500 m
+    bands (highest first) with distance and estimated moving time (the
+    timeline's cumulative calculation, so the bands add up), and the three
+    longest climbs without a descent of more than 50 m; `heights` in the
+    scenario report (format 35), folded on the Scenarios tab, open on the
+    sheet, printed by `alpha scenarios`.
 -   **15.7 Elevation along the way (plan):** 500 m height bands covering
     the route, with distance and estimated moving time in each (baseline
     scenario, same method as the timeline), and the longest stretches

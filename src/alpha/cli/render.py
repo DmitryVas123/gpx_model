@@ -34,6 +34,7 @@ from alpha.domain.analysis import Analysis
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import MetricDelta
 from alpha.domain.daylight import DaylightClock, light_at
+from alpha.domain.heights import HeightProfile
 from alpha.domain.profile import GRADIENT_BANDS, UNKNOWN_BAND
 from alpha.domain.quality import QualityWarning, check_track
 from alpha.domain.scenarios import (
@@ -508,12 +509,50 @@ def scenarios(
             )
     if day_light is not None:
         daylight_lines(day_light, out)
+    if r.heights is not None:
+        height_lines(r.heights, out)
 
     print(file=out)
     print("  Notes", file=out)
     for note in r.uncertainty_notes:
         print(f"    - {note}", file=out)
     attribution([v.dem], out)
+
+
+def height_lines(h: HeightProfile, out: TextIO) -> None:
+    """Phase 15.7: height bands (highest first) and climbing stretches."""
+    print(file=out)
+    print(
+        "  Elevation along the way (estimated moving time, baseline, no breaks):",
+        file=out,
+    )
+    for b in h.bands:
+        band = f"{b.from_m:.0f}-{b.to_m:.0f} m"
+        print(
+            f"    {band:>11}  {b.distance_m / 1000:>5.1f} km  {hm(b.moving_s)}",
+            file=out,
+        )
+    drop = f"{h.params.stretch_drop_m:g}"
+    if not h.stretches:
+        print(f"    No climb of {h.params.stretch_min_gain_m:g} m or more.", file=out)
+    for x in h.stretches:
+        ele = (
+            ""
+            if x.from_elevation_m is None or x.to_elevation_m is None
+            else f", {x.from_elevation_m:.0f} to {x.to_elevation_m:.0f} m"
+        )
+        dips = f" (dips {x.descent_m:.0f} m)" if round(x.descent_m) > 0 else ""
+        print(
+            f"    climbing km {x.start_distance_m / 1000:.1f}-"
+            f"{x.end_distance_m / 1000:.1f}{ele}: +{x.ascent_m:.0f} m{dips}, "
+            f"{hm(x.moving_s)}",
+            file=out,
+        )
+    print(
+        f"    Climbing stretches: no descent of more than {drop} m in between. "
+        "Elevation only, not conditions.",
+        file=out,
+    )
 
 
 # --- DEM elevation ------------------------------------------------------------------

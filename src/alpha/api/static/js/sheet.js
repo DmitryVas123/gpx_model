@@ -11,7 +11,7 @@ import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote } from "./route.js";
 import {
-  TIMELINE_KINDS, dateInput, daylightLine, endLine, gpxLink, planInputs, planQuery, startInput, timeCell,
+  TIMELINE_KINDS, dateInput, daylightLine, endLine, gpxLink, heightsBlock, planInputs, planQuery, startInput, timeCell,
 } from "./scenarios.js";
 
 export async function renderSheet(view, id) {
@@ -97,6 +97,7 @@ function fill(sheet, record, analysis, din, personal, paths) {
         { d: paths.params.max_distance_m })));
   }
   parts.push(...timeline(din, personal));
+  parts.push(...heightsBlock((personal || din).heights, false, personal ? t("Your speeds") : t("DIN 33466 standard")));
   parts.push(el("h3", {}, t("Your notes")),
     el("div", { class: "sheet-notes", "aria-label": t("Space for your own notes") }),
     el("p", { class: "muted" }, t("ALPHA is not a navigation aid and does not assess conditions, difficulty, or safety.")),
