@@ -35,8 +35,9 @@ export function timeCell(point, label) {
   const c = point.clock_s?.[label];
   if (c == null) return hm(point.moving_s[label]);
   const light = point.light?.[label];
-  return el("span", {}, `${hm(point.moving_s[label])} · ${clock(c)}`,
-    light && light !== "day" ? el("span", { class: "tag light" }, t(LIGHT[light])) : null);
+  return el("span", { class: "time-cell" }, hm(point.moving_s[label]),
+    el("span", { class: "clock" }, clock(c),
+      light && light !== "day" ? el("span", { class: "tag light" }, t(LIGHT[light])) : null));
 }
 
 // Sunrise and sunset at the start (Phase 15.5); times only.
@@ -89,7 +90,7 @@ export function heightsBlock(h, folded, speeds = null) {
     el("h4", {}, t("Longest climbs without a real descent")), climbs,
     el("p", { class: "muted" }, t("Estimated moving time without breaks (baseline scenario). A climb ends where the "
       + "way descends more than {drop} m. Elevation only: nothing about weather, snow, or conditions up there.",
-    { drop: h.params.stretch_drop_m }) + (speeds ? " " + t("Speeds: {speeds}.", { speeds }) : ""))];
+    { drop: h.params.stretch_drop_m }) + (speeds ? " " + speeds : ""))];
   const title = t("Elevation along the way");
   if (folded) return [el("details", {}, el("summary", {}, title), ...body)];
   return [el("h3", {}, title + " ", el("span", { class: "tag estimated" }, t("estimated"))), ...body];
@@ -97,33 +98,37 @@ export function heightsBlock(h, folded, speeds = null) {
 
 export function renderScenarios(box, id) {
   const out = el("div", { class: "scroll" });
+  const run = () => estimate(out, id);
   const input = (key, step, placeholder) => {
     const field = el("input", { type: "number", step, placeholder, value: form[key] });
     field.addEventListener("input", () => { form[key] = field.value; });
+    field.addEventListener("change", run); // the results never lag behind the fields (UX 15.8)
     return field;
   };
-  const source = el("select", {},
+  const source = el("select", { "aria-label": t("Assumptions") },
     el("option", { value: "standard" }, t("DIN 33466 standard (or speeds I enter)")),
     el("option", { value: "personal" }, t("Personal (fitted from my activities)")));
   source.value = form.source;
   const speedFields = [input("h", "0.1", t("DIN: {v}", { v: 4 })), input("up", "10", t("DIN: {v}", { v: 300 })),
     input("down", "10", t("DIN: {v}", { v: 500 }))];
-  const syncDisabled = () => { for (const f of speedFields) f.disabled = form.source === "personal"; };
-  source.addEventListener("change", () => { form.source = source.value; syncDisabled(); });
-  syncDisabled();
-  const run = () => estimate(out, id);
+  // Typed speeds apply to the DIN choice only; hidden with personal speeds.
+  const speeds = el("span", { class: "row" },
+    el("label", {}, t("Horizontal (km/h)"), speedFields[0]),
+    el("label", {}, t("Ascent (m/h)"), speedFields[1]),
+    el("label", {}, t("Descent (m/h)"), speedFields[2]));
+  const hint = el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
+    + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds)."));
+  const syncHidden = () => { speeds.hidden = hint.hidden = form.source === "personal"; };
+  source.addEventListener("change", () => { form.source = source.value; syncHidden(); run(); });
+  syncHidden();
   box.replaceChildren(
-    el("div", { class: "row" },
-      el("label", {}, t("Assumptions") + " ", source),
-      el("label", {}, t("Horizontal (km/h)"), speedFields[0]),
-      el("label", {}, t("Ascent (m/h)"), speedFields[1]),
-      el("label", {}, t("Descent (m/h)"), speedFields[2]),
+    el("div", { class: "row form-row" }, el("label", {}, t("Assumptions") + " ", source), speeds),
+    el("div", { class: "row form-row" },
       el("label", {}, t("Breaks (min)"), input("breakMin", "5", "0")),
-      startInput(),
-      dateInput(),
-      button(t("Estimate"), run, { class: "primary" }, "scenarios")),
-    el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
-      + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds).")),
+      startInput(run),
+      dateInput(run),
+      button(t("Estimate"), run, {}, "scenarios")),
+    hint,
     out);
   run();
 }
@@ -172,7 +177,7 @@ async function estimate(out, id) {
     el("p", {}, t("Method {name} v{version}. Assumptions ({source}{label}): {h} km/h, {up} m/h up, {down} m/h down, "
       + "breaks {breaks}. Inputs (calculated): {distance}, +{ascent}, −{descent}.", {
       name: s.method.name, version: s.method.version, source: t(a.source), label: a.label ? ": " + t(a.label) : "",
-      h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: a.ascent_rate_m_h, down: a.descent_rate_m_h, breaks: hm(a.break_s),
+      h: num(a.horizontal_speed_m_h / 1000, 2, 0), up: Math.round(a.ascent_rate_m_h), down: Math.round(a.descent_rate_m_h), breaks: hm(a.break_s),
       distance: km(s.inputs.distance_m), ascent: metres(s.inputs.ascent_m), descent: metres(s.inputs.descent_m) })),
     scenarioRange(s) || el("span", {}),
     el("div", { class: "scroll" }, table([[t("Scenario")], [t("Speed"), true], [t("Horizontal"), true],

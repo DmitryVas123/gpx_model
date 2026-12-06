@@ -151,23 +151,23 @@ function minutesDiff(s) {
 function planPoints(p) {
   if (!p.points?.length) return [];
   const head = [[t("km"), true], [t("Point")],
-    ...p.estimates.map((e) => [e.source === "fitted" ? t("Your speeds") : t("DIN 33466 standard"), true]),
-    [t("Recorded moving time"), true], [t("Recorded elapsed time"), true]];
+    ...p.estimates.map((e) => [e.source === "fitted" ? t("Your speeds") : t("DIN"), true]),
+    [t("Recorded"), true], [t("Elapsed"), true]];
   const rows = p.points.map((x) => {
     const rec = x.recorded.moving_time_s;
     const passed = x.offset_m != null;
     return el("tr", { class: passed ? null : "muted" },
       el("td", { class: "num" }, num(x.distance_m / 1000, 1)),
       el("td", {}, t(TIMELINE_KINDS[x.kind] || x.kind)),
-      ...x.estimated_s.map((v) => el("td", { class: "num" }, hm(v),
-        rec == null || x.kind === "start" ? null : el("span", { class: "muted" }, ` (${minutesDiff(rec - v)})`))),
+      ...x.estimated_s.map((v) => el("td", { class: "num" }, el("span", { class: "time-cell" }, hm(v),
+        rec == null || x.kind === "start" ? null : el("span", { class: "clock muted" }, minutesDiff(rec - v))))),
       passed ? el("td", { class: "num" }, hm(rec)) : el("td", { class: "num" }, t("not passed")),
       el("td", { class: "num" }, passed ? hm(x.recorded.elapsed_time_s) : ""));
   });
-  const notes = [t("Moving time from the start of the plan to each point: estimated (in brackets: recorded "
-    + "minus estimated) and recorded where the activity passed the point. Elapsed time includes stops.")];
+  const notes = [t("Moving time from the start of the plan to each point: estimated (below it: recorded "
+    + "minus estimated) and recorded (moving time) where the activity passed the point. Elapsed: recorded time including stops.")];
   if (!p.start_passed) notes.push(t("The activity did not pass the plan's start: recorded times count from "
     + "the activity's own start."));
   return [el("details", {}, el("summary", {}, t("Per point of the plan's timeline")),
-    table(head, rows.filter((r) => r != null)), el("p", { class: "muted" }, notes.join(" ")))];
+    el("div", { class: "scroll" }, table(head, rows)), el("p", { class: "muted" }, notes.join(" ")))];
 }

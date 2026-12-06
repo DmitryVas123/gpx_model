@@ -44,7 +44,8 @@ export async function renderSheet(view, id) {
   const paths = (await loadPaths(id)).report;
   fill(sheet, item.record, analysis, din, personal, paths);
   if (item.record.kind.value === "planned") {
-    tools.after(el("div", { class: "no-print" }, gpxLink(id, false, !personal), personal ? gpxLink(id, true) : null));
+    tools.after(el("div", { class: "no-print row" }, gpxLink(id, false, false), personal ? gpxLink(id, true, false) : null,
+      el("span", { class: "muted" }, t("Times as waypoints for a watch or an app; the file contains the route's coordinates."))));
   }
 }
 
@@ -97,7 +98,7 @@ function fill(sheet, record, analysis, din, personal, paths) {
         { d: paths.params.max_distance_m })));
   }
   parts.push(...timeline(din, personal));
-  parts.push(...heightsBlock((personal || din).heights, false, personal ? t("Your speeds") : t("DIN 33466 standard")));
+  parts.push(...heightsBlock((personal || din).heights, false, personal ? t("Times with your speeds.") : t("Times with the DIN 33466 standard.")));
   parts.push(el("h3", {}, t("Your notes")),
     el("div", { class: "sheet-notes", "aria-label": t("Space for your own notes") }),
     el("p", { class: "muted" }, t("ALPHA is not a navigation aid and does not assess conditions, difficulty, or safety.")),

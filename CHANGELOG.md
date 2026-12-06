@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **Planning views reviewed (15.8):** start time, date, breaks, and the
+    choice of speeds re-estimate at once on the Scenarios tab; the form
+    is in two rows and hides the speed fields with personal speeds;
+    fitted rates are rounded; a plan's overview shows one "Times" tile
+    linking to the estimates; time cells and Compare's per-point table
+    fit a phone; the sheet's GPX links share one row.
 -   **Elevation along the way (15.7):** the Scenarios tab ("Elevation
     along the way", folded), the printable sheet, and `alpha scenarios`
     show the distance and estimated moving time in each 500 m height

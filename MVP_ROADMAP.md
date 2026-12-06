@@ -27,11 +27,11 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Round trips and winter conditions | in progress | Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start; next: plan against activity per section, elevation bands, UX review | 030, 032–034 |
+| 15 Round trips and winter conditions | ✅ | Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 030, 032–036 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `33`, database schema `7`.
-The test suite has about 1,435 tests, including architecture rules,
+Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
+Versions: algorithm `0.3.0`, report format `35`, database schema `7`.
+The test suite has about 1,525 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -59,7 +59,8 @@ original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
 Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 (planning a hike) too (PR #11). Phase 15 (round trips and winter
-conditions) is in progress on the branch `ph-15`: 15.1 to 15.5 are built.
+conditions) is complete on the branch `ph-15` (15.1 to 15.8), not yet
+merged. Phase 16 will cover other parts of the page.
 
 ## Open items
 
@@ -787,6 +788,21 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     the route, with distance and estimated moving time in each (baseline
     scenario, same method as the timeline), and the longest stretches
     climbing without a real descent. Descriptive, from the analysis only.
+-   **15.8 done (2026-12-06):** a review of the planning views (plan
+    overview, Scenarios, sheet, Compare, export links) on the synthetic
+    profile, desktop and phone width, English and German, done by the
+    coding assistant with the page driver (not an independent reviewer).
+    Fixed: start time, date, breaks, and the assumptions now re-estimate
+    at once (the timeline and the GPX link could disagree with the
+    fields); the Scenarios form in two rows, speed fields and their hint
+    hidden with personal speeds; fitted rates rounded ("447 m/h", not 15
+    decimals); a plan's overview shows one "Times: unknown, estimated in
+    Scenarios" tile instead of three "unknown" ones; clock times and
+    differences on their own line in time cells (no wrapping on a phone);
+    shorter column heads in Compare's per-point table; the sheet's two GPX
+    links on one row with one note; an accessible name for the
+    assumptions list. Left for Phase 16: the long track list above the
+    details on a phone, and the many notes on the sheet.
 -   **15.8 UX review of planning (plan):** an independent review of the
     planning views (plan page, Scenarios, sheet, Compare, export) on the
     synthetic profile, with attention to crowded screens; fixes, then the
