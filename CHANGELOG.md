@@ -6,6 +6,14 @@ with each release.
 
 ## Unreleased
 
+-   **Start time (15.4):** a start time (`alpha scenarios ID --start
+    10:00`, "Start time" on the Scenarios tab and the printable sheet)
+    adds estimated clock times to the timeline and the estimated end;
+    breaks are spread in proportion to the moving time. `alpha export-plan
+    --start 10:00 [--break-min 45]` names the waypoints with clock times
+    (report format `32`, ADR-033).
+-   **Snow or ice (15.3):** in the context factors, snow and ice count as
+    one note, "snow or ice"; still descriptive and gated (ADR-030).
 -   **Way back of a plan (15.1, 15.2):** a one-way planned route can come
     back the same way (`alpha edit ID --return same`) or by another
     planned route (`--return ID`), chosen by you; "Way back" on the page.

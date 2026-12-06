@@ -99,3 +99,15 @@ the truth, interval excludes 1 ("detected").
 -   The owner's real profile shows "not enough data" for every note until
     about 8 noted activities on 5 routes; notes set consistently (every
     muddy hike marked) matter as much as the count.
+
+## Amendment (Phase 15.3, 2026-12-06): snow or ice as one note
+
+What slows a winter hike is mainly snow or ice underfoot, not the date,
+and users note one or the other. In the fit, `condition:snow` and
+`condition:ice` become one key, `condition:snow_or_ice` ("snow or ice";
+`alpha.application.baseline.record_notes`), so hikes with either count
+together towards the gates. The stored notes are unchanged. The
+meteorological season stays descriptive only: a factor by calendar would
+mostly measure which routes are walked in winter. Gates, the overlap check
+(e.g. with microspikes), and "descriptive, not used in scenarios" are
+unchanged.

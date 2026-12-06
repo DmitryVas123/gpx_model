@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `31`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `32`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"31"`).
+(currently `"32"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -589,6 +589,8 @@ Format history:
 -   31 added `return_way` and `return_track_id` to track records, `route`
     to the stored track report (`alpha show --json`, `GET /tracks/{id}`),
     and the timeline kinds `turnaround` and `back` (§7.15, ADR-032).
+-   32 added `start_time`, `clock_note`, and `points[].clock_s` to the
+    scenario timeline (null without a start time; §7.2, ADR-033).
 
 The report itself contains:
 
@@ -780,6 +782,16 @@ end lies within 200 m of the start, names the end `back` (§7.15); each
 takes the place of a point named in the same bin. JSON:
 `timeline` with `provenance` `estimated`, `note`, and `points[]`
 (`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
+
+**Clock times** (Phase 15.4, ADR-033): with a start time (`HH:MM`,
+`parse_start_time` -> seconds after midnight), `clock_times(result,
+start_s)` gives per point and scenario start + moving time + (breaks +
+delay) x moving time so far / moving time of the route; the end equals
+start + estimated duration. JSON: `timeline.start_time` (`HH:MM`),
+`timeline.clock_note`, `points[].clock_s` (by scenario label, seconds after
+midnight of the start day, rounded to 60 s; above 86400 on the next day);
+all null without a start time. CLI `alpha scenarios ID --start HH:MM`; API
+`start=HH:MM` (422 when malformed).
 
 **Plan against activity** (Phase 14.2, `application.scenarios`): when a
 comparison pairs a planned route with an activity (either order), the
@@ -1157,8 +1169,9 @@ class ContextParams:              # gates, from the simulation study
 def fit_context_factors(samples: list[ContextSample], params, baseline) -> ContextFit
 ```
 
--   Notes as keys `condition:<value>` / `equipment:<value>`; the season
-    is not a note in the fit.
+-   Notes as keys `condition:<value>` / `equipment:<value>`; snow and ice
+    are one key, `condition:snow_or_ice` (Phase 15.3); the season is not a
+    note in the fit.
 -   Model: `ln k_i = ln k + sum_j b_j x_ij`, least squares on model 1's
     fitted activities; factor `exp(b_j)` = pace with / without the note
     (fitted); 95 % interval cluster-robust by route, t on routes - 1;
@@ -1265,8 +1278,13 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     start, rounded to 5 min). `desc`: the time to the minute, the range
     (fastest to slowest scenario), the assumptions, km, elevation of the
     analysis series, "An estimate, not a schedule."
--   CLI `alpha export-plan ID --out FILE [--force] [--personal]`; API
-    `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
+-   With a start time (`--start HH:MM`, `start=`; ADR-033) and optional
+    breaks (`--break-min`, `break_min=`): names carry the clock time
+    (", about HH:MM", rounded to 5 min, "+1 d" on the next day), the
+    description the clock range and the moving time.
+-   CLI `alpha export-plan ID --out FILE [--force] [--personal] [--start
+    HH:MM] [--break-min N]`; API
+    `GET /tracks/{id}/export.gpx?assumptions=standard|personal&start=&break_min=`
     (`application/gpx+xml`, attachment
     `alpha_plan_{id}[_personal]_times.gpx`).
 

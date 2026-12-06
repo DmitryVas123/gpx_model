@@ -4,13 +4,13 @@
 // calculated here.
 
 import { api, elevationQuery, state, trackItem } from "./api.js";
-import { button, el, hm, km, metres, metric, num, seriesNote, showError, table, trackName } from "./dom.js";
+import { button, clock, el, hm, km, metres, metric, num, seriesNote, showError, table, trackName } from "./dom.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote } from "./route.js";
-import { TIMELINE_KINDS, gpxLink } from "./scenarios.js";
+import { TIMELINE_KINDS, endLine, gpxLink, planInputs, planQuery, startInput, timeCell } from "./scenarios.js";
 
 export async function renderSheet(view, id) {
   const item = id == null ? null : trackItem(id);
@@ -18,14 +18,20 @@ export async function renderSheet(view, id) {
     view.replaceChildren(el("p", { class: "empty" }, t("Track #{id} not found.", { id: id ?? "?" })));
     return;
   }
+  const again = () => renderSheet(view, id);
+  const breaks = el("input", { type: "number", step: "5", min: "0", value: planInputs.breakMin,
+    "aria-label": t("Breaks (min)") });
+  breaks.addEventListener("change", () => { planInputs.breakMin = breaks.value; again(); });
   const tools = el("div", { class: "row no-print sheet-tools" },
     el("a", { href: `#/track/${id}/overview` }, t("Back to the track")),
     button(t("Print or save as PDF"), () => window.print(), { class: "primary" }),
+    startInput(again),
+    el("label", {}, t("Breaks (min)"), breaks),
     el("span", { class: "muted" }, t("The browser's print dialog can save the sheet as a PDF.")));
   const sheet = el("article", { class: "sheet" }, el("p", { class: "muted" }, t("Loading…")));
   view.replaceChildren(el("div", { class: "page" }, tools, sheet));
 
-  const q = elevationQuery();
+  const q = new URLSearchParams(elevationQuery() + "&" + new URLSearchParams(planQuery()));
   let analysis, din;
   try {
     [analysis, din] = await Promise.all([api(`/tracks/${id}?${q}`), api(`/tracks/${id}/scenarios?${q}`)]);
@@ -45,6 +51,8 @@ function timeTile(label, s) {
   const times = s.scenarios.map((x) => x.breakdown_s.moving);
   const tile = metric(label, hm(b.breakdown_s.moving));
   tile.append(el("div", { class: "label" }, `${hm(Math.min(...times))} – ${hm(Math.max(...times))}`));
+  const end = s.timeline?.points?.at(-1)?.clock_s?.[b.label];
+  if (end != null) tile.append(el("div", { class: "label" }, t("end about {time}", { time: clock(end) })));
   return tile;
 }
 
@@ -64,7 +72,10 @@ function fill(sheet, record, analysis, din, personal, paths) {
   const parts = [
     el("h2", {}, trackName(record)),
     el("p", { class: "muted" }, [t(record.kind.value), t("from {file}", { file: analysis.stored.source_filename }),
-      t("printed {date}", { date: new Date().toISOString().slice(0, 10) })].join(" · ")),
+      t("printed {date}", { date: new Date().toISOString().slice(0, 10) }),
+      din.timeline?.start_time ? t("start {time}", { time: din.timeline.start_time }) : null,
+      Number(din.assumptions.break_s) > 0 ? t("breaks {time}", { time: hm(din.assumptions.break_s) }) : null,
+    ].filter(Boolean).join(" · ")),
     el("div", { class: "metrics" }, ...tiles),
     ...routeNote(analysis.route),
     el("p", { class: "muted" }, t("Distance, ascent, and elevation are calculated from the GPX file; times are "
@@ -87,7 +98,7 @@ function fill(sheet, record, analysis, din, personal, paths) {
     el("div", { class: "sheet-notes", "aria-label": t("Space for your own notes") }),
     el("p", { class: "muted" }, t("ALPHA is not a navigation aid and does not assess conditions, difficulty, or safety.")),
     seriesNote(analysis.elevation_series));
-  sheet.replaceChildren(...parts);
+  sheet.replaceChildren(...parts.filter((x) => x != null));
   renderProfile(chart, legend, analysis, () => {});
 }
 
@@ -103,11 +114,12 @@ function timeline(din, personal) {
     el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
     el("td", { class: "num" }, metres(p.elevation_m)),
     el("td", {}, t(TIMELINE_KINDS[p.kind] || p.kind)),
-    ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))),
-    mine ? el("td", { class: "num" }, hm(mine[n].moving_s.baseline)) : null));
+    ...labels.map((l) => el("td", { class: "num" }, timeCell(p, l))),
+    mine ? el("td", { class: "num" }, timeCell(mine[n], "baseline")) : null));
   return [
     el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
     table(head, rows),
-    el("p", { class: "muted" }, noteText(din.timeline.note)),
+    endLine(din.timeline, labels),
+    el("p", { class: "muted" }, noteText(din.timeline.clock_note || din.timeline.note)),
   ];
 }

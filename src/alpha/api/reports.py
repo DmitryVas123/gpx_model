@@ -49,6 +49,7 @@ def scenarios_json(
     multipliers: tuple[float, ...] | None,
     break_s: float = 0.0,
     delay_s: float = 0.0,
+    start_s: float | None = None,
 ) -> dict[str, Any]:
     """With ``assumptions`` the given (standard or user) speeds; without,
     personal speeds fitted with ``baseline`` (raises if none is fitted)."""
@@ -78,6 +79,7 @@ def scenarios_json(
         view.observed,
         view.dem,
         view.personal,
+        start_s,
     )
 
 

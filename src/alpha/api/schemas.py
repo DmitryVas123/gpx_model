@@ -475,11 +475,17 @@ class TimelinePoint(Strict):
     elevation_m: float | None
     kind: Literal["start", "top", "bottom", "highest", "turnaround", "end", "back"]
     moving_s: dict[str, float] = Field(description="per scenario label")
+    clock_s: dict[str, float] | None = Field(
+        description="with a start time: seconds after midnight of the start day, "
+        "per scenario label (Phase 15.4)"
+    )
 
 
 class Timeline(Strict):
     provenance: Literal["estimated"]
     note: str
+    start_time: str | None = Field(description="HH:MM given by the user (15.4)")
+    clock_note: str | None
     points: list[TimelinePoint] = Field(description="empty without complete elevation")
 
 

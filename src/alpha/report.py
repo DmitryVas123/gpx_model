@@ -35,7 +35,12 @@ from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
-from alpha.domain.scenarios import DinAssumptions, ScenarioResult
+from alpha.domain.scenarios import (
+    DinAssumptions,
+    ScenarioResult,
+    clock_times,
+    format_clock,
+)
 from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
@@ -63,7 +68,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "31"
+REPORT_FORMAT_VERSION = "32"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -376,9 +381,13 @@ def scenario_report(
     observed: Sequence[ObservedTime],
     dem: DemProfileRecord | None = None,
     personal: PersonalAssumptions | None = None,
+    start_s: float | None = None,
 ) -> dict[str, Any]:
-    """Scenario estimates with their assumptions, plus observed times."""
+    """Scenario estimates with their assumptions, plus observed times. With
+    ``start_s`` (seconds after midnight, Phase 15.4) the timeline carries
+    estimated clock times."""
     a = result.assumptions
+    clocks = None if start_s is None else clock_times(result, start_s)
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "track": ref,
@@ -435,6 +444,8 @@ def scenario_report(
         "timeline": {
             "provenance": "estimated",
             "note": TIMELINE_NOTE,
+            "start_time": None if start_s is None else format_clock(start_s),
+            "clock_note": None if start_s is None else CLOCK_NOTE,
             "points": [
                 {
                     "distance_m": round(p.distance_m, 0),
@@ -444,14 +455,28 @@ def scenario_report(
                         s.label: round(m, 0)
                         for s, m in zip(result.scenarios, p.moving_s, strict=True)
                     },
+                    # Seconds after midnight of the start day (Phase 15.4).
+                    "clock_s": None
+                    if clocks is None
+                    else {
+                        s.label: round(c / 60) * 60
+                        for s, c in zip(result.scenarios, clocks[i], strict=True)
+                    },
                 }
-                for p in result.timeline
+                for i, p in enumerate(result.timeline)
             ],
         },
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
     }
 
+
+CLOCK_NOTE = (
+    "Clock times: the start time you gave plus the estimated time; breaks and "
+    "delay are spread in proportion to the moving time, so the end includes "
+    "them all. An estimate, not a schedule; daylight and conditions are yours "
+    "to check."
+)
 
 TIMELINE_NOTE = (
     "Moving time from the start, by the same method and speeds as the "

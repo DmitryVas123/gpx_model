@@ -35,14 +35,19 @@ from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import MetricDelta
 from alpha.domain.profile import GRADIENT_BANDS, UNKNOWN_BAND
 from alpha.domain.quality import QualityWarning, check_track
-from alpha.domain.scenarios import SCENARIO_METHODS, DinAssumptions
+from alpha.domain.scenarios import (
+    SCENARIO_METHODS,
+    DinAssumptions,
+    clock_times,
+    format_clock,
+)
 from alpha.domain.track import Inference, Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.llm import OllamaStatus
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
-from alpha.report import CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
+from alpha.report import CLOCK_NOTE, CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
 
 UNKNOWN = "unknown"
 
@@ -389,7 +394,7 @@ def comparison(c: TrackComparison, out: TextIO) -> None:
 # --- scenarios ----------------------------------------------------------------------
 
 
-def scenarios(v: ScenarioView, out: TextIO) -> None:
+def scenarios(v: ScenarioView, out: TextIO, start_s: float | None = None) -> None:
     r = v.result
     a = r.assumptions
     spec = SCENARIO_METHODS[r.method]
@@ -465,17 +470,26 @@ def scenarios(v: ScenarioView, out: TextIO) -> None:
             "  Timeline (moving time from the start, estimated): " + " / ".join(labels),
             file=out,
         )
-        for p in r.timeline:
+        clocks = None if start_s is None else clock_times(r, start_s)
+        for i, p in enumerate(r.timeline):
             ele = "" if p.elevation_m is None else f"{p.elevation_m:>6.0f} m"
             times = " / ".join(hm(m) for m in p.moving_s)
+            if clocks is not None:
+                times += "   " + " / ".join(format_clock(c) for c in clocks[i])
             print(
                 f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<10} {times}",
                 file=out,
             )
-        print(
-            "    Breaks are not placed along the route; times are not a schedule.",
-            file=out,
-        )
+        if start_s is None:
+            print(
+                "    Breaks are not placed along the route; times are not a schedule.",
+                file=out,
+            )
+        else:
+            print(
+                f"    Start {format_clock(start_s)}. {CLOCK_NOTE}",
+                file=out,
+            )
 
     print(file=out)
     print("  Notes", file=out)
@@ -847,7 +861,7 @@ def _context(v: BaselineView, out: TextIO) -> None:
         file=out,
     )
     for x in c.factors:
-        label = x.note.split(":", 1)[-1]
+        label = x.note.split(":", 1)[-1].replace("_", " ")
         counts = f"{_plural(x.n_with, 'activity', 'activities')} on " + _plural(
             x.n_with_routes, "route", "routes"
         )
@@ -858,7 +872,9 @@ def _context(v: BaselineView, out: TextIO) -> None:
                 file=out,
             )
         elif x.overlaps_with:
-            others = ", ".join(o.split(":", 1)[-1] for o in x.overlaps_with)
+            others = ", ".join(
+                o.split(":", 1)[-1].replace("_", " ") for o in x.overlaps_with
+            )
             print(
                 f"  {label:<14}not identifiable: nearly always together with "
                 f"{others}; {counts}",

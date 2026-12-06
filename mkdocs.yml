@@ -97,4 +97,5 @@ nav:
       - adr/030-context-factors.md
       - adr/031-plan-export-with-times.md
       - adr/032-way-back-of-a-plan.md
+      - adr/033-clock-times-from-a-start-time.md
   - For AI assistants: ai-assistants.md

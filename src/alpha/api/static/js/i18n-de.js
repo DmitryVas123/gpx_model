@@ -271,6 +271,7 @@ export default {
   "wet": "nass",
   "windy": "windig",
   "winter gear": "Winterausrüstung",
+  "snow or ice": "Schnee oder Eis",
   "you x{k}": "du x{k}",
   "your average: x{lo}–x{hi} (95 %)": "dein Durchschnitt: x{lo}–x{hi} (95 %)",
   "{direction} from km {from} to km {to}: {change}, mean {mean} %": "{direction} von km {from} bis km {to}: {change}, im Mittel {mean} %",
@@ -566,4 +567,13 @@ export default {
   "Way back by plan #{id}{reversed}: {values}.": "Rückweg über Plan #{id}{reversed}: {values}.",
   " (walked against its drawn direction)": " (gegen die gezeichnete Richtung)",
   "The {d} between the two plans are not counted.": "Die {d} zwischen den beiden Plänen sind nicht mitgezählt.",
+  // Phase 15.4: start time
+  "Clock times: the start time you gave plus the estimated time; breaks and delay are spread in proportion to the moving time, so the end includes them all. An estimate, not a schedule; daylight and conditions are yours to check.": "Uhrzeiten: die angegebene Startzeit plus die geschätzte Zeit; Pausen und Verzögerung sind im Verhältnis zur Gehzeit verteilt, das Ende enthält sie also alle. Eine Schätzung, kein Zeitplan; Tageslicht und Verhältnisse prüfst du selbst.",
+  "+{n} d": "+{n} T",
+  "Start {start}: estimated end about {end} (faster–slower {lo} – {hi}), breaks included.": "Start {start}: geschätztes Ende etwa {end} (schneller–langsamer {lo} – {hi}), Pausen eingerechnet.",
+  "Start time": "Startzeit",
+  "Optional: adds estimated clock times; breaks are spread along the route.": "Optional: ergänzt geschätzte Uhrzeiten; Pausen werden über die Route verteilt.",
+  "end about {time}": "Ende etwa {time}",
+  "start {time}": "Start {time}",
+  "breaks {time}": "Pausen {time}",
 };

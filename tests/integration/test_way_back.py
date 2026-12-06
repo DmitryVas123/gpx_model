@@ -234,3 +234,46 @@ def test_version_6_database_gains_the_way_back_table(tmp_path: Path) -> None:
     ws = Workspace(tmp_path)
     assert edit_track(ws, p, return_way=ReturnWay.SAME).return_way is ReturnWay.SAME
     ws.close()
+
+
+def test_start_time_gives_clock_times(tmp_path: Path) -> None:
+    """Phase 15.4: a start time adds clock times to the timeline, the CLI,
+    and the exported waypoints; breaks are spread along."""
+    ws = Workspace(tmp_path)
+    p = plan(ws, "up.gpx", up())
+    edit_track(ws, p, return_way=ReturnWay.SAME)
+    ws.close()
+    with TestClient(create_app(tmp_path)) as client:
+        plain = client.get(f"/tracks/{p}/scenarios").json()["timeline"]
+        assert plain["start_time"] is None and plain["points"][0]["clock_s"] is None
+        r = client.get(
+            f"/tracks/{p}/scenarios", params={"start": "10:00", "break_min": 30}
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        timeline = body["timeline"]
+        assert timeline["start_time"] == "10:00" and timeline["clock_note"]
+        assert timeline["points"][0]["clock_s"]["baseline"] == 36_000
+        base = next(s for s in body["scenarios"] if s["label"] == "baseline")
+        end = timeline["points"][-1]["clock_s"]["baseline"]
+        assert end == pytest.approx(36_000 + base["estimated_duration_s"], abs=60)
+        bad = client.get(f"/tracks/{p}/scenarios", params={"start": "25:00"})
+        assert bad.status_code == 422 and "HH:MM" in bad.text
+        gpx = client.get(
+            f"/tracks/{p}/export.gpx", params={"start": "10:00", "break_min": 30}
+        ).content
+        assert b"Back at the start, about 1" in gpx and b"for a start at 10:00" in gpx
+
+    out = io.StringIO()
+    args = ["--data-dir", str(tmp_path), "scenarios", str(p), "--start", "08:15"]
+    assert main(args, out=out) == EXIT_OK
+    assert (
+        "08:15 / 08:15 / 08:15" in out.getvalue() and "Start 08:15." in out.getvalue()
+    )
+    with pytest.raises(SystemExit):  # argparse rejects a bad --start
+        main([*args[:-1], "8"], out=io.StringIO())
+
+    ws = Workspace(tmp_path)
+    late = export_plan(ws, p, start_s=23 * 3600.0)
+    ws.close()
+    assert late.waypoints[-1].name.endswith("+1 d")

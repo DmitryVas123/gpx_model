@@ -15,7 +15,7 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** release `0.2.0`; Phases 0–14 are done (13 and 14 not yet
+**Status:** release `0.2.0`; Phases 0–15 are done (13 to 15 not yet
 released):
 -   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
@@ -135,6 +135,10 @@ On the page, the list's **Edit** mode does the same for many activities
 at once (tick rows, choose effort and notes), its filter "not noted yet"
 finds what is missing, and **Check data** lists what to fix.
 
+Snow and ice count as one note, "snow or ice", when ALPHA compares your
+pace with and without your notes (Personal speeds): it shows how many more
+noted hikes it needs, and uses no such factor in estimates.
+
 Analysis options (`--profile-bin-m`, `--ascent-threshold-m`,
 `--moving-min-speed-m-s`, …) change the assumptions. Every result states
 the algorithm version and a hash of the options used, and results are
@@ -167,12 +171,17 @@ alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own sp
 alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes, bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
+alpha scenarios 1 --start 10:00 --break-min 45  # with clock times: when at the top, when back
 ```
 
 Every estimate ends with a **timeline**: the moving time from the start to
 the top of each climb, the bottom of each descent, the highest point, and
 the end, for the faster, baseline, and slower scenario (breaks not
-included). It is an estimate, not a schedule.
+included). It is an estimate, not a schedule. With a start time (the
+"Start time" field on the Scenarios tab and the sheet, or `--start`) it
+also shows clock times and the estimated end; breaks are spread along the
+route in proportion to the moving time. Daylight and conditions are yours
+to check.
 
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the
@@ -182,6 +191,7 @@ PDF from the browser's print dialog.
 ``` bash
 alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …
 alpha export-plan 1 --out plan_times.gpx --personal   # the same with your fitted speeds
+alpha export-plan 1 --out plan_times.gpx --start 10:00 # "Top of climb 1, about 12:55"
 ```
 
 A plan that goes one way only (up to a summit, say) can include the way

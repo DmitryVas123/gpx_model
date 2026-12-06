@@ -23,11 +23,12 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **14.4 Printable plan sheet**
 - [x] **14.5 Export a plan with estimated times as GPX waypoints**
 
-### Phase 15 --- Round trips and winter conditions
+### Phase 15 --- Round trips and winter conditions (done)
 
 - [x] **15.1 Same way back** for a one-way plan (stored on the plan)
 - [x] **15.2 Another plan as the way back** (chosen by the user)
-- [ ] **15.3 Winter conditions (snow or ice) as a descriptive context factor** (ADR-030 gates)
+- [x] **15.3 Winter conditions (snow or ice) as a descriptive context factor** (ADR-030 gates)
+- [x] **15.4 Start time:** estimated clock times and the end of the hike
 
 ## High Priority
 

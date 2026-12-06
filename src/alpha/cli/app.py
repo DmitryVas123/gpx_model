@@ -86,6 +86,7 @@ from alpha.domain.scenarios import (
     DinAssumptions,
     ScenarioInputError,
     din_assumptions,
+    parse_start_time,
 )
 from alpha.domain.track import (
     Condition,
@@ -302,6 +303,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("--break-min", type=float, default=0.0, help="default 0")
     sub.add_argument("--delay-min", type=float, default=0.0, help="default 0")
+    sub.add_argument(
+        "--start",
+        metavar="HH:MM",
+        type=_start_time,
+        help="start time: adds estimated clock times, breaks spread along",
+    )
     sub.add_argument(
         "--speed-multipliers",
         help="comma-separated, applied to all speeds (default "
@@ -582,6 +589,18 @@ def _parser() -> argparse.ArgumentParser:
         help="with --personal: which efforts the speeds are fitted on "
         "(default %(default)s)",
     )
+    sub.add_argument(
+        "--start",
+        metavar="HH:MM",
+        type=_start_time,
+        help="start time: adds estimated clock times, breaks spread along",
+    )
+    sub.add_argument(
+        "--break-min",
+        type=float,
+        default=0.0,
+        help="with --start: minutes of breaks, spread along (default 0)",
+    )
     _add_analysis_options(sub)
 
     sub = command(
@@ -771,6 +790,14 @@ def _alternatives(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _start_time(text: str) -> float:
+    """``--start HH:MM`` -> seconds after midnight (Phase 15.4)."""
+    try:
+        return parse_start_time(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
     try:
         params = _params(args)
@@ -790,6 +817,8 @@ def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
                 params,
                 personal=args.personal,
                 baseline_params=BaselineParams(effort=args.effort),
+                start_s=args.start,
+                break_s=max(0.0, args.break_min) * 60,
             )
         except (ScenarioInputError, BaselineNotFittedError) as exc:
             print(f"error: track {args.track_id}: {exc}", file=out)
@@ -1223,12 +1252,17 @@ def _scenarios(args: argparse.Namespace, out: TextIO) -> int:
             out.write(
                 to_json(
                     scenario_report(
-                        ref, view.result, view.observed, view.dem, view.personal
+                        ref,
+                        view.result,
+                        view.observed,
+                        view.dem,
+                        view.personal,
+                        args.start,
                     )
                 )
             )
             return EXIT_OK
-        render.scenarios(view, out)
+        render.scenarios(view, out, args.start)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

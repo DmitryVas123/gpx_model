@@ -1,7 +1,7 @@
 // Duration scenarios for the selected track (Phase 4; personal: ADR-019).
 
 import { api, state, trackItem } from "./api.js";
-import { button, el, hm, km, metres, seriesNote, showError, table, num } from "./dom.js";
+import { button, clock, el, hm, km, metres, seriesNote, showError, table, num } from "./dom.js";
 import { explainBlock } from "./explain.js";
 import { scenarioRange } from "./infographics.js";
 import { t } from "./i18n.js";
@@ -13,8 +13,34 @@ export const TIMELINE_KINDS = {
   turnaround: "turnaround", end: "end", back: "back at the start",
 };
 
-// Kept while the page is open, so switching tracks keeps your inputs.
-const form = { source: "standard", h: "", up: "", down: "", breakMin: "0" };
+// Kept while the page is open, so switching tracks keeps your inputs. The
+// start time and breaks are shared with the printable sheet (Phase 15.4).
+const form = { source: "standard", h: "", up: "", down: "", breakMin: "0", start: "" };
+export const planInputs = form;
+
+// Start time and breaks as query parameters (empty start: none).
+export function planQuery() {
+  const q = {};
+  if (form.start) q.start = form.start;
+  if (form.breakMin && Number(form.breakMin) > 0) q.break_min = form.breakMin;
+  return q;
+}
+
+// A time cell: moving time, and with a start time the clock time too.
+export function timeCell(point, label) {
+  const c = point.clock_s?.[label];
+  return c == null ? hm(point.moving_s[label]) : `${hm(point.moving_s[label])} · ${clock(c)}`;
+}
+
+// With a start time: when the hike ends (all scenarios, breaks included).
+export function endLine(timeline, labels) {
+  const end = timeline.points[timeline.points.length - 1];
+  if (!end?.clock_s) return null;
+  const times = labels.map((l) => end.clock_s[l]);
+  return el("p", {}, t("Start {start}: estimated end about {end} (faster–slower {lo} – {hi}), breaks included.", {
+    start: timeline.start_time, end: clock(end.clock_s.baseline ?? times[0]),
+    lo: clock(Math.min(...times)), hi: clock(Math.max(...times)) }));
+}
 
 export function renderScenarios(box, id) {
   const out = el("div", { class: "scroll" });
@@ -40,6 +66,7 @@ export function renderScenarios(box, id) {
       el("label", {}, t("Ascent (m/h)"), speedFields[1]),
       el("label", {}, t("Descent (m/h)"), speedFields[2]),
       el("label", {}, t("Breaks (min)"), input("breakMin", "5", "0")),
+      startInput(),
       button(t("Estimate"), run, { class: "primary" }, "scenarios")),
     el("p", { class: "muted" }, t("Empty speeds use the DIN 33466 standard values (an average hiker, not you). "
       + "Personal speeds are fitted from your normal-effort activities and need enough routes (see Personal speeds).")),
@@ -50,12 +77,20 @@ export function renderScenarios(box, id) {
 // Phase 14.5: the plan as GPX with the timeline as waypoints (DIN 33466 or,
 // when chosen, personal speeds; the speeds typed here are not used).
 export function gpxLink(id, personal, note = true) {
-  const q = new URLSearchParams({ elevation: state.elevation });
+  const q = new URLSearchParams({ elevation: state.elevation, ...planQuery() });
   if (personal) q.set("assumptions", "personal");
   return el("p", {}, el("a", { href: `/tracks/${id}/export.gpx?${q}`, download: "" },
     personal ? t("Download GPX with these times (your speeds)") : t("Download GPX with these times (DIN 33466 standard)")),
   note ? " " : null, note ? el("span", { class: "muted" },
     t("Times as waypoints for a watch or an app; the file contains the route's coordinates.")) : null);
+}
+
+// The optional start time (Phase 15.4), shared with the printable sheet.
+export function startInput(onChange) {
+  const field = el("input", { type: "time", value: form.start, "aria-label": t("Start time") });
+  field.addEventListener("change", () => { form.start = field.value; if (onChange) onChange(); });
+  return el("label", { title: t("Optional: adds estimated clock times; breaks are spread along the route.") },
+    t("Start time"), field);
 }
 
 async function estimate(out, id) {
@@ -65,6 +100,7 @@ async function estimate(out, id) {
   if (personal) q.set("assumptions", "personal");
   else { add("horizontal_speed_km_h", form.h); add("ascent_rate_m_h", form.up); add("descent_rate_m_h", form.down); }
   add("break_min", form.breakMin);
+  add("start", form.start);
   q.set("elevation", state.elevation);
   out.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   let s;
@@ -105,8 +141,9 @@ async function estimate(out, id) {
           el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
           el("td", { class: "num" }, metres(p.elevation_m)),
           el("td", {}, t(TIMELINE_KINDS[p.kind] || p.kind)),
-          ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))))))),
-      el("p", { class: "muted" }, noteText(s.timeline.note)));
+          ...labels.map((l) => el("td", { class: "num" }, timeCell(p, l))))))),
+      endLine(s.timeline, labels),
+      el("p", { class: "muted" }, noteText(s.timeline.clock_note || s.timeline.note)));
     if (trackItem(id)?.record.kind.value === "planned") parts.push(gpxLink(id, personal));
   }
   if (s.observed.length) {
@@ -124,5 +161,5 @@ async function estimate(out, id) {
   if (personal) eq.set("personal", "true");
   if (form.breakMin !== "") eq.set("break_min", form.breakMin);
   parts.push(explainBlock(`/tracks/${id}/explanation`, eq, t("Explain this estimate")));
-  out.replaceChildren(...parts);
+  out.replaceChildren(...parts.filter((x) => x != null));
 }

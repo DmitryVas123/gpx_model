@@ -64,6 +64,13 @@ export function hm(s) {
   const min = Math.round(s / 60);
   return Math.floor(min / 60) + ":" + String(min % 60).padStart(2, "0") + " h"; // "h" never alone on a line
 }
+// Seconds after midnight of the start day -> "HH:MM" ("+1 d" on the next day).
+export function clock(s) {
+  if (s == null) return t("unknown");
+  const min = Math.round(s / 60), days = Math.floor(min / 1440), m = min % 1440;
+  const text = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  return days ? `${text} ${t("+{n} d", { n: days })}` : text;
+}
 export const signed = (v, fmt) => (v == null ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v)));
 export const pct = (m, total) => (total > 0 ? `${Math.round((100 * m) / total)} %` : "–");
 export const trackName = (r) => `#${r.id} ${r.name || t("(unnamed)")}`;

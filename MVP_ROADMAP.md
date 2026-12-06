@@ -27,10 +27,10 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Round trips and winter conditions | in progress | Way back of a plan: the same way or another plan (15.1, 15.2) | 032 |
+| 15 Round trips and winter conditions | ✅ | Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time | 030, 032, 033 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `31`, database schema `7`.
+Versions: algorithm `0.3.0`, report format `32`, database schema `7`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -59,7 +59,7 @@ original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
 Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 (planning a hike) too (PR #11). Phase 15 (round trips and winter
-conditions) is in progress on the branch `ph-15`: 15.1 and 15.2 are built.
+conditions) is done on the branch `ph-15`, not merged yet.
 
 ## Open items
 
@@ -692,7 +692,7 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Round trips and winter conditions (in progress)
+### Phase 15 --- Round trips and winter conditions (done, 2026-12-06)
 
 **Why:** many planned routes go one way only, up to a summit or a hut,
 and the hike ends back at the start. The estimate should cover the whole
@@ -735,6 +735,19 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     Descriptive only, on Personal speeds and in "What would help" ("needs
     N more hikes with snow or ice on M routes"); never used in an
     estimate. The meteorological season stays descriptive (Phase 12.2).
+-   **15.3 built (2026-12-06):** `record_notes` maps snow and ice to
+    `condition:snow_or_ice` ("snow or ice") for the context-factor fit;
+    CLI, Personal speeds, and "What would help" show it (ADR-030
+    amendment).
+-   **15.4 built (2026-12-06, ADR-033):** start time `HH:MM` (`alpha
+    scenarios --start`, `alpha export-plan --start --break-min`, `start=`
+    in the API, a field on the Scenarios tab and the sheet): clock times
+    per timeline point and scenario, breaks spread in proportion to the
+    moving time, the estimated end; GPX waypoints named with clock times
+    (report format 32).
+-   **15.4 Start time (plan):** with a start time (e.g. 10:00) the
+    timeline, the sheet, and the export show estimated clock times and
+    the end of the hike.
 -   **Not planned:** a way back routed by ALPHA on OpenStreetMap paths
     (that is navigation, and would suggest that a way is passable); a
     season factor in estimates before it passes the gates ("Later,

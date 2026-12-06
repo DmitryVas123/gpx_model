@@ -16,7 +16,7 @@ from alpha.application.tracks import (
 )
 from alpha.domain.analysis import AnalysisParams
 from alpha.domain.scenarios import DinAssumptions
-from alpha.domain.track import TrackKind
+from alpha.domain.track import Condition, TrackKind
 from alpha.modelling import (
     ActivitySample,
     BaselineParams,
@@ -129,10 +129,21 @@ def personal_baseline(
     )
 
 
+# Winter conditions (Phase 15.3): what slows a winter hike is mainly snow or
+# ice underfoot, and the user notes one or the other. They enter the fit as
+# one note, so a few hikes with either count together (ADR-030 gates).
+WINTER_CONDITIONS = frozenset({Condition.SNOW, Condition.ICE})
+WINTER_NOTE = "condition:snow_or_ice"
+
+
 def record_notes(record: TrackRecord) -> frozenset[str]:
-    """The user's notes as context-factor keys ("condition:mud")."""
+    """The user's notes as context-factor keys ("condition:mud"); snow and
+    ice become one key, ``WINTER_NOTE``."""
+    conditions = [c for c in record.conditions if c not in WINTER_CONDITIONS]
+    winter = [WINTER_NOTE] if set(record.conditions) & WINTER_CONDITIONS else []
     return frozenset(
-        [f"condition:{c}" for c in record.conditions]
+        [f"condition:{c}" for c in conditions]
+        + winter
         + [f"equipment:{e}" for e in record.equipment]
     )
 

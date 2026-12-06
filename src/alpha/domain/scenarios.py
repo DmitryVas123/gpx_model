@@ -367,3 +367,56 @@ def din_assumptions(
         source=AssumptionSource.USER if overridden else preset.source,
         label=None if overridden else preset.label,
     )
+
+
+# --- clock times from a start time (Phase 15.4) -------------------------------------
+
+DAY_S = 86_400.0
+
+
+def parse_start_time(text: str) -> float:
+    """``"HH:MM"`` (24 h) -> seconds after midnight. Raises ``ValueError``."""
+    hours, sep, minutes = text.strip().partition(":")
+    if (
+        not sep
+        or not hours.isdigit()
+        or not minutes.isdigit()
+        or len(minutes) != 2
+        or not 0 <= int(hours) <= 23
+        or not 0 <= int(minutes) <= 59
+    ):
+        raise ValueError(f"start time must be HH:MM (00:00 to 23:59), not {text!r}")
+    return int(hours) * 3600.0 + int(minutes) * 60.0
+
+
+def format_clock(seconds: float) -> str:
+    """Seconds after midnight of the start day -> ``"HH:MM"``, with ``"+1 d"``
+    from the next day on (rounded to the minute)."""
+    minutes = round(seconds / 60)
+    days, minutes = divmod(minutes, 24 * 60)
+    text = f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return text if days == 0 else f"{text} +{days} d"
+
+
+def clock_times(
+    result: ScenarioResult, start_s: float
+) -> tuple[tuple[float, ...], ...]:
+    """Estimated clock time at each timeline point, per scenario, in seconds
+    after midnight of the start day (above ``DAY_S`` on the next day).
+
+    Breaks and delay are not tied to places: they are spread in proportion
+    to the moving time up to each point, so the end equals the start plus
+    the scenario's estimated duration. Wall-clock arithmetic: a change of
+    daylight saving time during the hike is not taken into account.
+    """
+    if not 0 <= start_s < DAY_S:
+        raise ValueError("start_s must be within one day")
+    out = []
+    for p in result.timeline:
+        row = []
+        for s, moving in zip(result.scenarios, p.moving_s, strict=True):
+            b = s.breakdown
+            share = moving / b.moving_s if b.moving_s > 0 else 0.0
+            row.append(start_s + moving + (b.break_s + b.delay_s) * share)
+        out.append(tuple(row))
+    return tuple(out)
