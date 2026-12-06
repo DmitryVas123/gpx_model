@@ -93,7 +93,8 @@ class TimelinePoint:
 
     distance_m: float  # along the profile
     elevation_m: float | None
-    kind: str  # "start" | "top" | "bottom" | "highest" | "end"
+    # "start" | "top" | "bottom" | "highest" | "turnaround" | "end" | "back"
+    kind: str
     moving_s: tuple[float, ...]  # one per speed multiplier, as the scenarios
 
 
@@ -176,6 +177,7 @@ def run_scenarios(
     speed_multipliers: tuple[float, ...] = DEFAULT_SPEED_MULTIPLIERS,
     method: str = "din33466",
     extra_notes: tuple[str, ...] = (),
+    timeline_marks: tuple[tuple[float, str], ...] = (),
 ) -> ScenarioResult:
     """Apply a registered method to an analysis, once per speed multiplier.
 
@@ -207,7 +209,9 @@ def run_scenarios(
         scenarios=scenarios,
         uncertainty_notes=_notes(analysis, assumptions, speed_multipliers)
         + extra_notes,
-        timeline=timeline(analysis, assumptions, speed_multipliers, spec.breakdown),
+        timeline=timeline(
+            analysis, assumptions, speed_multipliers, spec.breakdown, timeline_marks
+        ),
     )
 
 
@@ -216,6 +220,7 @@ def timeline(
     assumptions: DinAssumptions,
     speed_multipliers: tuple[float, ...],
     breakdown: Callable[..., ScenarioBreakdown] | None = None,
+    marks: tuple[tuple[float, str], ...] = (),
 ) -> tuple[TimelinePoint, ...]:
     """Moving time from the start to the top of each climb, the bottom of
     each descent, the highest point, and the end (Phase 14.1).
@@ -225,6 +230,10 @@ def timeline(
     their totals equal the route's (the hysteresis ascent of the analysis):
     the last point therefore equals the scenario's moving time. Breaks and
     delay are not placed along the route. Empty without complete elevation.
+
+    ``marks`` are extra points (distance on the profile, kind), e.g. the
+    turnaround of a route with a way back (Phase 15); each goes to the bin
+    whose end is nearest and takes the place of a point named there.
     """
     calc = breakdown or din33466_breakdown
     bins = analysis.profile
@@ -250,6 +259,9 @@ def timeline(
     if known:
         kinds.setdefault(max(known)[1], "highest")
     kinds.setdefault(len(bins) - 1, "end")
+    ends = [b.end_distance_m for b in bins]
+    for distance, kind in marks:
+        kinds[min(range(len(ends)), key=lambda i: abs(ends[i] - distance))] = kind
 
     def point(
         distance: float, up: float, down: float, ele: float | None, kind: str

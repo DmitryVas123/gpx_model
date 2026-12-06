@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-12-05)
+## Current state (2026-12-06)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -27,9 +27,10 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
+| 15 Round trips and winter conditions | in progress | Way back of a plan: the same way or another plan (15.1, 15.2) | 032 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `30`, database schema `6`.
+Versions: algorithm `0.3.0`, report format `31`, database schema `7`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -56,8 +57,9 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
-(planning a hike) is done on the branch `ph-14`, not merged yet.
+Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
+(planning a hike) too (PR #11). Phase 15 (round trips and winter
+conditions) is in progress on the branch `ph-15`: 15.1 and 15.2 are built.
 
 ## Open items
 
@@ -689,6 +691,60 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     where the time goes, compare it with what was walked and with
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
+
+### Phase 15 --- Round trips and winter conditions (in progress)
+
+**Why:** many planned routes go one way only, up to a summit or a hut,
+and the hike ends back at the start. The estimate should cover the whole
+hike. Whether snow and ice go with a slower pace is a fair question, but
+ALPHA answers it only with the user's own evidence (ADR-030). Estimates
+only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
+
+-   **15.1 and 15.2 built (2026-12-06, ADR-032):** `ReturnWay` in
+    `plan_returns` (schema 7), `alpha edit ID --return same|ID|none`,
+    `PATCH /tracks/{id}`, "Way back" in a plan's header; the analysed
+    route is joined in `track_for_analysis`, so every view, the sheet,
+    the map, and the export cover the round trip; `route` in the track
+    report and the timeline kinds `turnaround` and `back` (report format
+    31).
+-   **15.1 Same way back (plan):** a planned route can be marked "there and
+    back" (stored on the plan: `alpha edit ID --return same`, and on the
+    plan's page; `--return none` switches it off). The analysis then
+    uses the route followed by itself reversed: one profile, climb
+    sections, timeline ("Turnaround", "Back at the start"), scenarios,
+    Compare with a linked activity, the printable sheet, and the GPX
+    export (the whole track, waypoints on both legs) all cover the round
+    trip. The overview shows round-trip totals with the one-way values
+    noted below. The stored points are unchanged; the analysis cache is
+    cleared when the setting changes. Shown only on planned routes;
+    the page suggests it when the end is far from the start.
+-   **15.2 Another plan as the way back (plan):** the same setting can name a
+    second planned route (`--return 9`) for a different way down, chosen
+    by the user. The legs are joined in order; the way back is reversed
+    when its end, not its start, lies at the first leg's end, and the
+    page says so. A gap between the legs is never counted as distance (it
+    is a source-segment boundary) and is reported; a gap above 1000 m is
+    refused when the setting is made. Elevation follows the
+    analysis' series for both legs, with no silent fallback (a DEM
+    series needs a DEM profile of both).
+-   **15.3 Winter conditions as a context factor:** what matters in
+    winter is mainly snow or ice underfoot, not the calendar. "Winter
+    conditions" (snow or ice noted, Phase 12.1) becomes a candidate in
+    the context-factor fit (ADR-030), against hikes without either, with
+    the same gates and overlap check (e.g. against traction gear).
+    Descriptive only, on Personal speeds and in "What would help" ("needs
+    N more hikes with snow or ice on M routes"); never used in an
+    estimate. The meteorological season stays descriptive (Phase 12.2).
+-   **Not planned:** a way back routed by ALPHA on OpenStreetMap paths
+    (that is navigation, and would suggest that a way is passable); a
+    season factor in estimates before it passes the gates ("Later,
+    gated" in Phase 14), and a season factor by calendar.
+-   **Exit criteria:** a one-way plan marked as there and back, or
+    combined with a second plan, shows the whole hike in every view, the
+    sheet, and the export, with one-way values still visible; winter
+    conditions appear in the context factors with their gate status; English and
+    German for every new text; a new ADR for the return setting
+    (ADR-032).
 
 ### Later (only when a real need appears)
 

@@ -96,4 +96,5 @@ nav:
       - adr/029-historical-weather-archive.md
       - adr/030-context-factors.md
       - adr/031-plan-export-with-times.md
+      - adr/032-way-back-of-a-plan.md
   - For AI assistants: ai-assistants.md

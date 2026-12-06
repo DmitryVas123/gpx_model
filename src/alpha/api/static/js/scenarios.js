@@ -7,6 +7,12 @@ import { scenarioRange } from "./infographics.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 
+// Timeline points (Phase 14.1; turnaround and back: a way back, Phase 15).
+export const TIMELINE_KINDS = {
+  start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point",
+  turnaround: "turnaround", end: "end", back: "back at the start",
+};
+
 // Kept while the page is open, so switching tracks keeps your inputs.
 const form = { source: "standard", h: "", up: "", down: "", breakMin: "0" };
 
@@ -92,14 +98,13 @@ async function estimate(out, id) {
   const points = s.timeline?.points || [];
   if (points.length > 2) {
     const labels = s.scenarios.map((x) => x.label);
-    const kinds = { start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point", end: "end" };
     parts.push(el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
       el("div", { class: "scroll" }, table(
         [[t("km"), true], [t("Elevation"), true], [t("Point")], ...labels.map((l) => [t(l), true])],
-        points.map((p) => el("tr", { class: p.kind === "end" ? "total" : null },
+        points.map((p) => el("tr", { class: p.kind === "end" || p.kind === "back" ? "total" : null },
           el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
           el("td", { class: "num" }, metres(p.elevation_m)),
-          el("td", {}, t(kinds[p.kind] || p.kind)),
+          el("td", {}, t(TIMELINE_KINDS[p.kind] || p.kind)),
           ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))))))),
       el("p", { class: "muted" }, noteText(s.timeline.note)));
     if (trackItem(id)?.record.kind.value === "planned") parts.push(gpxLink(id, personal));

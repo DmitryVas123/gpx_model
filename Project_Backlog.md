@@ -1,6 +1,6 @@
 # Project Backlog
 
-Updated 2026-12-05. Ideas not yet scheduled, plus what is already planned.
+Updated 2026-12-06. Ideas not yet scheduled, plus what is already planned.
 Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ## Planned
@@ -22,6 +22,12 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **14.3 Alternative plans side by side**
 - [x] **14.4 Printable plan sheet**
 - [x] **14.5 Export a plan with estimated times as GPX waypoints**
+
+### Phase 15 --- Round trips and winter conditions
+
+- [x] **15.1 Same way back** for a one-way plan (stored on the plan)
+- [x] **15.2 Another plan as the way back** (chosen by the user)
+- [ ] **15.3 Winter conditions (snow or ice) as a descriptive context factor** (ADR-030 gates)
 
 ## High Priority
 

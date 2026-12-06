@@ -19,6 +19,7 @@ from alpha.application.tracks import (
     analysis_for,
     dem_profile_for,
     require_track,
+    timeline_marks,
 )
 from alpha.domain.analysis import Analysis, AnalysisParams
 from alpha.domain.scenarios import (
@@ -79,7 +80,11 @@ def estimate_duration(
         _, analysis = analysis_for(repo, track_id, p)
         dem = dem_profile_for(repo, track_id, p)
         result = run_scenarios(
-            analysis, assumptions, speed_multipliers, extra_notes=extra_notes
+            analysis,
+            assumptions,
+            speed_multipliers,
+            extra_notes=extra_notes,
+            timeline_marks=timeline_marks(repo, record, p),
         )
 
         sources: list[tuple[TrackRecord, ObservedRelation]] = []

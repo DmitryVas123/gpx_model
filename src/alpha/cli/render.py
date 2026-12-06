@@ -22,7 +22,12 @@ from alpha.application.paths import (
 from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
-from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
+from alpha.application.tracks import (
+    LikelyDuplicate,
+    RouteInfo,
+    TrackComparison,
+    TrackListItem,
+)
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
@@ -464,7 +469,7 @@ def scenarios(v: ScenarioView, out: TextIO) -> None:
             ele = "" if p.elevation_m is None else f"{p.elevation_m:>6.0f} m"
             times = " / ".join(hm(m) for m in p.moving_s)
             print(
-                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<8} {times}",
+                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<10} {times}",
                 file=out,
             )
         print(
@@ -1495,3 +1500,33 @@ def plan_export(v: PlanExport, path: Path, out: TextIO) -> None:
         "original GPX.",
         file=out,
     )
+
+
+def route(r: RouteInfo | None, track_id: int, out: TextIO) -> None:
+    """A planned route's way back (Phase 15): distances only."""
+    if r is None:
+        return
+    if r.return_way is None:
+        if r.end_to_start_m is not None and r.end_to_start_m > 500:
+            print(
+                f"  One way: the end is {km(r.end_to_start_m)} from the start "
+                f"(straight line). For a way back: alpha edit {track_id} --return same",
+                file=out,
+            )
+        return
+    way = (
+        "the same way back"
+        if r.return_way == "same"
+        else f"back by planned route #{r.return_track_id}"
+        + (" (reversed)" if r.back_reversed else "")
+    )
+    print(f"  There and back: {way}; values above cover both legs", file=out)
+    for name, leg in zip(("out", "back"), r.legs, strict=False):
+        s = leg.summary
+        print(
+            f"    {name:<5} {km(s.distance_m)}, ascent {m(s.ascent_m)}, "
+            f"descent {m(s.descent_m)}",
+            file=out,
+        )
+    if r.gap_m:
+        print(f"    gap between the legs {m(r.gap_m)} (not counted)", file=out)

@@ -15,6 +15,7 @@ from alpha.domain.track import (
     Effort,
     ElevationSource,
     Equipment,
+    ReturnWay,
     Season,
     TrackKind,
 )
@@ -176,6 +177,12 @@ class TrackRecord(Strict):
     season: Season | None = Field(
         description="meteorological season of the start, by hemisphere (Phase 12)"
     )
+    return_way: ReturnWay | None = Field(
+        description="planned routes: the way back set by the user (Phase 15)"
+    )
+    return_track_id: int | None = Field(
+        description="the planned route used as the way back ('plan')"
+    )
     imported_at_utc: str | None
     read_warnings: list[Warning]
 
@@ -203,6 +210,28 @@ class AnalysisInfo(Strict):
     params: dict[str, Any]
 
 
+class RouteLeg(Strict):
+    track_id: int
+    reversed: bool = Field(description="walked against the route's own direction")
+    distance_m: float | None
+    ascent_m: float | None
+    descent_m: float | None
+
+
+class Route(Strict):
+    """A planned route's way back (Phase 15, ADR-032). Distances only."""
+
+    return_way: ReturnWay | None
+    return_track_id: int | None
+    end_to_start_m: float | None = Field(
+        description="straight line from the end to the start, as analysed"
+    )
+    turnaround_distance_m: float | None = Field(description="along the profile")
+    back_reversed: bool
+    gap_m: float | None = Field(description="between the legs; not counted")
+    legs: list[RouteLeg] = Field(description="each leg alone; empty without")
+
+
 class TrackAnalysis(Strict):
     """Full analysis of a stored track (``alpha show --json``)."""
 
@@ -215,6 +244,7 @@ class TrackAnalysis(Strict):
     climb_sections: list[Climb]
     profile: list[ProfileBin]
     warnings: list[Warning]
+    route: Route | None = Field(description="planned routes only (Phase 15)")
 
 
 class SourceFileInfo(Strict):
@@ -260,6 +290,13 @@ class TrackEdit(Strict):
     equipment: list[Equipment] | None = Field(
         default=None, description="replaces the noted equipment; [] clears it"
     )
+    return_way: ReturnWay | None = Field(
+        default=None,
+        description="planned routes: 'same' (reversed) or 'plan' with "
+        "return_track_id (Phase 15)",
+    )
+    return_track_id: int | None = None
+    clear_return: bool = False
 
 
 class Deletion(Strict):
@@ -436,7 +473,7 @@ class Scenarios(Strict):
 class TimelinePoint(Strict):
     distance_m: float
     elevation_m: float | None
-    kind: Literal["start", "top", "bottom", "highest", "end"]
+    kind: Literal["start", "top", "bottom", "highest", "turnaround", "end", "back"]
     moving_s: dict[str, float] = Field(description="per scenario label")
 
 

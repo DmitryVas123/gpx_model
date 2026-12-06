@@ -94,6 +94,7 @@ gpx_model/
 │   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
 │   │   ├── overlap.py             # how far two lines follow each other (13.3)
+│   │   ├── route.py               # a plan with its way back (ADR-032)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -118,7 +119,8 @@ gpx_model/
 │   │   ├── split.py               # model 2: flat and vertical factors
 │   │   └── diagnostics.py         # trend checks, extrapolation (ADR-024)
 │   ├── application/
-│   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete
+│   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete;
+│   │   │                          #   the analysed route with its way back (ADR-032)
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
 │   │   ├── elevation.py           # enrich_track, elevation_check, get_tiles
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions

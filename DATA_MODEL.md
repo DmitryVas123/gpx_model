@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `30`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `31`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -508,7 +508,7 @@ not.
 
 Every JSON output is built in `alpha.report` and is identical from the
 CLI (`--json`) and the API. Each report carries `format_version`
-(currently `"30"`).
+(currently `"31"`).
 
 | Report | CLI | API | Contents |
 |---|---|---|---|
@@ -586,6 +586,9 @@ Format history:
 -   29 added `plan_against_activity` to comparison reports (Phase 14.2).
 -   30 added the alternatives report (`alpha alternatives --json`,
     `GET /alternatives?ids=`; Phase 14.3).
+-   31 added `return_way` and `return_track_id` to track records, `route`
+    to the stored track report (`alpha show --json`, `GET /tracks/{id}`),
+    and the timeline kinds `turnaround` and `back` (§7.15, ADR-032).
 
 The report itself contains:
 
@@ -761,7 +764,8 @@ class ScenarioResult:
 class TimelinePoint:
     distance_m: float                 # along the profile
     elevation_m: float | None
-    kind: str                         # start | top | bottom | highest | end
+    kind: str                         # start | top | bottom | highest |
+                                      # turnaround | end | back (§7.15)
     moving_s: tuple[float, ...]       # one per speed multiplier
 ```
 
@@ -770,7 +774,10 @@ up to the end of each climb section (`top` for a climb, `bottom` for a
 descent), the highest point, and the end. Distance, ascent, and descent up
 to a point come from the profile bins, scaled so their totals equal the
 route's (hysteresis ascent), so the last point equals the scenario's moving
-time exactly. Breaks and delay are not placed along the route. JSON:
+time exactly. Breaks and delay are not placed along the route. A route
+with a way back adds `turnaround` at the end of the first leg and, when the
+end lies within 200 m of the start, names the end `back` (§7.15); each
+takes the place of a point named in the same bin. JSON:
 `timeline` with `provenance` `estimated`, `note`, and `points[]`
 (`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
 
@@ -1247,13 +1254,14 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   GPX 1.1, creator `ALPHA (alpha-gpx)`: the track's points as read
     (`ele_raw_m`, no `<time>`), one `<trkseg>` per source segment, and a
     `<wpt>` per timeline point after the start (§7.2: `top`, `bottom`,
-    `highest`, `end`).
+    `highest`, `turnaround`, `end`, `back`). With a way back (§7.15) the
+    track is the whole route as walked.
 -   Waypoint position: `positions_at(track, distances_m, min_step_m)`,
     linear between the neighbouring points at the timeline's
     `distance_m` on the profile axis; `<ele>` is the interpolated
     recorded elevation, rounded to 0.1 m.
 -   Waypoint `name`: "Top of climb N" / "Bottom of descent N" / "Highest
-    point" / "End", then ", about H:MM h" (baseline moving time from the
+    point" / "Turnaround" / "End" / "Back at the start", then ", about H:MM h" (baseline moving time from the
     start, rounded to 5 min). `desc`: the time to the minute, the range
     (fastest to slowest scenario), the assumptions, km, elevation of the
     analysis series, "An estimate, not a schedule."
@@ -1261,6 +1269,41 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
     (`application/gpx+xml`, attachment
     `alpha_plan_{id}[_personal]_times.gpx`).
+
+### 7.15 Way back of a planned route (Phase 15, ADR-032)
+
+-   `ReturnWay` (`alpha.domain.track`): `same` (the route reversed) or
+    `plan` (another planned route, `return_track_id`). Set by the user
+    only (`alpha edit ID --return same|ID|none`, `PATCH /tracks/{id}`
+    with `return_way`, `return_track_id`, `clear_return`); stored in
+    `plan_returns` (§10). ALPHA never chooses a way.
+-   `alpha.domain.route`: `there_and_back(track)` appends the reversed
+    points without repeating the turnaround and continues the last source
+    segment through it; `with_way_back(route, back)` appends the second
+    plan as new source segments (the gap is never counted), reversed when
+    its end lies nearer the route's end than its start. Timestamps are
+    NaN. `JoinedRoute`: `track`, `turnaround_index`, `back_reversed`,
+    `gap_m`, `end_to_start_m`.
+-   What is analysed (`application.tracks.track_for_analysis`): the joined
+    route, with the elevation series of `params.elevation` for both legs
+    (a DEM series needs a DEM profile of both; no fallback). Every view
+    (summary, profile, climbs, paths, scenarios, timeline, comparison,
+    alternatives, sheet, export, map geometry) therefore covers the whole
+    hike. The stored points are unchanged.
+-   Checks: planned routes only, at least two points each; the second plan
+    must be planned and start or end within `MAX_RETURN_GAP_M` (1000 m,
+    straight line) of the route's end (a check of the user's choice, not
+    an analysis parameter).
+-   Cached analyses are dropped when the way back changes, and for every
+    plan coming back by a track whose analyses are dropped. A track that
+    stops being a plan loses its way back, and so do the plans that came
+    back by it; deleting the second plan's file removes the way back.
+-   `route` in the stored track report (planned routes; null otherwise):
+    `return_way`, `return_track_id`, `end_to_start_m` (straight line, as
+    analysed), `turnaround_distance_m` (on the profile), `back_reversed`,
+    `gap_m`, and `legs[]` (`track_id`, `reversed`, `distance_m`,
+    `ascent_m`, `descent_m`: each leg analysed alone in the direction
+    walked). Distances only, never coordinates.
 
 ## 8. Data quality
 
@@ -1340,7 +1383,7 @@ Used consistently in code, API, and UI (matching PROJECT_VISION.md):
 
 ## 10. Persistence (SQLite, MVP; ADR-002)
 
-Implemented in `alpha.persistence.schema` (schema version 6; additive
+Implemented in `alpha.persistence.schema` (schema version 7; additive
 upgrades from older versions run automatically). The data
 directory of a profile (default `data/local/`, git-ignored; §7.8) holds
 `alpha.db` and `files/<sha256>.gpx`, an unmodified copy of every imported
@@ -1357,12 +1400,13 @@ source_files 1 ── * tracks 1 ── * track_points
                     tracks 1 ── 0..1 track_annotations
                     tracks 1 ── * track_tags          (conditions, equipment)
                     tracks 1 ── 0..1 track_weather    (archive lookup, ADR-029)
+                    tracks (planned) 1 ── 0..1 plan_returns ── 0..1 tracks (planned)
                     tracks (activity) * ── 0..1 tracks (planned)   via planned_track_id
 ```
 
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
 `terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`; 6
-added `track_weather`. Each upgrade only adds
+added `track_weather`; 7 added `plan_returns`. Each upgrade only adds
 tables and runs automatically on first use (ADR-002), after a copy of the
 database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
 
@@ -1460,6 +1504,13 @@ user edits the track's kind or elevation source.
     `hourly_json` (the `HourlyWeather` columns), `retrieved_at_utc`.
 -   Written only by `alpha weather ID --yes` or `POST
     /tracks/{id}/weather`. The location that was sent is not stored.
+
+### `plan_returns` (schema 7; ADR-032)
+
+-   Primary key `track_id` (cascade); `way` (`same` | `plan`),
+    `return_track_id` (nullable, cascade: deleting the second plan removes
+    the way back), `updated_at_utc`.
+-   Set only by `alpha edit --return` or `PATCH /tracks/{id}`.
 
 DEM tiles themselves are cached as files in `<data dir>/dem/<dataset>/`
 with a JSON sidecar (bounds, retrieval time). Local tiles (`BY_DGM1`) are

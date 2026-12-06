@@ -10,6 +10,7 @@ import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
 import { t } from "./i18n.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
+import { routeNote, wayBackPicker } from "./route.js";
 import { renderScenarios } from "./scenarios.js";
 import { issueLabel, noteText } from "./notes.js";
 import { weatherBlock } from "./weather.js";
@@ -187,6 +188,7 @@ function header(record, analysis, refresh) {
       ? { planned_track_id: Number(plan.value) } : { clear_planned_track: true }));
     edits.push(el("label", {}, t("Effort") + " ", effort), el("label", {}, t("Followed plan") + " ", plan));
   }
+  if (record.kind.value === "planned") edits.push(wayBackPicker(record, save));
   const links = [];
   if (record.planned_track_id) {
     links.push(el("a", { href: `#/compare/${record.planned_track_id}/${record.id}` }, t("Compare with its plan")));
@@ -233,6 +235,7 @@ function overview(body, item, analysis) {
       metric(t("Elapsed time"), hm(s.elapsed_time_s.value), s.elapsed_time_s.value == null),
       metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
       metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
+    ...routeNote(analysis.route),
     el("p", { class: "muted" }, item.record.kind.value === "planned"
       ? t("All values calculated from the GPX file; a planned route has no times.")
       : t("All values calculated from the GPX file.")),

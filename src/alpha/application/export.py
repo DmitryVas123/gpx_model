@@ -3,11 +3,12 @@ ADR-031).
 
 The waypoints are the timeline's points (Phase 14.1) after the start: the
 top of each climb, the bottom of each descent, the highest point, and the
-end. Each is named with the baseline moving time from the start, rounded to
-5 minutes ("Top of climb 2, about 2:40 h"); its description has the
-faster-slower range and the assumptions. The file carries the route's
-coordinates: it is written only when the user asks for it, and its content
-is never logged or printed.
+end (with a way back, Phase 15: the turnaround, and "Back at the start" on
+the whole track as walked). Each is named with the baseline moving time
+from the start, rounded to 5 minutes ("Top of climb 2, about 2:40 h"); its
+description has the faster-slower range and the assumptions. The file
+carries the route's coordinates: it is written only when the user asks for
+it, and its content is never logged or printed.
 """
 
 from dataclasses import dataclass
@@ -17,7 +18,12 @@ from alpha.application.scenarios import (
     estimate_duration,
     estimate_personal,
 )
-from alpha.application.tracks import InvalidEditError, Workspace, require_track
+from alpha.application.tracks import (
+    InvalidEditError,
+    Workspace,
+    require_track,
+    route_track,
+)
 from alpha.domain.analysis import AnalysisParams
 from alpha.domain.geometry import positions_at
 from alpha.domain.scenarios import TimelinePoint, din_assumptions
@@ -30,7 +36,9 @@ _LABELS = {
     "top": "Top of climb",
     "bottom": "Bottom of descent",
     "highest": "Highest point",
+    "turnaround": "Turnaround",
     "end": "End",
+    "back": "Back at the start",
 }
 
 
@@ -78,7 +86,7 @@ def export_plan(
                 f"track {track_id} is not a planned route; only plans are "
                 "exported with estimated times"
             )
-        track = repo.load_track(track_id)
+        track = route_track(repo, track_id)  # with the way back (Phase 15)
     view: ScenarioView = (
         estimate_personal(ws, track_id, p, baseline_params)
         if personal

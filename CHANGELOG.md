@@ -6,6 +6,14 @@ with each release.
 
 ## Unreleased
 
+-   **Way back of a plan (15.1, 15.2):** a one-way planned route can come
+    back the same way (`alpha edit ID --return same`) or by another
+    planned route (`--return ID`), chosen by you; "Way back" on the page.
+    Values, timeline ("turnaround", "back at the start"), estimates,
+    Compare, the sheet, the map, and the GPX export cover the whole hike;
+    each leg's own values are shown too. A gap between two plans is not
+    counted. Database schema `7` (new table `plan_returns`, upgraded
+    automatically after a backup), report format `31` (ADR-032).
 -   **Plan as GPX with times (14.5):** `alpha export-plan ID --out FILE`
     and the page's download links (Scenarios tab, printable sheet) write
     a planned route with a waypoint at each timeline point, named with

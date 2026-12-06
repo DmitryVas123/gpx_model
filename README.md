@@ -184,6 +184,20 @@ alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 
 alpha export-plan 1 --out plan_times.gpx --personal   # the same with your fitted speeds
 ```
 
+A plan that goes one way only (up to a summit, say) can include the way
+back, chosen by you: the same way reversed, or another planned route.
+Every value, estimate, the sheet, and the export then cover the whole
+hike; the page shows each leg's own values below. ALPHA never picks a way
+itself.
+
+``` bash
+alpha edit 8 --return same    # there and back the same way
+alpha edit 8 --return 9       # back by planned route #9 (reversed if drawn the other way)
+alpha edit 8 --return none    # one way again
+```
+
+On the page: "Way back" in a planned route's header.
+
 The exported GPX has the planned route and a waypoint at each timeline
 point, named with the estimated moving time, for a watch or a phone app.
 It contains the route's coordinates, like the original file. On the

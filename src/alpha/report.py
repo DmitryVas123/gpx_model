@@ -20,7 +20,7 @@ from alpha.application.plans import PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.scenarios import ObservedTime, PlanAgainstActivity
-from alpha.application.tracks import ProfilePreview, TrackView
+from alpha.application.tracks import ProfilePreview, RouteInfo, TrackView
 from alpha.application.weather import WeatherView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
@@ -63,7 +63,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "30"
+REPORT_FORMAT_VERSION = "31"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -489,6 +489,8 @@ def record_report(r: TrackRecord) -> dict[str, Any]:
         "conditions": [str(c) for c in r.conditions],
         "equipment": [str(e) for e in r.equipment],
         "season": None if r.season is None else str(r.season),
+        "return_way": None if r.return_way is None else str(r.return_way),
+        "return_track_id": r.return_track_id,
         "imported_at_utc": _iso(r.imported_at_utc),
         "read_warnings": [warning_report(w) for w in r.read_warnings],
     }
@@ -1035,6 +1037,32 @@ def stored_track_report(view: TrackView) -> dict[str, Any]:
     return {
         "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
         **track_report(view.track, view.analysis, view.dem),
+        "route": route_report(view.route),
+    }
+
+
+def route_report(route: RouteInfo | None) -> dict[str, Any] | None:
+    """A planned route's way back (Phase 15, ADR-032); null for other
+    tracks. Distances only, never coordinates."""
+    if route is None:
+        return None
+    return {
+        "return_way": None if route.return_way is None else str(route.return_way),
+        "return_track_id": route.return_track_id,
+        "end_to_start_m": _round(route.end_to_start_m, 0),
+        "turnaround_distance_m": _round(route.turnaround_distance_m, 1),
+        "back_reversed": route.back_reversed,
+        "gap_m": _round(route.gap_m, 0),
+        "legs": [
+            {
+                "track_id": leg.track_id,
+                "reversed": leg.reversed,
+                "distance_m": _round(leg.summary.distance_m, 1),
+                "ascent_m": _round(leg.summary.ascent_m, 1),
+                "descent_m": _round(leg.summary.descent_m, 1),
+            }
+            for leg in route.legs
+        ],
     }
 
 

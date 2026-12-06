@@ -9,9 +9,8 @@ import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
-import { gpxLink } from "./scenarios.js";
-
-const KINDS = { start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point", end: "end" };
+import { routeNote } from "./route.js";
+import { TIMELINE_KINDS, gpxLink } from "./scenarios.js";
 
 export async function renderSheet(view, id) {
   const item = id == null ? null : trackItem(id);
@@ -67,6 +66,7 @@ function fill(sheet, record, analysis, din, personal, paths) {
     el("p", { class: "muted" }, [t(record.kind.value), t("from {file}", { file: analysis.stored.source_filename }),
       t("printed {date}", { date: new Date().toISOString().slice(0, 10) })].join(" · ")),
     el("div", { class: "metrics" }, ...tiles),
+    ...routeNote(analysis.route),
     el("p", { class: "muted" }, t("Distance, ascent, and elevation are calculated from the GPX file; times are "
       + "estimated moving times without breaks (below: faster to slower scenario).")),
     chart, legend,
@@ -99,10 +99,10 @@ function timeline(din, personal) {
   const head = [[t("km"), true], [t("Elevation"), true], [t("Point")],
     ...labels.map((l) => [t("DIN, {scenario}", { scenario: t(l) }), true])];
   if (mine) head.push([t("Your speeds"), true]);
-  const rows = points.map((p, n) => el("tr", { class: p.kind === "end" ? "total" : null },
+  const rows = points.map((p, n) => el("tr", { class: p.kind === "end" || p.kind === "back" ? "total" : null },
     el("td", { class: "num" }, num(p.distance_m / 1000, 1)),
     el("td", { class: "num" }, metres(p.elevation_m)),
-    el("td", {}, t(KINDS[p.kind] || p.kind)),
+    el("td", {}, t(TIMELINE_KINDS[p.kind] || p.kind)),
     ...labels.map((l) => el("td", { class: "num" }, hm(p.moving_s[l]))),
     mine ? el("td", { class: "num" }, hm(mine[n].moving_s.baseline)) : null));
   return [
