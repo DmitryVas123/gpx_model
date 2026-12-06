@@ -26,9 +26,9 @@
 | 11 Page redesign and progress view | ✅ | List + detail page with tabs and addresses, English/German, progress view (speed by date, months, repeated routes, bests), infographics, drag and drop, list editing; `alpha progress` | 026, 027 |
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
-| 14 Planning a hike | 🔄 | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet; next: GPX export | — |
+| 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 so far are unreleased.
+Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
 Versions: algorithm `0.3.0`, report format `30`, database schema `6`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
@@ -56,8 +56,8 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-Phase 13 (easier data, clearer feedback) is merged (PR #10). In progress:
-Phase 14 (planning a hike), on the branch `ph-14`.
+Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
+(planning a hike) is done on the branch `ph-14`, not merged yet.
 
 ## Open items
 
@@ -640,7 +640,7 @@ extended list (UX review follow-up).
     suggestion; many activities can be annotated at once; the page says
     what data is missing; German for every new text.
 
-### Phase 14 --- Planning a hike (in progress, 2026-12-05)
+### Phase 14 --- Planning a hike (done, 2026-12-05)
 
 **Why:** ALPHA pays off before a hike: how long, where the time goes,
 how alternatives compare, and what to take along on paper or on the
@@ -676,7 +676,11 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     print styles keep it to one A4 page in light colours.
 -   **14.4 Printable plan sheet (plan):** profile, climbs, path types, and the
     timeline on one page (print styles; print or save as PDF).
--   **14.5 Export:** a planned route with estimated times as GPX
+-   **14.5 built (2026-12-05):** `export_plan` (ADR-031), `alpha
+    export-plan ID --out FILE [--personal]`, `GET /tracks/{id}/export.gpx`,
+    download links in the Scenarios tab and on the sheet: the route with a
+    waypoint per timeline point named with the estimated moving time.
+-   **14.5 Export (plan):** a planned route with estimated times as GPX
     waypoints (e.g. "Top of climb 2, about 2:40 h"), for a watch or an
     app.
 -   **Later, gated:** "what if" with a note, only once a real context

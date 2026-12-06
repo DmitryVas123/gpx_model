@@ -76,3 +76,36 @@ def test_closed_loop_keeps_its_far_point() -> None:
         make_track(lat.tolist(), lon.tolist()), tolerance_m=2.0
     ).parts
     assert len(part.lat_deg) > 10  # a circle needs many points
+
+
+# --- positions along the profile axis (Phase 14.5) ---------------------------
+
+
+def test_positions_at_interpolate_along_the_line() -> None:
+    from alpha.domain.geometry import positions_at
+
+    track = line_track(10.0, 1000.0, lambda d: 500 + d / 10)
+    total = float(cumulative_distance_m(track)[-1])
+    start, mid, end, beyond = positions_at(track, (0.0, 255.0, total, total + 50))
+    assert start.lat_deg == pytest.approx(LAT0)
+    assert start.ele_m == pytest.approx(500)
+    # 255 m north of the start, halfway between two points 10 m apart.
+    assert (mid.lat_deg - LAT0) / DEG_PER_METRE == pytest.approx(255, abs=0.5)
+    assert mid.ele_m == pytest.approx(525.5, abs=0.1)
+    assert mid.lon_deg == pytest.approx(LON0)
+    assert end.lat_deg == pytest.approx(float(track.lat_deg[-1]))
+    assert beyond.distance_m == pytest.approx(total)  # clamped to the end
+
+
+def test_positions_at_handle_missing_elevation_and_segments() -> None:
+    from alpha.domain.geometry import positions_at
+
+    # Two source segments with a 500 m jump between them: no distance accrues
+    # across the boundary, so 150 m lies in the second segment.
+    lat = [LAT0 + i * 100 * DEG_PER_METRE for i in (0, 1, 6, 7)]
+    track = make_track(lat, ele=[np.nan, np.nan, 700.0, np.nan], segment=[0, 0, 1, 1])
+    a, b = positions_at(track, (50.0, 150.0))
+    assert a.ele_m is None
+    assert (b.lat_deg - LAT0) / DEG_PER_METRE == pytest.approx(650, abs=1)
+    assert b.ele_m == 700.0  # the one known neighbour
+    assert positions_at(make_track([]), (1.0,)) == ()

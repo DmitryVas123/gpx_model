@@ -95,4 +95,5 @@ nav:
       - adr/028-activity-context-annotations.md
       - adr/029-historical-weather-archive.md
       - adr/030-context-factors.md
+      - adr/031-plan-export-with-times.md
   - For AI assistants: ai-assistants.md

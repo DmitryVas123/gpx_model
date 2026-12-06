@@ -9,6 +9,7 @@ import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
+import { gpxLink } from "./scenarios.js";
 
 const KINDS = { start: "start", top: "top of a climb", bottom: "bottom of a descent", highest: "highest point", end: "end" };
 
@@ -34,6 +35,9 @@ export async function renderSheet(view, id) {
   const personal = await api(`/tracks/${id}/scenarios?assumptions=personal&${q}`).catch(() => null);
   const paths = (await loadPaths(id)).report;
   fill(sheet, item.record, analysis, din, personal, paths);
+  if (item.record.kind.value === "planned") {
+    tools.after(el("div", { class: "no-print" }, gpxLink(id, false, !personal), personal ? gpxLink(id, true) : null));
+  }
 }
 
 // A time tile: the baseline moving time, the faster–slower range below it.

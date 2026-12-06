@@ -90,11 +90,13 @@ gpx_model/
 │   │   ├── scenarios.py           # method registry, din33466, assumptions
 │   │   ├── reference_elevation.py # DEM knots, comparison, drift
 │   │   ├── terrain.py             # terrain slope from DEM probes
-│   │   ├── geometry.py            # simplified geometry for the map (ADR-022)
+│   │   ├── geometry.py            # simplified geometry for the map (ADR-022),
+│   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
 │   │   ├── overlap.py             # how far two lines follow each other (13.3)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
+│   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
 │   │   ├── repository.py          # Database, Repository, records
@@ -128,6 +130,7 @@ gpx_model/
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
+│   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/
@@ -330,6 +333,7 @@ if transparent models stop being enough), and PostGIS.
 | `GET /tracks/{id}/geometry` | Simplified coordinates for the local map: the only response with coordinates (ADR-022) |
 | `GET /map/info`, `GET /map/basemap.pmtiles` | Whether an offline basemap exists; the file itself (range requests) |
 | `GET /alternatives?ids=1,2` | Two to four tracks side by side (not ranked) |
+| `GET /tracks/{id}/export.gpx` | A planned route as GPX with estimated times as waypoints (a download; ADR-031) |
 | `GET /data-check` | What to fix in the stored tracks, recording notes, activities not noted yet |
 | `GET /tracks/{id}/plan-suggestions` | Planned routes the activity seems to have followed (shares, no coordinates; nothing is linked) |
 | `GET /tracks/{id}/paths` | Path type and surface as mapped in OpenStreetMap (ADR-025); 409 `OSM_DATA_MISSING` without data |
@@ -390,8 +394,9 @@ says so. Personal profiles never fit on generated hikes.
     including planned routes; only synthetic test fixtures are.
 -   Start and end points can reveal home or accommodation: they are
     never logged. Coordinates appear only in `GET /tracks/{id}/geometry`
-    for the local map; never in other reports, CLI output, logs, or
-    prompts (ADR-022, checked by a test).
+    for the local map, and in the GPX export of a planned route that the
+    user asks for (a file or a download, ADR-031); never in other
+    reports, CLI output, logs, or prompts (ADR-022, checked by a test).
 -   **Network access is opt-in and limited to four adapters:**
     -   `osm` (`alpha get-osm --yes`): Geofabrik's region list and whole
         regional files, MD5-verified; Geofabrik learns the regions,

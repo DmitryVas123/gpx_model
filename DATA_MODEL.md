@@ -610,9 +610,10 @@ The report itself contains:
 
 ### 6.2 Track geometry (ADR-022)
 
-The only output with coordinates. It is served to the local page as
+The only report with coordinates. It is served to the local page as
 `GET /tracks/{id}/geometry`; no CLI command prints it, and no other
-report, log, or prompt contains coordinates.
+report, log, or prompt contains coordinates. The one other output with
+coordinates is the GPX export of a planned route (§7.14, ADR-031).
 
 -   `track_geometry(track, tolerance_m=2.0, min_step_m=0.0)`:
     -   Douglas-Peucker per source segment, in local metres;
@@ -1237,6 +1238,29 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     condition or equipment.
 -   JSON: `format_version`, `tracks_checked`, `items[]` (`track_id`,
     `name`, `kind`, `issues[]`), `unnoted_activity_ids`. Nothing is changed.
+
+### 7.14 Plan export with estimated times (Phase 14.5, ADR-031)
+
+-   `export_plan(ws, track_id, params, personal=False)`: planned routes
+    only (`INVALID_EDIT` otherwise); personal speeds must be fitted
+    (`BASELINE_NOT_FITTED`, no fallback).
+-   GPX 1.1, creator `ALPHA (alpha-gpx)`: the track's points as read
+    (`ele_raw_m`, no `<time>`), one `<trkseg>` per source segment, and a
+    `<wpt>` per timeline point after the start (§7.2: `top`, `bottom`,
+    `highest`, `end`).
+-   Waypoint position: `positions_at(track, distances_m, min_step_m)`,
+    linear between the neighbouring points at the timeline's
+    `distance_m` on the profile axis; `<ele>` is the interpolated
+    recorded elevation, rounded to 0.1 m.
+-   Waypoint `name`: "Top of climb N" / "Bottom of descent N" / "Highest
+    point" / "End", then ", about H:MM h" (baseline moving time from the
+    start, rounded to 5 min). `desc`: the time to the minute, the range
+    (fastest to slowest scenario), the assumptions, km, elevation of the
+    analysis series, "An estimate, not a schedule."
+-   CLI `alpha export-plan ID --out FILE [--force] [--personal]`; API
+    `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
+    (`application/gpx+xml`, attachment
+    `alpha_plan_{id}[_personal]_times.gpx`).
 
 ## 8. Data quality
 

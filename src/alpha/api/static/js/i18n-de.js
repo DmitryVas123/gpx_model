@@ -547,4 +547,8 @@ export default {
   "Your speeds": "Deine Geschwindigkeiten",
   "Your notes": "Deine Notizen",
   "printed {date}": "gedruckt am {date}",
+  // Phase 14.5: GPX with times
+  "Download GPX with these times (DIN 33466 standard)": "GPX mit diesen Zeiten herunterladen (DIN-33466-Standard)",
+  "Download GPX with these times (your speeds)": "GPX mit diesen Zeiten herunterladen (deine Geschwindigkeiten)",
+  "Times as waypoints for a watch or an app; the file contains the route's coordinates.": "Zeiten als Wegpunkte für eine Uhr oder App; die Datei enthält die Koordinaten der Route.",
 };

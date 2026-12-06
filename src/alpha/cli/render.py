@@ -2,6 +2,7 @@
 
 import hashlib
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TextIO
 
 from alpha.application.alternatives import Alternatives
@@ -11,6 +12,7 @@ from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
+from alpha.application.export import PlanExport
 from alpha.application.paths import (
     OfflineOsmPlan,
     OsmResult,
@@ -1473,5 +1475,23 @@ def alternatives(v: Alternatives, out: TextIO) -> None:
     print(
         "  Not ranked. Estimates exclude breaks; which route suits the day is your "
         "decision.",
+        file=out,
+    )
+
+
+def plan_export(v: PlanExport, path: Path, out: TextIO) -> None:
+    """Names and descriptions only: the file's coordinates are never printed."""
+    name = v.record.name or "(unnamed)"
+    print(
+        f"Wrote {path}: plan #{v.record.id} {name} with {len(v.waypoints)} "
+        f"waypoints, estimated with {v.assumptions}.",
+        file=out,
+    )
+    for w in v.waypoints:
+        print(f"  {w.name}", file=out)
+        print(f"    {w.description}", file=out)
+    print(
+        "The file contains the route's coordinates: share it as you would the "
+        "original GPX.",
         file=out,
     )

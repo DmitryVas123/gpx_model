@@ -15,8 +15,8 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** release `0.2.0`; Phases 0–13 are done, Phase 14 (planning a
-hike) is in progress:
+**Status:** release `0.2.0`; Phases 0–14 are done (13 and 14 not yet
+released):
 -   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
 -   an offline map, and path type and surface from OpenStreetMap;
@@ -25,7 +25,8 @@ hike) is in progress:
     factors (Phase 12);
 -   folder and export-archive import, duplicate warnings, plan
     suggestions, editing many at once, a data check, backups (Phase 13);
--   a timeline for planned routes and plan against activity (Phase 14).
+-   planning a hike: a timeline, plan against activity, routes side by
+    side, a printable sheet, and a GPX with estimated times (Phase 14).
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md), [Project_Backlog.md](Project_Backlog.md),
 and [CHANGELOG.md](CHANGELOG.md).
@@ -178,6 +179,16 @@ A planned route's header on the page links to a **printable sheet**
 timeline, and space for your notes on one page. Print it, or save it as a
 PDF from the browser's print dialog.
 
+``` bash
+alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …
+alpha export-plan 1 --out plan_times.gpx --personal   # the same with your fitted speeds
+```
+
+The exported GPX has the planned route and a waypoint at each timeline
+point, named with the estimated moving time, for a watch or a phone app.
+It contains the route's coordinates, like the original file. On the
+page: the Scenarios tab of a planned route, or its printable sheet.
+
 `alpha baseline` fits:
 -   one speed factor once you have 5 different routes;
 -   separate flat and climbing speeds once you have 8 routes that differ
@@ -324,7 +335,8 @@ The page can:
     and the track on a map (the two follow each other's pointer);
 -   compare two tracks, and a plan with the activity that followed it;
 -   estimate durations with standard or personal speeds, with a timeline;
--   put two to four routes side by side, and print a plan sheet;
+-   put two to four routes side by side, print a plan sheet, and download
+    a plan as GPX with its estimated times;
 -   show the terrain-model check, the path types, and archived weather,
     each fetched only after a confirmation;
 -   explain results, optionally reworded by the local model;

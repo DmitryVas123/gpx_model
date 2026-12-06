@@ -22,6 +22,7 @@ from alpha.application.elevation import (
     get_tiles,
     plan_tiles,
 )
+from alpha.application.export import export_plan
 from alpha.application.paths import (
     OsmDataMissingError,
     OsmResult,
@@ -544,6 +545,32 @@ def _parser() -> argparse.ArgumentParser:
     _add_analysis_options(sub)
 
     sub = command(
+        "export-plan",
+        "write a planned route as GPX with estimated moving times as waypoints "
+        "(the file contains the route's coordinates)",
+        _export_plan,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument("--out", type=Path, required=True, help="the GPX file to write")
+    sub.add_argument(
+        "--force", action="store_true", help="overwrite --out if it exists"
+    )
+    sub.add_argument(
+        "--personal",
+        action="store_true",
+        help="times with speeds fitted from your activities (default: DIN 33466 "
+        "standard); fails if none is fitted yet",
+    )
+    sub.add_argument(
+        "--effort",
+        choices=sorted(EFFORT_SELECTIONS),
+        default=BaselineParams().effort,
+        help="with --personal: which efforts the speeds are fitted on "
+        "(default %(default)s)",
+    )
+    _add_analysis_options(sub)
+
+    sub = command(
         "model-status",
         "is the local Ollama server running with the explanation model?",
         _model_status,
@@ -725,6 +752,41 @@ def _alternatives(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(alternatives_report(result)))
         else:
             render.alternatives(result, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+    target: Path = args.out
+    if target.exists() and not args.force:
+        print(f"error: {target} exists; add --force to overwrite it", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        try:
+            result = export_plan(
+                ws,
+                args.track_id,
+                params,
+                personal=args.personal,
+                baseline_params=BaselineParams(effort=args.effort),
+            )
+        except (ScenarioInputError, BaselineNotFittedError) as exc:
+            print(f"error: track {args.track_id}: {exc}", file=out)
+            return EXIT_INVALID
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(result.gpx)
+        except OSError as exc:
+            print(f"error: cannot write {target}: {exc.strerror}", file=out)
+            return EXIT_INVALID
+        render.plan_export(result, target, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

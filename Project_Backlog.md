@@ -15,13 +15,13 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **13.6 Local model (Ollama) health message**
 - [x] **13.7 Repeat the independent UX review**
 
-### Phase 14 --- Planning a hike (in progress)
+### Phase 14 --- Planning a hike (done)
 
 - [x] **14.1 Timeline for a planned route** (estimated times per climb section)
 - [x] **14.2 Plan against activity in Compare** (estimated next to recorded time)
 - [x] **14.3 Alternative plans side by side**
 - [x] **14.4 Printable plan sheet**
-- [ ] **14.5 Export a plan with estimated times as GPX waypoints**
+- [x] **14.5 Export a plan with estimated times as GPX waypoints**
 
 ## High Priority
 

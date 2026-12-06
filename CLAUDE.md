@@ -78,8 +78,10 @@ in MVP_ROADMAP.md.
     goes through `t()` in `js/i18n.js`, and a new text needs its German
     entry in `js/i18n-de.js` (`tests/integration/test_page_i18n.py`).
 -   Coordinates leave the backend only through `GET /tracks/{id}/geometry`
-    for the local map (ADR-022). Never add them to another report, CLI
-    output, log, explanation, or prompt.
+    for the local map (ADR-022), and in the GPX export of a planned route
+    the user asks for (`alpha export-plan --out`, `GET
+    /tracks/{id}/export.gpx`; ADR-031). Never add them to another report,
+    CLI output, log, explanation, or prompt.
 -   rasterio only in `alpha.dem`; pmtiles only in `alpha.basemap`;
     osmium only in `alpha.osm`. Network access only in `alpha.dem`,
     `alpha.llm`, `alpha.basemap`, `alpha.osm`, and `alpha.weather`, and
