@@ -40,7 +40,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 - [x] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
 - [x] **16.2 The same climb, by shape** (any activity, ADR-040)
-- [ ] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
+- [x] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
 - [ ] **16.4 FIT import** (synthetic fixtures first, ADR-041)
 - [ ] **16.5 UX review** of the changed views, then close the phase
 
@@ -61,11 +61,11 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ## Medium Priority
 
-- [ ] **Climb Performance Analysis** (planned: Phase 16.2, 16.3)
+- [x] **Climb Performance Analysis** (Phase 16.2, 16.3, ADR-040)
   - **Summary:** Time and ascent rate per climb, and the same climb across
     different hikes.
-  - **Partly there:** time and m/h per climb section (UX review 2) and the
-    fastest climb. Recognising the same climb needs the overlap on sections.
+  - **Done:** `alpha climbs`, "Other walks" in the climb table of Map &
+    profile, and "Climbs walked more than once" on Progress.
 - [x] **Matched Activity Comparison** (Phase 15.3, ADR-034)
   - **Summary:** Side-by-side performance of activities on the same route.
   - **Done:** `alpha same-line` and "Walks of this line" on an activity's

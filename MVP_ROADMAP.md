@@ -30,8 +30,8 @@
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
-Versions: algorithm `0.3.0`, report format `37`, database schema `7`.
-The test suite has about 1,680 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `38`, database schema `7`.
+The test suite has about 1,700 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -971,6 +971,18 @@ list becomes a drawer.
     Thresholds measured with a script on generated hikes that share known
     climbs (shared, overlapping, and parallel climbs, walked up and down),
     reporting missed and false matches; computed on demand, not stored.
+-   **16.3 built (2026-12-09):** `domain.climb_performance` (moving and
+    elapsed time, m/h, and DIN speed factor of one walk up a climb),
+    `application.climbs.climbs_of` (each uphill climb of a track or plan
+    and every walk up the same climb, far activities skipped on their
+    boxes), `repeated_climbs` in Progress. `alpha climbs ID [--json]`,
+    `GET /tracks/{id}/climbs`, report format 38. The page: an "Other
+    walks" column in the climb table, the walks of each climb folded under
+    it ("this plan" and "walked up on N occasions" for a plan), and
+    "Climbs walked more than once" on Progress. Noise floor of one climb
+    0.91–1.10 (four seeds of 40 generated climbs, ADR-040). Checked in the
+    browser in English and German: the demo plan's climb shows its
+    activity; the demo has no climb walked on two activities.
 -   **16.3 Climb performance (plan):** for one climb, every time it was
     walked up: date, moving time on the climb (the moving clock of
     ADR-033, stops apart), elapsed time, ascent rate in m/h, the speed

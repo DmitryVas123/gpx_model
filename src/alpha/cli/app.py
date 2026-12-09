@@ -15,6 +15,7 @@ from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.check import check_data
+from alpha.application.climbs import climbs_of
 from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import (
     elevation_check,
@@ -114,6 +115,7 @@ from alpha.report import (
     activity_suggestions_report,
     alternatives_report,
     baseline_report,
+    climbs_report,
     comparison_explanation_input,
     comparison_report,
     data_check_report,
@@ -645,6 +647,15 @@ def _parser() -> argparse.ArgumentParser:
     _add_analysis_options(sub)
 
     sub = command(
+        "climbs",
+        "each uphill climb of a track and every time the same climb was "
+        "walked up, on any activity",
+        _climbs,
+    )
+    sub.add_argument("track_id", type=int)
+    _add_analysis_options(sub)
+
+    sub = command(
         "same-line",
         "an activity and the walks of its line, stretch by stretch: where one "
         "took longer than another",
@@ -917,6 +928,24 @@ def _pacing(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(pacing_report(view)))
         else:
             render.pacing(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _climbs(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        view = climbs_of(ws, args.track_id, params)
+        if args.json:
+            out.write(to_json(climbs_report(view)))
+        else:
+            render.climbs(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

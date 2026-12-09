@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **Climb performance (16.3):** every walk up the same climb, on any
+    activity: moving and elapsed time, m/h, speed factor, and the
+    difference to this track's time, marked beyond 0.91–1.10. `alpha
+    climbs ID`, `GET /tracks/{id}/climbs`, an "Other walks" column with
+    the walks under the climb table, and "Climbs walked more than once"
+    on Progress (report format `38`).
 -   **The same climb (16.2):** uphill climb sections are matched by shape
     across all activities, whatever route they were part of (ADR-040;
     shown in 16.3). Same-line groups are computed faster, with the same

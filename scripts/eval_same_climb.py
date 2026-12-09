@@ -18,6 +18,9 @@ uphill climb sections are cut out, and all of them are grouped together:
 For each ``min_share`` it reports pair precision and recall of the climb
 lines, which kinds were grouped with ``route-a``'s climb, how often a hike
 of the same climb did not give exactly one uphill section, and the time.
+The hikes are timed by DIN 33466 with the generator's local pace noise, the
+same hiker each time; the spread of the moving time on the climb between
+walks is the noise floor of one climb (``CLIMB_CHANCE``).
 
     python scripts/eval_same_climb.py --hills 12 --seed 1
 """
@@ -35,9 +38,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from synthetic_hikes import Path3, _from_xy, sample_points
+from synthetic_hikes import Path3, _from_xy, sample_points, schedule
 
 from alpha.domain.analysis import AnalysisParams, analyse
+from alpha.domain.climb_performance import climb_attempt
 from alpha.domain.climbs import Direction
 from alpha.domain.route_groups import RouteGroupParams
 from alpha.domain.same_climb import ClimbRef, same_climbs, uphill_lines
@@ -45,7 +49,6 @@ from alpha.domain.track import ElevationSource, Inference, Track, TrackKind
 
 SAME = ("route-a", "route-a-2", "route-b")
 OTHER = ("reversed", "upper-half", "lower-70", "parallel", "side-path")
-SPEED_M_S = 1.1
 STEP_M = 10.0
 
 
@@ -154,8 +157,10 @@ def to_track(
     x, y, ele = points.T
     lat, lon = _from_xy(x + origin[0], y + origin[1], 46.0, 8.0)
     p = Path3(lat, lon, 1000.0 + ele)
-    along = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
-    sampled, _ = sample_points(p, along / SPEED_M_S, 5.0, rng)
+    # Moving time by DIN 33466 with the generator's local pace noise, the
+    # same hiker every time (factor 1).
+    moving_at, _, _, _ = schedule(p, 1.0, 1.0, 1.0, rng)
+    sampled, _ = sample_points(p, moving_at, 5.0, rng)
     la, lo, el, t = (np.array(c) for c in zip(*sampled, strict=True))
     return Track(
         "synthetic",
@@ -184,6 +189,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     lines: list[tuple[ClimbRef, Track]] = []
     truth: dict[ClimbRef, tuple[int, str, bool]] = {}  # hill, kind, the climb?
     uphill_count: Counter[int] = Counter()
+    climb_moving: dict[tuple[int, str], float] = {}  # hill, kind -> moving s
     track_id = 0
     for hill in range(args.hills):
         climb, rise = climb_line(rng)
@@ -206,6 +212,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 key=lambda k: analysis.climbs[k].elevation_change_m,
                 default=None,
             )
+            if kind in SAME and biggest is not None:
+                attempt = climb_attempt(track_id, track, analysis, biggest)
+                if attempt.moving_s:
+                    climb_moving[(hill, kind)] = attempt.moving_s
             for ref, line in ups:
                 lines.append((ref, line))
                 truth[ref] = (hill, kind, kind in SAME and ref.climb_index == biggest)
@@ -222,6 +232,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         "  uphill sections per hike of the same climb: "
         + ", ".join(f"{n}: {uphill_count[n]}" for n in sorted(uphill_count))
     )
+    ratios = np.array(
+        [
+            climb_moving[(h, k)] / climb_moving[(h, "route-a")]
+            for h in range(args.hills)
+            for k in SAME[1:]
+            if (h, k) in climb_moving and (h, "route-a") in climb_moving
+        ]
+    )
+    if ratios.size:
+        q10, q50, q90 = np.quantile(ratios, [0.1, 0.5, 0.9])
+        print(
+            f"  moving time on the climb, other walks / route-a ({ratios.size}): "
+            f"median {q50:.3f}, 10-90 % {q10:.3f}-{q90:.3f}"
+        )
     for share in (float(s) for s in args.shares.split(",")):
         started = time.perf_counter()
         groups = same_climbs(lines, RouteGroupParams(min_share=share))

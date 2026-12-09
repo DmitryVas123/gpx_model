@@ -7,14 +7,17 @@ Nothing here claims a trend: the points are shown, not interpreted.
 
 Repeated routes come two ways: activities linked to the same plan (the
 route grouping of the personal models), and activities that follow the same
-line by shape (Phase 15.1, ADR-032), which is descriptive only.
+line by shape (Phase 15.1, ADR-032), which is descriptive only. Climbs
+walked more than once are found by shape too (Phase 16.3, ADR-040).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from alpha.application.baseline import BaselineView, personal_baseline
 from alpha.application.tracks import DemProfileMissingError, Workspace, analysis_for
-from alpha.domain.analysis import AnalysisParams
+from alpha.domain.analysis import Analysis, AnalysisParams
+from alpha.domain.climb_performance import ClimbAttempt, climb_attempt
 from alpha.domain.progress import (
     ActivityPoint,
     Best,
@@ -28,9 +31,11 @@ from alpha.domain.progress import (
     yearly_volume,
 )
 from alpha.domain.route_groups import RouteGroup, RouteGroupParams, route_groups
+from alpha.domain.same_climb import same_climbs, uphill_lines
 from alpha.domain.scenarios import implied_speed_multiplier, scenario_inputs
 from alpha.domain.track import Track, TrackKind
 from alpha.modelling import BaselineParams
+from alpha.persistence import TrackRecord
 
 
 @dataclass(frozen=True)
@@ -41,6 +46,50 @@ class LeftOut:
 
 
 @dataclass(frozen=True)
+class RepeatedClimb:
+    attempts: tuple[ClimbAttempt, ...]  # by date
+    min_score: float  # the weakest match between two walks
+
+
+def _date_key(r: TrackRecord) -> tuple[bool, float, int]:
+    started = r.started_at_utc
+    return started is None, started.timestamp() if started else 0.0, r.id
+
+
+def attempts_by_date(
+    attempts: Sequence[ClimbAttempt], records: dict[int, TrackRecord]
+) -> tuple[ClimbAttempt, ...]:
+    return tuple(
+        sorted(attempts, key=lambda a: (*_date_key(records[a.track_id]), a.climb_index))
+    )
+
+
+def repeated_climbs(
+    walked: dict[int, tuple[Track, Analysis]],
+    records: dict[int, TrackRecord],
+    min_step_m: float,
+    params: RouteGroupParams | None = None,
+) -> tuple[RepeatedClimb, ...]:
+    """Climbs walked more than once among ``walked`` activities (with
+    timestamps), in the order of their first walk."""
+    lines = [
+        line
+        for i, (t, a) in walked.items()
+        if records[i].has_timestamps
+        for line in uphill_lines(i, t, a.climbs, min_step_m)
+    ]
+    out: list[RepeatedClimb] = []
+    for g in same_climbs(lines, params):
+        attempts = [
+            climb_attempt(m.track_id, *walked[m.track_id], m.climb_index)
+            for m in g.members
+        ]
+        out.append(RepeatedClimb(attempts_by_date(attempts, records), g.min_score))
+    out.sort(key=lambda g: _date_key(records[g.attempts[0].track_id]))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
 class ProgressView:
     points: tuple[ActivityPoint, ...]  # by date, undated last
     months: tuple[Volume, ...]
@@ -48,6 +97,7 @@ class ProgressView:
     bests: tuple[Best, ...]
     repeated: tuple[RepeatedRoute, ...]  # by linked plan
     same_line: tuple[RouteGroup, ...]  # by shape; members by date
+    climbs: tuple[RepeatedClimb, ...]  # walked more than once (Phase 16.3)
     left_out: tuple[LeftOut, ...]
     baseline: BaselineView  # the fitted personal model (for the band)
     params: ProgressParams
@@ -70,6 +120,8 @@ def progress(
     points: list[ActivityPoint] = []
     left_out: list[LeftOut] = []
     lines: dict[int, Track] = {}
+    walked: dict[int, tuple[Track, Analysis]] = {}
+    records: dict[int, TrackRecord] = {}
     with ws.db.transaction() as repo:
         for record in repo.list_tracks():
             if record.kind is not TrackKind.ACTIVITY:
@@ -96,6 +148,8 @@ def progress(
                 )
                 continue
             lines[record.id] = line
+            walked[record.id] = (line, analysis)
+            records[record.id] = record
             s = analysis.summary
             factor = None
             if (
@@ -139,6 +193,7 @@ def progress(
         personal_bests(points, pp),
         repeated_routes(points),
         route_groups([(a.track_id, lines[a.track_id]) for a in points], rp),
+        repeated_climbs(walked, records, p.distance_min_step_m, rp),
         tuple(left_out),
         baseline,
         pp,

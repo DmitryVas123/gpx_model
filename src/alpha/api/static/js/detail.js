@@ -11,6 +11,7 @@ import { t } from "./i18n.js";
 import { pacingBlock } from "./pacing.js";
 import { sameLineBlock } from "./same_line.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
+import { climbWalks, loadClimbs, otherWalks } from "./climbs.js";
 import { renderProfile } from "./profile.js";
 import { routeNote, wayBackPicker } from "./route.js";
 import { renderScenarios } from "./scenarios.js";
@@ -361,6 +362,12 @@ async function mapTab(body, id, data) {
     (d) => { module?.setMarker(d); });
   const paths = await data.paths;
   climbs.replaceChildren(climbTable(data.analysis.climb_sections, paths.report));
+  // Every walk up the same climbs (Phase 16.3); the table gains a count.
+  loadClimbs(id).then((report) => {
+    const counts = report.error ? null : otherWalks(report);
+    climbs.replaceChildren(climbTable(data.analysis.climb_sections, paths.report, counts),
+      ...[climbWalks(report)].filter(Boolean));
+  });
   for (const o of colour.options) o.disabled = o.value !== "gradient" && !paths.report;
   colour.value = paths.report ? mapColour : "gradient";
   colour.addEventListener("change", () => {

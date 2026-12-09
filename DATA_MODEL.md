@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `37`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `38`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -628,6 +628,9 @@ Format history:
 -   37 (Phase 16.1): elapsed and moving time in comparisons are also
     "material" from 15 min apart (`MATERIAL_TIME_S`); same-line walks
     gained `start_distance_m` and `end_distance_m`.
+-   38 (Phase 16.3): climbs report (`alpha climbs`, `GET
+    /tracks/{id}/climbs`, §7.18); the progress report gained
+    `repeated_climbs[]`.
 
 The report itself contains:
 
@@ -1252,6 +1255,8 @@ class RouteGroupParams:           # not part of AnalysisParams; provisional
     `fitted` (model 1's status, effort, counts, factor, 95 % intervals),
     `activities[]`, `months[]`, `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
+    `repeated_climbs[]` (16.3: `provenance`, `min_share`, `attempts[]`
+    as §7.18 without the comparison to a reference),
     `same_line_routes[]` (`provenance`, `min_share` = weakest match,
     `activities[]` with `direction`, `route`, `moving_time_s`,
     `speed_factor`), `left_out[]` with reasons, and `notes`. No trend is
@@ -1526,6 +1531,40 @@ def compare_line(reference, others, params) -> LineComparison | None
     `gap_m`, and `legs[]` (`track_id`, `reversed`, `distance_m`,
     `ascent_m`, `descent_m`: each leg analysed alone in the direction
     walked). Distances only, never coordinates.
+
+### 7.18 Every walk up a climb (Phase 16.3, ADR-040)
+
+-   For each uphill climb section of one track (an activity or a plan):
+    the uphill climb sections of the stored activities that are the same
+    climb by shape (§5.5), the track's own first, then by date. A lap of
+    the same activity counts too.
+-   Activities whose bounding box is not within `max_distance_m` of the
+    track's are skipped before any analysis is loaded. Nearby activities
+    without timestamps, or without the chosen DEM series, are listed in
+    `left_out` with the reason.
+-   Per walk (`domain.climb_performance.ClimbAttempt`, calculated):
+    -   `moving_time_s`: the moving clock of pacing (ADR-033) over the
+        section's profile bins; stops and recording gaps apart; null for a
+        plan;
+    -   `elapsed_time_s`: the time in those bins, stops included;
+    -   `ascent_rate_m_h`: the section's net gain per moving hour;
+    -   `din_moving_s`: DIN 33466 standard moving time for the section's
+        length and its ascent and descent (per bin, scaled to the
+        activity's own totals, as pacing);
+    -   `speed_factor`: `din_moving_s / moving_time_s`;
+    -   `vs_reference_s`: the moving time minus the track's own, and
+        `beyond_chance` when the ratio lies outside `CLIMB_CHANCE` = (0.91,
+        1.10), the 10–90 % range of one climb between walks by the same
+        generated hiker (`scripts/eval_same_climb.py`).
+-   JSON: `format_version`, `track`, `kind`, `provenance`, `analysis`,
+    `elevation_series`, `params` (`min_share`, `max_distance_m`),
+    `chance_range`, `activities_compared`, `climbs[]` (`index`,
+    `start_distance_m`, `end_distance_m`, `gain_m`,
+    `mean_gradient_percent`, `attempts[]`: `track_id`, `name`,
+    `started_at_utc`, `reference`, `effort`, `conditions`, `climb_index`,
+    `share`, `length_m`, `gain_m`, the times above), `left_out[]`,
+    `notes`. Distances along each track and times; never coordinates.
+-   Descriptive only: how long a walk took on a climb, not why.
 
 ## 8. Data quality
 

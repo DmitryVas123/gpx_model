@@ -3,7 +3,10 @@
 **Status:** Accepted
 **Date:** 2026-12-09
 **Code:** `alpha.domain.same_climb`, `alpha.domain.route_groups`
-(`pair_scores`, `complete_linkage`), `scripts/eval_same_climb.py`
+(`pair_scores`, `complete_linkage`), `alpha.domain.climb_performance`,
+`alpha.application.climbs`, `alpha.application.progress`
+(`repeated_climbs`), `alpha climbs`, `GET /tracks/{id}/climbs`,
+`js/climbs.js`, `scripts/eval_same_climb.py`
 
 ## Context
 
@@ -87,6 +90,24 @@ of the same climb gave exactly one uphill section.
     Neither change alters a result: `scripts/eval_route_groups.py` gives
     ADR-032's numbers.
 
+### The noise floor of one climb (Phase 16.3)
+
+The hikes are timed by the DIN 33466 pace of the synthetic hikes (ADR-021),
+with its local pace noise, and the same hiker every time. Moving time on
+the climb, other walks over route A, 10–90 %:
+
+| Seed (40 climbs) | Median | 10–90 % |
+|---|---|---|
+| 1 | 0.991 | 0.909–1.081 |
+| 2 | 1.016 | 0.934–1.111 |
+| 3 | 1.000 | 0.915–1.073 |
+| 4 | 0.997 | 0.917–1.087 |
+
+`CLIMB_CHANCE` = (0.91, 1.10) spans these. It is close to the five
+stretches of ADR-034 (0.90–1.12), as a climb is about as long as a
+stretch. A walk outside the range is marked "beyond chance". It is not a
+finding about fitness, as real days vary more than this noise model.
+
 ## Limitation
 
 A climb section's start and end depend on the terrain around it. A route
@@ -113,8 +134,12 @@ start, the same end, and the same gain.
 
 ## Consequences
 
--   There is no report, CLI or page change yet. Phase 16.3 uses
-    `same_climbs` and `climbs_like` for climb performance.
+-   Phase 16.3 shows every walk up a climb: `alpha climbs ID`, `GET
+    /tracks/{id}/climbs` (report format 38), the climb table of Map &
+    profile ("Other walks", with the walks folded under it), and "Climbs
+    walked more than once" on Progress (`repeated_climbs[]`). Moving time
+    on a climb is the pacing clock (ADR-033); the speed factor is DIN
+    33466 for the climb's terrain.
 -   `complete_linkage` and `pair_scores` are faster for same-line groups
     too, with the same results.
 -   The threshold is **provisional**: it was checked on synthetic climbs
