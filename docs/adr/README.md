@@ -43,6 +43,7 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [037](037-daylight-at-the-start.md) | Sunrise, sunset, and civil twilight at a plan's start, offline, in this computer's time zone; neutral tags only | 15 | Accepted |
 | [038](038-plan-points-on-an-activity.md) | A plan's timeline points found in order along the activity, with estimated and recorded times per point | 15 | Accepted |
 | [039](039-elevation-along-the-way.md) | Distance and estimated time per 500 m height band, and the longest climbs without a real descent | 15 | Accepted |
+| [040](040-the-same-climb-by-shape.md) | The same climb on different activities: uphill climb sections matched by shape, 0.8 both ways, complete linkage | 16 | Accepted |
 
 Numbers not in the table were reserved during planning and never
 written:

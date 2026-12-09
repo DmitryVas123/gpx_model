@@ -39,7 +39,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 ### Phase 16 --- Page fixes, climb performance, FIT import (planned)
 
 - [x] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
-- [ ] **16.2 The same climb, by shape** (any activity, ADR-040)
+- [x] **16.2 The same climb, by shape** (any activity, ADR-040)
 - [ ] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
 - [ ] **16.4 FIT import** (synthetic fixtures first, ADR-041)
 - [ ] **16.5 UX review** of the changed views, then close the phase

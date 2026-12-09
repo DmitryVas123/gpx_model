@@ -104,4 +104,5 @@ nav:
       - adr/037-daylight-at-the-start.md
       - adr/038-plan-points-on-an-activity.md
       - adr/039-elevation-along-the-way.md
+      - adr/040-the-same-climb-by-shape.md
   - For AI assistants: ai-assistants.md

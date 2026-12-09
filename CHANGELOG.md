@@ -6,6 +6,10 @@ with each release.
 
 ## Unreleased
 
+-   **The same climb (16.2):** uphill climb sections are matched by shape
+    across all activities, whatever route they were part of (ADR-040;
+    shown in 16.3). Same-line groups are computed faster, with the same
+    results.
 -   **Page fixes (16.1):** on a phone, a track's details come first and
     the list opens from "Track list"; screen-reader labels and the map's
     zoom buttons are German on the German page; Compare counts times 15

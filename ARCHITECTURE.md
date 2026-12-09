@@ -97,6 +97,7 @@ gpx_model/
 │   │   │                          #   in which direction (15.1), and
 │   │   │                          #   plan points on an activity (15.10)
 │   │   ├── route_groups.py        # activities on the same line (ADR-032)
+│   │   ├── same_climb.py          # the same climb on any activity (ADR-040)
 │   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
 │   │   ├── line_comparison.py     # walks of one line, aligned bin by bin (ADR-034)
 │   │   ├── route.py               # a plan with its way back (ADR-035)
@@ -193,6 +194,7 @@ gpx_model/
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
+│   ├── eval_same_climb.py         # the same climb on invented hills (ADR-040)
 │   ├── eval_pacing.py             # pacing ratio against a known slowdown (ADR-033)
 │   ├── eval_line_comparison.py    # same-line alignment and noise floor (ADR-034)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)

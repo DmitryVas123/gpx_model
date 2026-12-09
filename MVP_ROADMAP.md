@@ -31,7 +31,7 @@
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
 Versions: algorithm `0.3.0`, report format `37`, database schema `7`.
-The test suite has about 1,610 tests, including architecture rules,
+The test suite has about 1,680 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -952,6 +952,16 @@ list becomes a drawer.
         (the existing local geometry, ADR-022).
     -   The printable sheet: one short note per block instead of three
         long ones; the full notes stay on the Scenarios tab.
+-   **16.2 built (2026-12-09):** `domain.same_climb` cuts each uphill
+    climb section out as its own line and groups them (`same_climbs`) or
+    finds the ones like one climb (`climbs_like`). Measured with
+    `scripts/eval_same_climb.py`: at 0.8, recall and precision 1.000 on
+    two seeds; the lowest 70 % and a side path joining a quarter of the
+    way up are not grouped (ADR-040). `complete_linkage` now looks only at
+    groups joined by a match, and `pair_scores` skips far boxes first:
+    480 climb lines group in 0.8 s instead of 6.2 s, with the same results
+    (a property test checks this). No report or page change yet; 16.3
+    shows it.
 -   **16.2 The same climb, by shape (plan, ADR-040):** every uphill
     climb section of every activity, cut out as its own line, matched
     against the uphill climb sections of all other activities: both ways

@@ -295,6 +295,18 @@ direction.
     50 m).
 -   Each section reports direction, start/end distance, net change,
     mean gradient (signed), steepest bin gradient, and first/last bin.
+-   **The same climb** (calculated, Phase 16.2, ADR-040):
+    -   each uphill section is cut out as its own line: from the last point
+        at or before its start to the first point at or after its end,
+        along the jitter-filtered distance, source segments kept;
+    -   two such lines are the same climb when each follows the other by
+        at least `RouteGroupParams.min_share` (0.8, both ways; the overlap
+        of §7.9 and §7.12) and `same_direction` is not `False`;
+    -   groups use complete linkage, as same-line groups (ADR-032);
+    -   any activity counts, linked to a plan or not, and a lap counts
+        twice;
+    -   nothing is stored. A climb is identified by track ID and its index
+        in the analysis' `climbs`.
 
 ### 5.6 Gradient distribution
 

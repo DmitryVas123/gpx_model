@@ -109,6 +109,45 @@ def test_singletons_are_not_groups() -> None:
     assert complete_linkage([], {}, 0.8) == []
 
 
+def _linkage_by_all_pairs(
+    ids: list[int], scores: dict[tuple[int, int], float], min_share: float
+) -> list[tuple[int, ...]]:
+    """The first version: every pair of groups on every merge."""
+    groups: list[tuple[int, ...]] = [(i,) for i in sorted(set(ids))]
+    while True:
+        candidates = []
+        for k, a in enumerate(groups):
+            for b in groups[k + 1 :]:
+                link = min(
+                    scores.get((min(i, j), max(i, j)), 0.0) for i in a for j in b
+                )
+                if link >= min_share:
+                    candidates.append((-link, a, b))
+        if not candidates:
+            break
+        _, a, b = min(candidates)
+        groups = sorted([g for g in groups if g not in (a, b)] + [tuple(sorted(a + b))])
+    return [g for g in groups if len(g) >= 2]
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_linkage_over_matches_only_equals_all_pairs(seed: int) -> None:
+    # Phase 16.2 looks only at groups joined by a match; the groups and the
+    # tie-breaking must stay those of comparing every pair.
+    rng = np.random.default_rng(seed)
+    n = int(rng.integers(2, 14))
+    values = [0.5, 0.79, 0.8, 0.85, 0.9, 0.95, 1.0]  # ties on purpose
+    scores = {
+        (i, j): float(rng.choice(values))
+        for i, j in itertools.combinations(range(1, n + 1), 2)
+        if rng.random() < 0.5
+    }
+    ids = list(range(1, n + 1))
+    expected = _linkage_by_all_pairs(ids, scores, 0.8)
+    assert complete_linkage(ids, scores, 0.8) == expected
+    assert complete_linkage(ids[::-1], scores, 0.8) == expected
+
+
 # --- route groups ---------------------------------------------------------------
 
 
