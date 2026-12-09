@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from alpha.application.tracks import InvalidEditError, Workspace, require_track
-from alpha.domain.overlap import OverlapParams, overlap
+from alpha.domain.overlap import OverlapParams, overlap, same_direction
 from alpha.domain.track import TrackKind
 
 MAX_SUGGESTIONS = 3
@@ -80,6 +80,9 @@ class ActivitySuggestion:
     activity_on_plan: float  # share of the activity within reach of the plan
     plan_walked: float  # share of the plan within reach of the activity
     linked_plan_id: int | None  # the plan it is linked to now, if any
+    # Walked the plan's way (True), the other way round (False), or unclear
+    # (an out-and-back): as the same-line groups (ADR-032).
+    same_direction: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -108,7 +111,8 @@ def suggest_activities(
         activities = [r for r in repo.list_tracks() if r.kind is TrackKind.ACTIVITY]
         found: list[ActivitySuggestion] = []
         for activity in activities:
-            o = overlap(repo.load_track(activity.id), plan, p)
+            line = repo.load_track(activity.id)
+            o = overlap(line, plan, p)
             if o.score >= p.min_share:
                 found.append(
                     ActivitySuggestion(
@@ -118,6 +122,7 @@ def suggest_activities(
                         o.a_on_b,
                         o.b_on_a,
                         activity.planned_track_id,
+                        same_direction(line, plan, p),
                     )
                 )
     found.sort(

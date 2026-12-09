@@ -6,6 +6,7 @@ Floats are rounded here, at the boundary, never inside calculations.
 
 import hashlib
 import json
+import math
 from collections.abc import Sequence
 from dataclasses import fields
 from datetime import UTC, datetime
@@ -33,6 +34,8 @@ from alpha.domain.analysis import (
 from alpha.domain.climbs import ClimbSection, climb_elapsed_s
 from alpha.domain.comparison import ComparisonResult
 from alpha.domain.geometry import TrackGeometry
+from alpha.domain.line_comparison import STRETCH_CHANCE
+from alpha.domain.pacing import LAST_TO_FIRST_CHANCE
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
@@ -65,7 +68,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "34"
+REPORT_FORMAT_VERSION = "35"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1056,9 +1059,10 @@ PROGRESS_NOTES = (
     "Seasons are meteorological (whole months; winter is December to February "
     "in the northern hemisphere, June to August in the southern one). "
     "Conditions and equipment are your own notes; ALPHA does not judge them.",
-    "Same line: activities that each follow the other's line by the share in "
-    "params, found by shape (provisional thresholds, ADR-032). Calculated, not "
-    "linked: the personal models still group routes by the linked plan.",
+    "Same line: activities that each follow the other's line for at least the "
+    "share shown, recognised by their shape (provisional thresholds). "
+    "Calculated, not linked: your personal speeds still group routes by the "
+    "linked plan.",
 )
 
 
@@ -1312,15 +1316,16 @@ def weather_report(view: WeatherView) -> dict[str, Any]:
 # --- pacing (Phase 15.2, ADR-033) ----------------------------------------------
 
 PACING_NOTES = (
-    "Pacing is calculated from your recording: moving time per 50 m profile "
-    "bin, with stops and recording gaps counted apart as not moving.",
-    "The speed factor of a part is its DIN 33466 standard moving time, for its "
-    "own distance, ascent, and descent, divided by its recorded moving time. "
-    "Last against first compares the two for their terrain; it does not say "
-    "why one was slower (tiredness, path surface, weather, or a stop the "
-    "moving threshold missed all look the same).",
+    "Pacing is calculated from your recording: moving time for every 50 m of "
+    "the way, with stops and recording gaps counted apart as not moving.",
+    "The speed factor of a part is the time a standard hiker (DIN 33466) needs "
+    "for its distance, ascent, and descent, divided by your moving time there: "
+    "above 1 is faster than the standard hiker. Last against first compares "
+    "the two for their terrain; it does not say why one was slower "
+    "(tiredness, path surface, weather, or a short stop not recognised as one "
+    "all look the same).",
     "On generated hikes without any slowdown, last against first ranged from "
-    "about 0.82 to 1.07 (ADR-033): a single hike in that range shows no "
+    "about 0.82 to 1.07 in three parts: a single hike in that range shows no "
     "difference ALPHA can tell apart from chance.",
 )
 
@@ -1371,6 +1376,10 @@ def pacing_report(view: PacingView) -> dict[str, Any]:
             for x in p.parts
         ],
         "last_to_first": None if p is None else _round(p.last_to_first, 3),
+        "last_to_first_beyond_chance": None
+        if p is None
+        else p.last_to_first_beyond_chance,
+        "chance_range": list(LAST_TO_FIRST_CHANCE) if view.params.parts == 3 else None,
         "notes": list(PACING_NOTES),
     }
 
@@ -1378,26 +1387,42 @@ def pacing_report(view: PacingView) -> dict[str, Any]:
 # --- walks of the same line (Phase 15.3, ADR-034) --------------------------------
 
 SAME_LINE_NOTES = (
-    "Each walk is matched to this activity's line bin by bin (50 m); its "
-    "moving and not-moving time go to the stretch of the line it was on. Time "
-    "more than 50 m from the line counts as outside.",
-    "The speed factor of a stretch is its DIN 33466 standard moving time, for "
-    "the stretch's distance, ascent, and descent in the walk's direction, "
-    "divided by the walk's moving time there; unknown where the walk covered "
-    "less than 80 % of the stretch. Against this activity: moving time minus "
-    "this activity's, for walks the same way round. It shows where a walk "
-    "took longer, not why.",
+    "Each walk is matched to this activity's line every 50 m; its moving and "
+    "not-moving time go to the stretch of the line it was on. Time more than "
+    "50 m from the line counts as outside the line.",
+    "The speed factor of a stretch is the time a standard hiker (DIN 33466) "
+    "needs for the stretch in the walk's direction, divided by the walk's "
+    "moving time there; unknown where the walk covered less than 80 % of the "
+    "stretch. The minutes compare a walk the same way round with this "
+    "activity. It shows where a walk took longer, not why.",
     "On generated repeats by the same hiker, a stretch's moving time against "
-    "the reference's ranged from about 0.90 to 1.12 in five stretches, wider "
-    "in more (ADR-034): a difference in that range is not distinguishable "
-    "from chance.",
+    "this activity's ranged from about 0.90 to 1.12 times in five stretches "
+    "(0.92 to 1.08 in three, 0.85 to 1.16 in ten): a difference in that range "
+    "is not distinguishable from chance. Differences outside it are marked.",
 )
+
+
+def _shown_minutes(seconds: float) -> int:
+    """Whole minutes as the page and the CLI show a time (half up)."""
+    return math.floor(round(seconds, 0) / 60 + 0.5)
+
+
+def _minutes_apart(
+    moving_s: float, reference_s: float, difference_s: float | None
+) -> int | None:
+    """The difference of the two times as shown, so it adds up on the page."""
+    if difference_s is None:
+        return None
+    return _shown_minutes(moving_s) - _shown_minutes(reference_s)
 
 
 def same_line_report(view: SameLineView) -> dict[str, Any]:
     """One activity and the walks that follow its line, stretch by stretch.
     Distances along the line and times; no coordinates."""
     r, c, lp = view.record, view.comparison, view.params
+    ref_moving = (
+        {} if c is None else {x.index: x.moving_s for x in c.walks[0].stretches}
+    )
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "track": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
@@ -1413,6 +1438,9 @@ def same_line_report(view: SameLineView) -> dict[str, Any]:
             "min_share": lp.min_share,
             "min_coverage": lp.min_coverage,
         },
+        "chance_range": None
+        if lp.stretches not in STRETCH_CHANCE
+        else list(STRETCH_CHANCE[lp.stretches]),
         "unknown_reason": view.unknown_reason,
         "activities_compared": view.activities_compared,
         "stretches": []
@@ -1449,6 +1477,10 @@ def same_line_report(view: SameLineView) -> dict[str, Any]:
                         "din_moving_s": _round(x.din_moving_s, 0),
                         "speed_factor": _round(x.speed_factor, 3),
                         "vs_reference_s": _round(x.vs_reference_s, 0),
+                        "vs_reference_min": _minutes_apart(
+                            x.moving_s, ref_moving[x.index], x.vs_reference_s
+                        ),
+                        "beyond_chance": x.beyond_chance,
                     }
                     for x in w.stretches
                 ],
@@ -1513,6 +1545,7 @@ def activity_suggestions_report(v: ActivitySuggestions) -> dict[str, Any]:
                 "activity_on_plan": round(s.activity_on_plan, 3),
                 "plan_walked": round(s.plan_walked, 3),
                 "linked_plan_id": s.linked_plan_id,
+                "direction": _DIRECTION[s.same_direction],
             }
             for s in v.suggestions
         ],

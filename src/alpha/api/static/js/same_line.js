@@ -1,43 +1,58 @@
 // Walks of the same line, side by side (Phase 15.3, ADR-034): this activity
 // and the stored activities that follow its line, stretch by stretch. Loaded
-// on request (it reads every stored line). The page only draws the report;
-// it computes nothing.
+// on request (it reads every stored line), then kept open for the track while
+// the page is open; #/track/ID/overview/walks opens it directly (from
+// Progress). The page only draws the report; it computes nothing.
 
 import { api, state } from "./api.js";
-import { button, el, hm, km, metres, num, showError, signed, table } from "./dom.js";
+import { button, el, hm, num, showError, table } from "./dom.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
+
+const opened = new Set(); // track IDs whose comparison was asked for
 
 export function sameLineBlock(id) {
   const box = el("div", {},
     el("p", { class: "muted" }, t("Other stored activities that follow this line, stretch by stretch.")),
     el("div", { class: "row" }, button(t("Compare walks of this line"), () => load(id, box), {}, "compare")));
-  return el("div", {}, el("h3", {}, t("Walks of this line") + " ", el("span", { class: "tag" }, t("calculated"))), box);
+  const block = el("div", {},
+    el("h3", {}, t("Walks of this line") + " ", el("span", { class: "tag" }, t("calculated"))), box);
+  const linked = location.hash.endsWith("/walks");
+  if (opened.has(id) || linked) {
+    load(id, box);
+    if (linked) setTimeout(() => block.scrollIntoView({ block: "start" }), 300);
+  }
+  return block;
 }
 
 function load(id, box) {
+  opened.add(id);
   box.replaceChildren(el("p", { class: "muted" }, t("Loading…")));
   const q = new URLSearchParams({ elevation: state.elevation });
   api(`/tracks/${id}/same-line?${q}`).then((r) => box.replaceChildren(...render(r))).catch((e) => showError(box, e));
 }
 
-const factor = (v) => (v == null ? "–" : "x" + num(v, 2));
-const minutes = (s) => num(Math.round(s / 60), 0) + " min";
+const factor = (v) => (v == null ? "–" : "×" + num(v, 2));
+const km1 = (m) => num(m / 1000, 1);
+const climb = (m) => num(Math.round(m), 0);
 
 function render(r) {
-  const out = [];
   if (r.walks.length < 2) {
-    out.push(el("p", { class: "muted" }, t("No other activity follows this line (checked {n}; both ways at least {p} % within {d} m).",
-      { n: r.activities_compared, p: num(100 * r.params.min_share, 0), d: num(r.params.max_distance_m, 0) })));
-  } else {
-    out.push(el("div", { class: "scroll" }, table(
-      [[t("Activity")], [t("Direction")], [t("Moving"), true],
-        ...r.stretches.map((s) => [stretchHead(s), true]), [t("Outside the line"), true]],
-      r.walks.map((w) => walkRow(w)))));
-    out.push(el("p", { class: "muted" }, t("Each cell: moving time on the stretch; below it, for walks the same way, "
-      + "the difference to this activity, and for walks the other way round the speed factor for their direction. "
-      + "– where a walk covered too little of the stretch.")));
+    return [el("p", { class: "muted" }, t("This is the only stored walk of this line (checked {n} other activities; "
+      + "a walk counts when at least {p} % of each line is within {d} m of the other).",
+    { n: r.activities_compared, p: num(100 * r.params.min_share, 0), d: num(r.params.max_distance_m, 0) }))];
   }
+  const out = [el("div", { class: "scroll walks" }, table(
+    [[t("Activity")], [t("Direction")], [t("Moving"), true],
+      ...r.stretches.map((s) => [stretchHead(s), true]), [t("Outside the line"), true]],
+    r.walks.map((w) => walkRow(w))))];
+  const range = r.chance_range
+    ? " " + t("Bold: outside the range chance alone gives ({low} to {high} times this activity's time).",
+      { low: num(r.chance_range[0], 2), high: num(r.chance_range[1], 2) })
+    : "";
+  out.push(el("p", { class: "muted" }, t("Each cell: moving time on the stretch, the speed factor for the walk's "
+    + "direction (above ×1 faster than a standard hiker), and for walks the same way round how much faster or "
+    + "slower than this activity. – where a walk covered less than 80 % of the stretch.") + range));
   if (r.left_out.length) {
     out.push(el("h4", {}, t("Not included")), el("ul", { class: "notes" }, ...r.left_out.map((x) =>
       el("li", {}, `#${x.track_id} ${x.name || t("(unnamed)")}: ${noteText(x.reason)}`))));
@@ -46,9 +61,13 @@ function render(r) {
   return out;
 }
 
+// Two short lines: where the stretch is, and its climb (no "−0").
 function stretchHead(s) {
-  const updown = s.ascent_m == null ? "" : ` · +${metres(s.ascent_m)} / −${metres(s.descent_m)}`;
-  return `${s.index + 1}: ${num(s.start_distance_m / 1000, 1)}–${km(s.end_distance_m)}${updown}`;
+  const where = `${s.index + 1}: ${km1(s.start_distance_m)}–${km1(s.end_distance_m)} km`;
+  if (s.ascent_m == null) return where;
+  const up = Math.round(s.ascent_m), down = Math.round(s.descent_m);
+  return el("span", {}, where, el("br"),
+    el("span", { class: "muted" }, `${up ? "+" + climb(up) : "0"} / ${down ? "−" + climb(down) : "0"} m`));
 }
 
 function walkRow(w) {
@@ -60,16 +79,19 @@ function walkRow(w) {
     el("td", {}, w.reference ? t("this activity") : t(w.direction === "reversed" ? "other way round" : "same way")),
     el("td", { class: "num" }, hm(w.moving_time_s)),
     ...w.stretches.map((s) => el("td", { class: "num", title: t("covered {p} %", { p: num(100 * s.coverage, 0) }) },
-      hm(s.moving_s), el("div", { class: "muted" }, detail(w, s)))),
-    el("td", { class: "num" }, w.outside_moving_s > 0 ? hm(w.outside_moving_s) : "–"));
+      hm(s.moving_s),
+      el("div", { class: "muted" }, factor(s.speed_factor)),
+      w.reference || w.direction !== "same" ? null : difference(s))),
+    el("td", { class: "num" }, hm(w.outside_moving_s)));
 }
 
-function detail(w, s) {
-  if (w.reference) return factor(s.speed_factor);
-  if (w.direction === "same") {
-    if (s.vs_reference_s == null) return "–";
-    const m = Math.round(s.vs_reference_s / 60); // sign after rounding: never "−0 min"
-    return signed(m === 0 ? 0 : m * 60, minutes);
-  }
-  return factor(s.speed_factor);
+// Minutes against this activity, in words, from the times as shown; bold
+// when outside the range chance alone gives.
+function difference(s) {
+  if (s.vs_reference_min == null) return el("div", { class: "muted" }, "–");
+  const m = s.vs_reference_min;
+  const text = m === 0 ? t("same time")
+    : m > 0 ? t("{n} min slower", { n: m }) : t("{n} min faster", { n: -m });
+  return el("div", { class: s.beyond_chance ? "nowrap" : "muted nowrap" },
+    s.beyond_chance ? el("strong", {}, text) : text);
 }

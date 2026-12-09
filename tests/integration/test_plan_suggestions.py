@@ -124,6 +124,7 @@ def test_the_activities_that_followed_a_plan(ws: Workspace) -> None:
     a, b = view.suggestions
     assert a.activity_on_plan == 1.0 and a.plan_walked > 0.95
     assert a.linked_plan_id is None and b.linked_plan_id == other
+    assert a.same_direction is True  # both walk north, as the plan
 
     edit_track(ws, first, planned_track_id=p)
     assert suggest_activities(ws, p).suggestions[0].linked_plan_id == p
@@ -149,7 +150,7 @@ def test_activities_cli_and_api(tmp_path: Path) -> None:
     out = io.StringIO()
     main([*argv, str(same), "--json"], out=out)
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "34"
+    assert report["format_version"] == "35"
     assert report["suggestions"][0]["track_id"] == activity
     assert '"lat' not in out.getvalue() and "46.0" not in out.getvalue()
 
@@ -157,6 +158,7 @@ def test_activities_cli_and_api(tmp_path: Path) -> None:
         r = client.get(f"/tracks/{same}/activity-suggestions")
         assert r.status_code == 200, r.text
         assert r.json()["suggestions"][0]["linked_plan_id"] is None
+        assert r.json()["suggestions"][0]["direction"] == "same"
         r = client.get(f"/tracks/{activity}/activity-suggestions")
         assert r.status_code == 409
         assert client.get("/tracks/99/activity-suggestions").status_code == 404

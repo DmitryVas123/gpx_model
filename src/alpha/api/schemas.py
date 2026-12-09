@@ -1078,6 +1078,7 @@ class ActivitySuggestionItem(Strict):
     activity_on_plan: float = Field(description="share of the activity near the plan")
     plan_walked: float = Field(description="share of the plan near the activity")
     linked_plan_id: int | None = Field(description="the plan it is linked to now")
+    direction: Literal["same", "reversed", "unclear"]
 
 
 class ActivitySuggestions(Strict):
@@ -1131,6 +1132,8 @@ class Pacing(Strict):
     bands: list[PacingBand]
     parts: list[PacingPart]
     last_to_first: float | None
+    last_to_first_beyond_chance: bool | None
+    chance_range: list[float] | None
     notes: list[str]
 
 
@@ -1155,6 +1158,10 @@ class SameLineWalkStretch(Strict):
     vs_reference_s: float | None = Field(
         description="moving time minus the reference's; walks the same way only"
     )
+    vs_reference_min: int | None = Field(
+        description="the same in whole minutes, from the times as shown"
+    )
+    beyond_chance: bool | None
 
 
 class SameLineWalk(Strict):
@@ -1179,6 +1186,7 @@ class SameLine(Strict):
     analysis: AnalysisRef
     elevation_series: ElevationSeries
     params: dict[str, int | float]
+    chance_range: list[float] | None
     unknown_reason: str | None
     activities_compared: int
     stretches: list[SameLineStretch]

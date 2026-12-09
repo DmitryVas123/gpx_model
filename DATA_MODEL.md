@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `34`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `35`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -595,6 +595,13 @@ Format history:
     `GET /tracks/{id}/same-line`; §7.16, ADR-034).
 -   34 added the activity-suggestions report (`alpha suggest-activities
     --json`, `GET /tracks/{id}/activity-suggestions`; §7.12).
+-   35 (Phase 15 UX review):
+    -   pacing gained `last_to_first_beyond_chance` and `chance_range`;
+    -   same-line gained `chance_range`, and per walk stretch
+        `vs_reference_min` and `beyond_chance`;
+    -   activity suggestions gained `direction`;
+    -   the pacing, same-line, and progress notes were reworded without
+        internal references.
 
 The report itself contains:
 
@@ -1263,7 +1270,8 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     /tracks/{id}/activity-suggestions`): `plan_id`, `activities_compared`,
     `provenance` (`calculated`), `params`, `suggestions[]` (`track_id`,
     `name`, `started_at_utc`, `activity_on_plan`, `plan_walked`,
-    `linked_plan_id`). No coordinates.
+    `linked_plan_id`, `direction` `same` / `reversed` / `unclear` against
+    the plan, as ADR-032). No coordinates.
 
 ### 7.13 Data check (Phase 13.5)
 
@@ -1330,12 +1338,16 @@ def pacing(track, analysis, params) -> Pacing | None   # None: no usable time
     elevation.
 -   `last_to_first` = speed factor of the last part / of the first; null
     if either is unknown or there are fewer than two parts. Descriptive,
-    no cause is stated; synthetic noise floor about 0.82–1.07.
+    no cause is stated; synthetic noise floor about 0.82–1.07
+    (`LAST_TO_FIRST_CHANCE`, for 3 parts). `last_to_first_beyond_chance`:
+    outside that range; null when the ratio is unknown or `parts` is not
+    3 (`chance_range` is then null too).
 -   JSON (`alpha pacing ID --json`, `GET /tracks/{id}/pacing?parts=`):
     `format_version`, `track`, `provenance` (`calculated`), `analysis`,
     `elevation_series`, `params`, `unknown_reason` (planned route or no
     usable timestamps; then `bands` and `parts` are empty),
-    `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`, `notes`. No
+    `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`,
+    `last_to_first_beyond_chance`, `chance_range`, `notes`. No
     coordinates.
 
 ### 7.16 Walks of the same line (Phase 15.3, ADR-034)
@@ -1370,13 +1382,18 @@ def compare_line(reference, others, params) -> LineComparison | None
     descent swapped when reversed) and `speed_factor` = `din_moving_s` /
     `moving_s`, null below `min_coverage`; `vs_reference_s` = moving time
     minus the reference's, walks the same way only, null below
-    `min_coverage` in either. Bins farther than `max_distance_m` from
+    `min_coverage` in either; `vs_reference_min` = the difference of the
+    two times in whole minutes as shown (half up), so a page's cells add
+    up; `beyond_chance` = the ratio to the reference's time is outside
+    `STRETCH_CHANCE` for this number of stretches (measured for 3, 5, and
+    10; null otherwise, and for walks without a difference). Bins farther than `max_distance_m` from
     their matched bin count as `outside_moving_s` / `outside_not_moving_s`.
 -   JSON (`alpha same-line ID --json`, `GET
     /tracks/{id}/same-line?stretches=`): `format_version`, `track`,
     `provenance` (`calculated`), `analysis`, `elevation_series`, `params`,
-    `unknown_reason` (planned route, no usable timestamps, or no other
-    activity follows its line), `activities_compared`, `stretches[]`,
+    `chance_range`, `unknown_reason` (planned route, no usable
+    timestamps, or no other activity follows its line),
+    `activities_compared`, `stretches[]`,
     `walks[]` (the reference first, `reference`, `direction` `same` /
     `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
     `left_out[]` (followers without timestamps or without the DEM series),

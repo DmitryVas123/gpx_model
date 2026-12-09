@@ -27,7 +27,7 @@ export function pacingBlock(id) {
 
 const speed = (v) => (v == null ? "–" : num(v * 3.6, 1) + " km/h");
 const rate = (v) => (v == null ? "–" : num(Math.round(v), 0) + " m/h");
-const factor = (v) => (v == null ? "–" : "x" + num(v, 2));
+const factor = (v) => (v == null ? "–" : "×" + num(v, 2));
 
 function bands(r) {
   const rows = r.bands.filter((b) => b.distance_m > 0).map((b) => el("tr", {},
@@ -51,7 +51,7 @@ function parts(r) {
       [t("DIN standard"), true], [t("Speed factor"), true]],
     r.parts.map((x) => el("tr", {},
       el("td", {}, String(x.index + 1)),
-      el("td", {}, `${num(x.start_distance_m / 1000, 1)}–${km(x.end_distance_m)}`),
+      el("td", { class: "nowrap" }, `${num(x.start_distance_m / 1000, 1)}–${num(x.end_distance_m / 1000, 1)} km`),
       el("td", { class: "num" }, x.ascent_m == null ? "–" : `${metres(x.ascent_m)} / ${metres(x.descent_m)}`),
       el("td", { class: "num" }, hm(x.moving_s)),
       el("td", { class: "num" }, hm(x.not_moving_s)),
@@ -59,22 +59,35 @@ function parts(r) {
       el("td", { class: "num" }, factor(x.speed_factor)))))));
   children.push(el("p", { class: "muted" }, r.last_to_first == null
     ? t("Last part against the first: unknown (needs elevation and moving time in both).")
-    : t("Last part against the first, for its terrain: {f}. Above x1 the end was faster, below slower; "
+    : t("Last part against the first, for its terrain: {f}. Above ×1 the end was faster, below slower; "
       + "this describes the hike, it does not say why.", { f: factor(r.last_to_first) })));
+  // `last_to_first_beyond_chance` came with report format 35.
+  if (r.last_to_first_beyond_chance != null && r.chance_range) {
+    const range = { low: num(r.chance_range[0], 2), high: num(r.chance_range[1], 2) };
+    children.push(el("p", {}, r.last_to_first_beyond_chance
+      ? el("strong", {}, t("This is outside the range chance alone gives ({low} to {high}).", range))
+      : t("This is within the range chance alone gives ({low} to {high}): no difference ALPHA can tell apart "
+        + "from chance.", range)));
+  }
   return el("div", {}, ...children);
 }
 
 // One bar per part: its speed factor (x1 = the DIN 33466 standard hiker).
 function factorBars(list, max) {
-  const W = 1000, H = 120, B = 22, top = Math.max(max, 1) * 1.15;
-  const slot = W / list.length, bar = slot * 0.6;
+  // Text at 24 units stays readable when the 1000-wide picture is drawn about
+  // 500 px wide.
+  const W = 1000, H = 180, B = 34, top = Math.max(max, 1) * 1.2, FONT = 24;
+  const LABEL = 190; // room right of the bars for the ×1 label
+  const slot = (W - LABEL) / list.length, bar = slot * 0.6;
   const image = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Speed factor by part") });
   const y1 = H - B - ((H - B) * 1) / top;
   const ref = svgEl("line", { x1: 0, x2: W, y1, y2: y1, stroke: "var(--line)", "stroke-dasharray": "6 4" });
-  image.append(ref);
+  const refLabel = svgEl("text", { x: W - LABEL + 12, y: y1 + FONT / 3, "text-anchor": "start", style: `font-size:${FONT}px`, fill: "var(--muted)" });
+  refLabel.textContent = t("×1 standard");
+  image.append(ref, refLabel);
   list.forEach((x, i) => {
     const cx = slot * i + slot / 2;
-    const label = svgEl("text", { x: cx, y: H - 6, "text-anchor": "middle" });
+    const label = svgEl("text", { x: cx, y: H - 8, "text-anchor": "middle", style: `font-size:${FONT}px` });
     label.textContent = t("Part {n}", { n: x.index + 1 });
     image.append(label);
     if (x.speed_factor == null) return;
@@ -83,7 +96,7 @@ function factorBars(list, max) {
     const title = svgEl("title");
     title.textContent = factor(x.speed_factor);
     rect.append(title);
-    const value = svgEl("text", { x: cx, y: H - B - h - 4, "text-anchor": "middle" });
+    const value = svgEl("text", { x: cx, y: H - B - h - 6, "text-anchor": "middle", style: `font-size:${FONT}px` });
     value.textContent = factor(x.speed_factor);
     image.append(rect, value);
   });

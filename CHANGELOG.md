@@ -6,6 +6,29 @@ with each release.
 
 ## Unreleased
 
+-   **Phase 15 UX review:** two independent reviewer agents worked
+    through the Phase 15 features on demo data (English at 1400 px,
+    German at 900 px in dark mode). Changes from their findings:
+    -   **Walk comparison:** a speed factor for every walk; the difference
+        to this activity in words ("4 min slower") and computed from the
+        times as shown; bold when outside the range chance alone gives.
+        "0:00 h" instead of "–" for no time outside. The name column stays
+        in view while the table scrolls sideways, and stretch headers take
+        two short lines. An empty result shows only its message. The
+        comparison stays open for a track and has an address
+        (`#/track/ID/overview/walks`).
+    -   **Pacing:** a line saying whether last against first is within the
+        range chance alone gives; readable chart labels and a "×1
+        standard" line.
+    -   **Plans:** each suggested activity shows its direction. One linked
+        to another plan offers "Move link here from #N" and asks first. A
+        confirmation follows each link, and the activities linked to the
+        plan are listed.
+    -   **Progress:** "Linked to the same plan", named by the plan; same-line
+        groups named after their first walk, with "Compare these walks".
+    -   Notes without internal references, "×" for factors, and German
+        wording ("Teil", "Pausenzeit", "Gehzeit").
+    -   Report format `35`.
 -   **Activities that follow a plan (15.4):** a planned route's page lists
     the stored activities that seem to have followed it, with "Link" for
     each. The command is `alpha suggest-activities PLAN [--json]`, and the

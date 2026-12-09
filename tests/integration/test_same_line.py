@@ -58,18 +58,27 @@ def test_cli_json_and_api(stored: Path) -> None:
     assert main(["--data-dir", str(stored), "same-line", "1"], out=out) == EXIT_OK
     text = out.getvalue()
     assert "Walks of this line" in text and "5 stretches" in text
-    assert "same way, 100% shared" in text and "against this activity" in text
+    assert "same way, 100% shared" in text
+    # 200 m stretches: the 20 % faster walk is under a minute ahead on some.
+    assert "min faster than this activity" in text or "same time as" in text
 
     out = io.StringIO()
     argv = ["--data-dir", str(stored), "same-line", "2", "--stretches", "4", "--json"]
     assert main(argv, out=out) == EXIT_OK
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "34"
+    assert report["format_version"] == "35"
     assert report["provenance"] == "calculated"
     assert report["params"]["stretches"] == 4 and len(report["stretches"]) == 4
     assert [w["track_id"] for w in report["walks"]] == [2, 1]
     assert [w["reference"] for w in report["walks"]] == [True, False]
     assert report["walks"][1]["direction"] == "same"
+    assert report["chance_range"] is None  # not measured for 4 stretches
+    # The minutes are the difference of the times as shown (whole minutes,
+    # half up), so the page's cells add up.
+    ref, other = (w["stretches"] for w in report["walks"])
+    for mine, theirs in zip(ref, other, strict=True):
+        shown = [int(s / 60 + 0.5) for s in (theirs["moving_s"], mine["moving_s"])]
+        assert theirs["vs_reference_min"] == shown[0] - shown[1]
     assert len(report["walks"][1]["stretches"]) == 4
     assert f"{LAT0:.4f}" not in out.getvalue()  # no coordinates
 

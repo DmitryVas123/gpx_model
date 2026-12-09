@@ -3,7 +3,7 @@
 // them and states no trend.
 
 import { api, state } from "./api.js";
-import { activities, el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
+import { activities, el, hm, km, metres, metric, showError, svgEl, table, num, trackName } from "./dom.js";
 import { CONDITIONS, EQUIPMENT, SEASONS, contextText, seasonColour } from "./context.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
@@ -50,7 +50,7 @@ export async function renderProgress(container) {
     el("h3", {}, t("Personal bests") + " ", el("span", { class: "tag observed" }, t("observed"))),
     bests(r),
     volume(r),
-    el("h3", {}, t("Repeated routes")),
+    el("h3", {}, t("Linked to the same plan")),
     repeated(r),
     // `same_line_routes` came with report format 31 (ADR-032).
     r.same_line_routes ? el("h3", {}, t("Same line, by shape") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
@@ -324,8 +324,9 @@ function sameLine(r) {
     + "linked to a plan or not. The direction is relative to the first activity.", { p: share }));
   if (!r.same_line_routes.length) return el("div", {}, intro, el("p", { class: "muted" }, t("None found.")));
   return el("div", {}, intro, ...r.same_line_routes.map((group) => el("div", {},
-    el("p", {}, activities(group.activities.length), " · ",
-      t("weakest match {p} %", { p: num(100 * group.min_share, 0) })),
+    el("p", {}, el("strong", {}, groupName(group)), " · ", activities(group.activities.length), " · ",
+      t("lowest match {p} %", { p: num(100 * group.min_share, 0) }), " · ",
+      el("a", { href: `#/track/${group.activities[0].track_id}/overview/walks` }, t("Compare these walks"))),
     el("div", { class: "scroll" }, table(
       [[t("Activity")], [t("Date")], [t("Direction")], [t("Followed plan")], [t("Moving time"), true], [t("Speed factor"), true]],
       group.activities.map((a) => el("tr", {},
@@ -337,15 +338,27 @@ function sameLine(r) {
         el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2)))))))));
 }
 
+// A same-line group is named after its first walk; a plan by its name.
+function groupName(group) {
+  const first = group.activities[0];
+  return t("The line of #{id} {name}", { id: first.track_id, name: first.name || t("(unnamed)") });
+}
+
+function planName(id) {
+  const plan = state.tracks.find((i) => i.record.id === id)?.record;
+  return plan ? trackName(plan) : t("Route #{id}", { id });
+}
+
 // --- repeated routes ---------------------------------------------------------------------
 function repeated(r) {
   if (!r.repeated_routes.length) {
     return el("p", { class: "muted" }, t("None yet. Link activities to the planned route they followed "
-      + "(Followed plan, in a track's header) to see them side by side here."));
+      + "(Followed plan, in a track's header) to see them side by side here. Walks of the same line found "
+      + "by their shape are below, linked or not."));
   }
   const byId = new Map(r.activities.map((a) => [a.track_id, a]));
   return el("div", {}, ...r.repeated_routes.map((route) => el("div", {},
-    el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, t("Route #{id}", { id: route.route })),
+    el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, planName(route.route)),
       " · ", activities(route.activities.length)),
     el("div", { class: "scroll" }, table(
       [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Speed factor"), true], [t("Notes")]],

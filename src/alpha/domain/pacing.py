@@ -43,6 +43,10 @@ from alpha.domain.scenarios import (
 from alpha.domain.timing import step_states
 from alpha.domain.track import FloatArray, Track
 
+# Where last against first lands by chance alone, for the default 3 parts:
+# 10-90 % of generated hikes without any slowdown (ADR-033; synthetic only).
+LAST_TO_FIRST_CHANCE = (0.82, 1.07)
+
 
 @dataclass(frozen=True)
 class PacingParams:
@@ -117,6 +121,16 @@ class Pacing:
         if first is None or last is None:
             return None
         return last / first
+
+    @property
+    def last_to_first_beyond_chance(self) -> bool | None:
+        """Outside ``LAST_TO_FIRST_CHANCE``; None when the ratio is unknown or
+        the range was not measured for this number of parts."""
+        ratio = self.last_to_first
+        if ratio is None or self.params.parts != 3:
+            return None
+        low, high = LAST_TO_FIRST_CHANCE
+        return not low <= ratio <= high
 
 
 def moving_s_per_bin(

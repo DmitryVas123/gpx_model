@@ -95,6 +95,10 @@ def test_a_slower_last_third_shows_in_its_factor_only() -> None:
     assert p is not None
     assert [x.speed_factor for x in p.parts] == pytest.approx([1, 1, 0.8], rel=REL)
     assert p.last_to_first == pytest.approx(0.8, rel=REL)
+    # Below the synthetic chance range 0.82-1.07 (ADR-033).
+    assert p.last_to_first_beyond_chance is True
+    _, steady = run(hike())
+    assert steady is not None and steady.last_to_first_beyond_chance is False
 
 
 def test_a_stop_is_not_moving_time() -> None:
@@ -131,6 +135,7 @@ def test_more_parts() -> None:
     assert [x.speed_factor for x in p.parts] == pytest.approx(
         [1, 1, 1, 1, 0.8, 0.8], rel=REL
     )
+    assert p.last_to_first_beyond_chance is None  # measured for 3 parts only
 
 
 def test_a_planned_route_has_no_pacing() -> None:

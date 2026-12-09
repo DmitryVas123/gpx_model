@@ -114,6 +114,9 @@ def test_a_walk_slowed_in_the_last_stretch_shows_there_only() -> None:
     )
     assert [s.speed_factor for s in w.stretches] == pytest.approx([1, 1, 0.8], abs=2e-3)
     assert w.outside_moving_s == 0
+    # 1.25 times the reference's time: outside 0.92-1.08 for three stretches.
+    assert [s.beyond_chance for s in w.stretches] == [False, False, True]
+    assert [s.beyond_chance for s in c.walks[0].stretches] == [None] * 3
 
 
 def test_a_walk_the_other_way_round_gets_the_terrain_of_its_direction() -> None:

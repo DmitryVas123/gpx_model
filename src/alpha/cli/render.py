@@ -1383,11 +1383,29 @@ def pacing(v: PacingView, out: TextIO) -> None:
             "(descriptive: it does not say why).",
             file=out,
         )
+        beyond = p.last_to_first_beyond_chance
+        if beyond is not None:
+            print(
+                "  "
+                + (
+                    "Outside the range chance alone gives (0.82-1.07)."
+                    if beyond
+                    else "Within the range chance alone gives (0.82-1.07): "
+                    "no difference ALPHA can tell apart from chance."
+                ),
+                file=out,
+            )
     print(
         "  Speed factor: DIN 33466 standard moving time / recorded moving time; "
         "above 1 is faster than the standard hiker.",
         file=out,
     )
+
+
+def _climb(metres: float, sign: str) -> str:
+    """Whole metres with a sign, never "-0"."""
+    m = round(metres)
+    return f"{sign}{m}" if m else "0"
 
 
 def same_line(v: SameLineView, out: TextIO) -> None:
@@ -1412,13 +1430,14 @@ def same_line(v: SameLineView, out: TextIO) -> None:
             updown = (
                 "-"
                 if st.ascent_m is None or st.descent_m is None
-                else f"+{st.ascent_m:.0f} m / -{st.descent_m:.0f} m"
+                else f"{_climb(st.ascent_m, '+')} / {_climb(st.descent_m, '-')} m"
             )
             print(
                 f"    {st.index + 1}  {st.start_distance_m / 1000:5.1f}-"
                 f"{st.end_distance_m / 1000:.1f} km  {updown}",
                 file=out,
             )
+        ref_moving = {x.index: x.moving_s for x in c.walks[0].stretches}
         for w in c.walks:
             r = v.walks[w.track_id]
             date = (
@@ -1441,11 +1460,17 @@ def same_line(v: SameLineView, out: TextIO) -> None:
                 factor = "-" if x.speed_factor is None else f"x{x.speed_factor:.2f}"
                 vs = ""
                 if x.vs_reference_s is not None:
-                    minutes = round(x.vs_reference_s / 60)  # sign after rounding
+                    # From the times as shown (hm), so the difference adds up.
+                    ref = ref_moving[x.index]
+                    minutes = round(x.moving_s / 60) - round(ref / 60)
                     vs = (
-                        f"  {'+' if minutes >= 0 else '-'}{hm(abs(minutes) * 60)}"
-                        " against this activity"
+                        "  same time as this activity"
+                        if minutes == 0
+                        else f"  {abs(minutes)} min "
+                        f"{'slower' if minutes > 0 else 'faster'} than this activity"
                     )
+                    if x.beyond_chance:
+                        vs += " (beyond chance)"
                 print(
                     f"    {x.index + 1}  moving {hm(x.moving_s):>6}, not moving "
                     f"{hm(x.not_moving_s):>6}, covered {x.coverage:4.0%}  {factor}{vs}",

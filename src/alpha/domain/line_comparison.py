@@ -46,6 +46,11 @@ from alpha.domain.scenarios import (
 )
 from alpha.domain.track import FloatArray, Track
 
+# Where a stretch's moving time against the reference's lands by chance alone:
+# 10-90 % of generated repeats without a slowdown, by number of stretches
+# (ADR-034; synthetic only, the generator's day-to-day pace noise).
+STRETCH_CHANCE = {3: (0.92, 1.08), 5: (0.90, 1.12), 10: (0.85, 1.16)}
+
 
 @dataclass(frozen=True)
 class LineComparisonParams:
@@ -101,6 +106,9 @@ class WalkStretch:
     coverage: float  # share of the stretch's reference bins near the walk
     din_moving_s: float | None  # for the walk's direction; None below coverage
     vs_reference_s: float | None  # moving time minus the reference's
+    # The ratio to the reference's time is outside STRETCH_CHANCE; None
+    # without a difference or when the range was not measured.
+    beyond_chance: bool | None = None
 
     @property
     def speed_factor(self) -> float | None:
@@ -351,7 +359,8 @@ def compare_line(
                 ref_moving[s.index] = moving
                 if enough:
                     ref_covered.add(s.index)
-            vs = None
+            vs: float | None = None
+            beyond: bool | None = None
             if (
                 r is not reference
                 and not reversed_
@@ -359,6 +368,10 @@ def compare_line(
                 and s.index in ref_covered
             ):
                 vs = moving - ref_moving[s.index]
+                chance = STRETCH_CHANCE.get(p.stretches)
+                if chance is not None and ref_moving[s.index] > 0:
+                    ratio = moving / ref_moving[s.index]
+                    beyond = not chance[0] <= ratio <= chance[1]
             parts.append(
                 WalkStretch(
                     s.index,
@@ -367,6 +380,7 @@ def compare_line(
                     coverage,
                     _din(s, reversed_) if enough else None,
                     vs,
+                    beyond,
                 )
             )
         walks.append(

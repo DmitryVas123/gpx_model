@@ -30,7 +30,7 @@
 | 15 Repeats and pacing | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`) | 032–034 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `34`, database schema `6`.
+Versions: algorithm `0.3.0`, report format `35`, database schema `6`.
 The test suite has about 1,525 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -752,6 +752,26 @@ answers can test them before real data arrives.
     nothing is linked automatically. `alpha suggest-activities PLAN`,
     `GET /tracks/{id}/activity-suggestions` (report format 34). No new
     thresholds, so no ADR.
+-   **UX review (2026-12-09):** two reviewer agents with no project
+    context worked through 10 tasks on generated demo data, one on the
+    English page at 1400 px and one on the German page at 900 px with dark
+    mode. They saw no page errors, and every feature was found. Fixed from it:
+    -   the walk table: a speed factor for every walk; the difference in
+        words, from the times as shown, bold outside the chance range;
+        "0:00 h" for no time outside; a name column that stays in view
+        while scrolling; two-line stretch headers;
+    -   a verdict on the chance range for pacing and for each stretch
+        (report format 35);
+    -   on a plan: the direction, "Move link here from #N" with a
+        question first, a confirmation, and the activities linked to it;
+    -   Progress: "Linked to the same plan" named by the plan, and
+        same-line groups named, with "Compare these walks";
+    -   readable chart labels, "×", and notes without internal
+        references;
+    -   German wording ("Teil" for parts, "Pausenzeit", "Gehzeit").
+    -   To the backlog: where a walk started on a loop, Compare's
+        "no large difference" with 17 min apart, and the untranslated map
+        and screen-reader labels.
 -   **Next, gated:** normalise pacing with the fitted flat/vertical model
     once it is fitted on real data (removes the bias above; ADR-033).
 
