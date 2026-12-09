@@ -16,8 +16,7 @@ from a watch) on your own computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** release `0.2.0`; Phases 0–16 are done (13 to 16 not yet
-released):
+**Status:** release `0.3.0`; Phases 0–16 are done and released:
 -   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
 -   an offline map, and path type and surface from OpenStreetMap;

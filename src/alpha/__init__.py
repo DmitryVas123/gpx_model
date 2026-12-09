@@ -1,3 +1,3 @@
 """ALPHA: deterministic analysis of GPX planned routes and recorded activities."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
