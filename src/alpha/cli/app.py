@@ -904,6 +904,7 @@ def _export_data(args: argparse.Namespace, out: TextIO) -> int:
         files = data_export_files(export, datetime.now(UTC))
         try:
             if as_zip:
+                target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data_export_zip(files, target.stem))
             else:
                 for name, data in files.items():

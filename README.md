@@ -499,9 +499,9 @@ copied: they can be downloaded again. Stop `alpha serve` before a restore.
 ### Taking your values out
 
 ``` bash
-alpha export-data --out my_hikes              # a new folder: tracks.csv, manifest.json, reports/
-alpha export-data --out my_hikes.zip          # the same as one ZIP
-alpha export-data --out my_hikes --elevation dem:cop30   # values on the terrain model
+alpha export-data --out data/local/exports/hikes      # a new folder: tracks.csv, manifest.json, reports/
+alpha export-data --out data/local/exports/hikes.zip  # the same as one ZIP
+alpha export-data --out data/local/exports/cop30 --elevation dem:cop30  # on the terrain model
 ```
 
 `tracks.csv` has one row per track (planned routes included): your notes
@@ -511,7 +511,9 @@ speed factor against DIN 33466). An empty cell means unknown, never 0.
 It is UTF-8 with a comma between columns and a dot as the decimal mark.
 `reports/track_<id>.json` is each track's full report (`alpha show
 --json`); `manifest.json` names the versions and columns. The export has
-no coordinates or places: the original files are in `alpha backup`. On the
+no coordinates or places (the original files are in `alpha backup`), but
+it has your track names, dates, and notes: keep it in `data/local/`
+(git-ignored), not elsewhere in the project folder. On the
 page: "Download all values" at the end of Progress.
 
 ## Safety boundary

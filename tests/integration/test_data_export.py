@@ -173,6 +173,9 @@ def test_cli_folder_zip_and_no_silent_overwrite(stored: Path) -> None:
     names = zipfile.ZipFile(archive).namelist()
     assert "export/tracks.csv" in names and "export/reports/track_1.json" in names
     assert main([*args, str(archive)], io.StringIO()) == EXIT_BAD_PARAMS
+    nested = stored / "exports" / "new" / "hikes.zip"  # parents are created
+    assert main([*args, str(nested)], io.StringIO()) == EXIT_OK
+    assert zipfile.ZipFile(nested).namelist()
 
 
 def test_the_zip_is_the_same_for_the_same_data(stored: Path) -> None:
