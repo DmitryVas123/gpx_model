@@ -147,6 +147,10 @@ ul.notes { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 
 .scroll { overflow-x: auto; }
 label { color: var(--muted); font-size: 13px; }
 label input[type="number"] { width: 92px; margin-left: 4px; }
+label input[type="time"], label input[type="date"] { margin-left: 4px; }
+.form-row + .form-row { margin-top: 8px; }
+.time-cell { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.time-cell .clock { font-size: 12px; }
 .map { height: 420px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .explain { margin-top: 12px; }
 .synthetic-banner { margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--warn);
@@ -287,6 +291,9 @@ button.danger { color: var(--warn); border-color: var(--warn); }
   .sheet svg.profile { max-height: 170px; }
   th, td { padding: 2px 6px; }
 }
+
+/* Daylight tag beside a clock time (Phase 15.9). */
+.tag.light { margin-left: 6px; }
 
 /* walks of the same line (Phase 15.3): names stay in view while the table
    scrolls sideways; short cells do not wrap */

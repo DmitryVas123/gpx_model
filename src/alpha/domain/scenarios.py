@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from alpha.domain.analysis import Analysis, TrackSummary
+from alpha.domain.heights import HeightParams, HeightProfile, height_profile
 
 DEFAULT_SPEED_MULTIPLIERS: tuple[float, ...] = (1.2, 1.0, 0.8)
 
@@ -93,7 +94,8 @@ class TimelinePoint:
 
     distance_m: float  # along the profile
     elevation_m: float | None
-    kind: str  # "start" | "top" | "bottom" | "highest" | "end"
+    # "start" | "top" | "bottom" | "highest" | "turnaround" | "end" | "back"
+    kind: str
     moving_s: tuple[float, ...]  # one per speed multiplier, as the scenarios
 
 
@@ -108,6 +110,9 @@ class ScenarioResult:
     scenarios: tuple[DurationScenario, ...]  # ordered as the multipliers given
     uncertainty_notes: tuple[str, ...]
     timeline: tuple[TimelinePoint, ...] = ()  # empty without a usable profile
+    # Height bands and climbing stretches, baseline scenario (Phase 15.11);
+    # None without a usable profile.
+    heights: HeightProfile | None = None
 
 
 class ScenarioInputError(ValueError):
@@ -176,6 +181,8 @@ def run_scenarios(
     speed_multipliers: tuple[float, ...] = DEFAULT_SPEED_MULTIPLIERS,
     method: str = "din33466",
     extra_notes: tuple[str, ...] = (),
+    timeline_marks: tuple[tuple[float, str], ...] = (),
+    height_params: HeightParams | None = None,
 ) -> ScenarioResult:
     """Apply a registered method to an analysis, once per speed multiplier.
 
@@ -207,7 +214,16 @@ def run_scenarios(
         scenarios=scenarios,
         uncertainty_notes=_notes(analysis, assumptions, speed_multipliers)
         + extra_notes,
-        timeline=timeline(analysis, assumptions, speed_multipliers, spec.breakdown),
+        timeline=timeline(
+            analysis, assumptions, speed_multipliers, spec.breakdown, timeline_marks
+        ),
+        heights=heights(
+            analysis,
+            assumptions,
+            1.0 if 1.0 in speed_multipliers else speed_multipliers[0],
+            spec.breakdown,
+            height_params,
+        ),
     )
 
 
@@ -216,6 +232,7 @@ def timeline(
     assumptions: DinAssumptions,
     speed_multipliers: tuple[float, ...],
     breakdown: Callable[..., ScenarioBreakdown] | None = None,
+    marks: tuple[tuple[float, str], ...] = (),
 ) -> tuple[TimelinePoint, ...]:
     """Moving time from the start to the top of each climb, the bottom of
     each descent, the highest point, and the end (Phase 14.1).
@@ -225,22 +242,17 @@ def timeline(
     their totals equal the route's (the hysteresis ascent of the analysis):
     the last point therefore equals the scenario's moving time. Breaks and
     delay are not placed along the route. Empty without complete elevation.
+
+    ``marks`` are extra points (distance on the profile, kind), e.g. the
+    turnaround of a route with a way back (Phase 15); each goes to the bin
+    whose end is nearest and takes the place of a point named there.
     """
     calc = breakdown or din33466_breakdown
     bins = analysis.profile
-    s = analysis.summary
-    if not bins or s.ascent_m is None or s.descent_m is None:
+    scaled = _scales(analysis)
+    if scaled is None:
         return ()
-    changes = [b.ele_change_m for b in bins]
-    if any(c is None for c in changes):
-        return ()
-    ups = [max(c, 0.0) for c in changes if c is not None]
-    downs = [max(-c, 0.0) for c in changes if c is not None]
-    total_d = bins[-1].end_distance_m
-    sum_up, sum_down = sum(ups), sum(downs)
-    scale_d = s.distance_m / total_d if total_d > 0 else 0.0
-    scale_up = s.ascent_m / sum_up if sum_up > 0 else 0.0
-    scale_down = s.descent_m / sum_down if sum_down > 0 else 0.0
+    ups, downs, (scale_d, scale_up, scale_down) = scaled
 
     # Points at bin ends: index -> kind (the first named wins).
     kinds: dict[int, str] = {}
@@ -250,6 +262,9 @@ def timeline(
     if known:
         kinds.setdefault(max(known)[1], "highest")
     kinds.setdefault(len(bins) - 1, "end")
+    ends = [b.end_distance_m for b in bins]
+    for distance, kind in marks:
+        kinds[min(range(len(ends)), key=lambda i: abs(ends[i] - distance))] = kind
 
     def point(
         distance: float, up: float, down: float, ele: float | None, kind: str
@@ -270,6 +285,62 @@ def timeline(
         if i in kinds:
             points.append(point(b.end_distance_m, up, down, b.ele_end_m, kinds[i]))
     return tuple(points)
+
+
+def _scales(
+    analysis: Analysis,
+) -> tuple[list[float], list[float], tuple[float, float, float]] | None:
+    """Per bin ascent and descent, and the scales (distance, up, down) that
+    make the bins' totals equal the route's. None without complete
+    elevation."""
+    bins = analysis.profile
+    s = analysis.summary
+    if not bins or s.ascent_m is None or s.descent_m is None:
+        return None
+    changes = [b.ele_change_m for b in bins]
+    if any(c is None for c in changes):
+        return None
+    ups = [max(c, 0.0) for c in changes if c is not None]
+    downs = [max(-c, 0.0) for c in changes if c is not None]
+    total_d = bins[-1].end_distance_m
+    sum_up, sum_down = sum(ups), sum(downs)
+    return (
+        ups,
+        downs,
+        (
+            s.distance_m / total_d if total_d > 0 else 0.0,
+            s.ascent_m / sum_up if sum_up > 0 else 0.0,
+            s.descent_m / sum_down if sum_down > 0 else 0.0,
+        ),
+    )
+
+
+def heights(
+    analysis: Analysis,
+    assumptions: DinAssumptions,
+    speed_multiplier: float = 1.0,
+    breakdown: Callable[..., ScenarioBreakdown] | None = None,
+    params: HeightParams | None = None,
+) -> HeightProfile | None:
+    """Height bands and climbing stretches (Phase 15.11) with the method's
+    moving time up to each bin boundary, as in the timeline."""
+    calc = breakdown or din33466_breakdown
+    scaled = _scales(analysis)
+    if scaled is None:
+        return None
+    ups, downs, (scale_d, scale_up, scale_down) = scaled
+    moving = [0.0]
+    up = down = 0.0
+    for b, u, d in zip(analysis.profile, ups, downs, strict=True):
+        up += u
+        down += d
+        inputs = ScenarioInputs(
+            b.end_distance_m * scale_d, up * scale_up, down * scale_down
+        )
+        moving.append(calc(inputs, assumptions, speed_multiplier).moving_s)
+    return height_profile(
+        analysis.profile, scale_d, (scale_up, scale_down), moving, params
+    )
 
 
 def implied_speed_multiplier(
@@ -355,3 +426,56 @@ def din_assumptions(
         source=AssumptionSource.USER if overridden else preset.source,
         label=None if overridden else preset.label,
     )
+
+
+# --- clock times from a start time (Phase 15.8) -------------------------------------
+
+DAY_S = 86_400.0
+
+
+def parse_start_time(text: str) -> float:
+    """``"HH:MM"`` (24 h) -> seconds after midnight. Raises ``ValueError``."""
+    hours, sep, minutes = text.strip().partition(":")
+    if (
+        not sep
+        or not hours.isdigit()
+        or not minutes.isdigit()
+        or len(minutes) != 2
+        or not 0 <= int(hours) <= 23
+        or not 0 <= int(minutes) <= 59
+    ):
+        raise ValueError(f"start time must be HH:MM (00:00 to 23:59), not {text!r}")
+    return int(hours) * 3600.0 + int(minutes) * 60.0
+
+
+def format_clock(seconds: float) -> str:
+    """Seconds after midnight of the start day -> ``"HH:MM"``, with ``"+1 d"``
+    from the next day on (rounded to the minute)."""
+    minutes = round(seconds / 60)
+    days, minutes = divmod(minutes, 24 * 60)
+    text = f"{minutes // 60:02d}:{minutes % 60:02d}"
+    return text if days == 0 else f"{text} +{days} d"
+
+
+def clock_times(
+    result: ScenarioResult, start_s: float
+) -> tuple[tuple[float, ...], ...]:
+    """Estimated clock time at each timeline point, per scenario, in seconds
+    after midnight of the start day (above ``DAY_S`` on the next day).
+
+    Breaks and delay are not tied to places: they are spread in proportion
+    to the moving time up to each point, so the end equals the start plus
+    the scenario's estimated duration. Wall-clock arithmetic: a change of
+    daylight saving time during the hike is not taken into account.
+    """
+    if not 0 <= start_s < DAY_S:
+        raise ValueError("start_s must be within one day")
+    out = []
+    for p in result.timeline:
+        row = []
+        for s, moving in zip(result.scenarios, p.moving_s, strict=True):
+            b = s.breakdown
+            share = moving / b.moving_s if b.moving_s > 0 else 0.0
+            row.append(start_s + moving + (b.break_s + b.delay_s) * share)
+        out.append(tuple(row))
+    return tuple(out)

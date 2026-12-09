@@ -1,5 +1,6 @@
 """Comparisons, duration scenarios, and the personal speed baseline."""
 
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Response
@@ -16,7 +17,7 @@ from alpha.api.reports import baseline_json, comparison_json, scenarios_json
 from alpha.application.export import export_plan
 from alpha.application.progress import progress
 from alpha.domain.progress import ProgressParams
-from alpha.domain.scenarios import din_assumptions
+from alpha.domain.scenarios import din_assumptions, parse_start_time
 from alpha.report import progress_report
 
 router = APIRouter(tags=["analysis"])
@@ -34,6 +35,21 @@ EffortQuery = Annotated[
 )
 def comparison(a: int, b: int, ws: WorkspaceDep, params: ParamsDep) -> dict[str, Any]:
     return comparison_json(ws, a, b, params)
+
+
+StartQuery = Annotated[
+    str | None,
+    Query(description="start time HH:MM: adds estimated clock times (Phase 15.8)"),
+]
+
+
+def _start(text: str | None) -> float | None:
+    if text is None or text == "":
+        return None
+    try:
+        return parse_start_time(text)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
 
 
 @router.get(
@@ -67,6 +83,15 @@ def scenarios(
         ),
     ] = "standard",
     effort: EffortQuery = DEFAULT_EFFORT,
+    start: StartQuery = None,
+    date_: Annotated[
+        date | None,
+        Query(
+            alias="date",
+            description="YYYY-MM-DD for daylight at the start (Phase 15.9); "
+            "default today when a start time is given",
+        ),
+    ] = None,
 ) -> dict[str, Any]:
     personal = assumptions_source == "personal"
     speeds = (horizontal_speed_km_h, ascent_rate_m_h, descent_rate_m_h)
@@ -103,6 +128,8 @@ def scenarios(
         multipliers=tuple(speed_multiplier) if speed_multiplier else None,
         break_s=break_min * 60,
         delay_s=delay_min * 60,
+        start_s=_start(start),
+        day=date_,
     )
 
 
@@ -129,13 +156,19 @@ def export_gpx(
         Query(alias="assumptions", description="standard: DIN 33466; personal: fitted"),
     ] = "standard",
     effort: EffortQuery = DEFAULT_EFFORT,
+    start: StartQuery = None,
+    break_min: float = 0.0,
 ) -> Response:
+    if break_min < 0:
+        raise invalid_params("breaks must be >= 0")
     result = export_plan(
         ws,
         track_id,
         params,
         personal=assumptions_source == "personal",
         baseline_params=baseline_params(effort),
+        start_s=_start(start),
+        break_s=break_min * 60,
     )
     suffix = "_personal" if assumptions_source == "personal" else ""
     return Response(

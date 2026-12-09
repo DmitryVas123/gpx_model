@@ -24,22 +24,40 @@ from alpha.application.plans import ActivitySuggestions, PlanSuggestions
 from alpha.application.progress import ProgressView
 from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
-from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
+from alpha.application.tracks import (
+    LikelyDuplicate,
+    RouteInfo,
+    TrackComparison,
+    TrackListItem,
+)
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import MetricDelta
+from alpha.domain.daylight import DaylightClock, light_at
+from alpha.domain.heights import HeightProfile
 from alpha.domain.profile import GRADIENT_BANDS, UNKNOWN_BAND
 from alpha.domain.quality import QualityWarning, check_track
-from alpha.domain.scenarios import SCENARIO_METHODS, DinAssumptions
+from alpha.domain.scenarios import (
+    SCENARIO_METHODS,
+    DinAssumptions,
+    clock_times,
+    format_clock,
+)
 from alpha.domain.track import Inference, Track
 from alpha.explain import Explanation
 from alpha.gpx.reader import GpxDocument, SourceTrack
 from alpha.llm import OllamaStatus
 from alpha.modelling import Validation
 from alpha.persistence import DemProfileRecord, TrackRecord
-from alpha.report import CONTEXT_NOTE, CONTEXT_PARAMS, WEATHER_NOTES
+from alpha.report import (
+    CLOCK_NOTE,
+    CONTEXT_NOTE,
+    CONTEXT_PARAMS,
+    DAYLIGHT_NOTE,
+    WEATHER_NOTES,
+)
 
 UNKNOWN = "unknown"
 
@@ -386,7 +404,12 @@ def comparison(c: TrackComparison, out: TextIO) -> None:
 # --- scenarios ----------------------------------------------------------------------
 
 
-def scenarios(v: ScenarioView, out: TextIO) -> None:
+def scenarios(
+    v: ScenarioView,
+    out: TextIO,
+    start_s: float | None = None,
+    day_light: DaylightClock | None = None,
+) -> None:
     r = v.result
     a = r.assumptions
     spec = SCENARIO_METHODS[r.method]
@@ -458,27 +481,80 @@ def scenarios(v: ScenarioView, out: TextIO) -> None:
     if r.timeline:
         print(file=out)
         labels = [s.label for s in r.scenarios]
+        base = labels.index("baseline") if "baseline" in labels else 0
         print(
             "  Timeline (moving time from the start, estimated): " + " / ".join(labels),
             file=out,
         )
-        for p in r.timeline:
+        clocks = None if start_s is None else clock_times(r, start_s)
+        for i, p in enumerate(r.timeline):
             ele = "" if p.elevation_m is None else f"{p.elevation_m:>6.0f} m"
             times = " / ".join(hm(m) for m in p.moving_s)
+            if clocks is not None:
+                times += "   " + " / ".join(format_clock(c) for c in clocks[i])
+                if day_light is not None:
+                    light = light_at(day_light, clocks[i][base])
+                    times += "" if light == "day" else f"  ({_LIGHT[light]})"
             print(
-                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<8} {times}",
+                f"    km {p.distance_m / 1000:>5.1f} {ele}  {p.kind:<10} {times}",
                 file=out,
             )
-        print(
-            "    Breaks are not placed along the route; times are not a schedule.",
-            file=out,
-        )
+        if start_s is None:
+            print(
+                "    Breaks are not placed along the route; times are not a schedule.",
+                file=out,
+            )
+        else:
+            print(
+                f"    Start {format_clock(start_s)}. {CLOCK_NOTE}",
+                file=out,
+            )
+    if day_light is not None:
+        daylight_lines(day_light, out)
+    if r.heights is not None:
+        height_lines(r.heights, out)
 
     print(file=out)
     print("  Notes", file=out)
     for note in r.uncertainty_notes:
         print(f"    - {note}", file=out)
     attribution([v.dem], out)
+
+
+def height_lines(h: HeightProfile, out: TextIO) -> None:
+    """Phase 15.11: height bands (highest first) and climbing stretches."""
+    print(file=out)
+    print(
+        "  Elevation along the way (estimated moving time, baseline, no breaks):",
+        file=out,
+    )
+    for b in h.bands:
+        band = f"{b.from_m:.0f}-{b.to_m:.0f} m"
+        print(
+            f"    {band:>11}  {b.distance_m / 1000:>5.1f} km  {hm(b.moving_s)}",
+            file=out,
+        )
+    drop = f"{h.params.stretch_drop_m:g}"
+    if not h.stretches:
+        print(f"    No climb of {h.params.stretch_min_gain_m:g} m or more.", file=out)
+    for x in h.stretches:
+        ele = (
+            ""
+            if x.from_elevation_m is None or x.to_elevation_m is None
+            else f", {x.from_elevation_m:.0f} to {x.to_elevation_m:.0f} m"
+        )
+        dips = f" (dips {x.descent_m:.0f} m)" if round(x.descent_m) > 0 else ""
+        print(
+            f"    climbing km {x.start_distance_m / 1000:.1f}-"
+            f"{x.end_distance_m / 1000:.1f}{ele}: +{x.ascent_m:.0f} m{dips}, "
+            f"{hm(x.moving_s)}",
+            file=out,
+        )
+    print(
+        f"    Climbing stretches: no descent of more than {drop} m in between. "
+        "Elevation only, not conditions.",
+        file=out,
+    )
 
 
 # --- DEM elevation ------------------------------------------------------------------
@@ -844,7 +920,7 @@ def _context(v: BaselineView, out: TextIO) -> None:
         file=out,
     )
     for x in c.factors:
-        label = x.note.split(":", 1)[-1]
+        label = x.note.split(":", 1)[-1].replace("_", " ")
         counts = f"{_plural(x.n_with, 'activity', 'activities')} on " + _plural(
             x.n_with_routes, "route", "routes"
         )
@@ -855,7 +931,9 @@ def _context(v: BaselineView, out: TextIO) -> None:
                 file=out,
             )
         elif x.overlaps_with:
-            others = ", ".join(o.split(":", 1)[-1] for o in x.overlaps_with)
+            others = ", ".join(
+                o.split(":", 1)[-1].replace("_", " ") for o in x.overlaps_with
+            )
             print(
                 f"  {label:<14}not identifiable: nearly always together with "
                 f"{others}; {counts}",
@@ -1629,6 +1707,34 @@ def plan_against_activity(p: PlanAgainstActivity | None, out: TextIO) -> None:
         "difference is what happened, not a judgement.",
         file=out,
     )
+    if not p.points:
+        return
+    print(file=out)
+    print(
+        "  Per point (moving time from the start; recorded where the activity "
+        "passed the point):",
+        file=out,
+    )
+    names = "  ".join(
+        f"{'DIN' if e.source == 'preset' else 'your speeds':>14}" for e in p.estimates
+    )
+    print(
+        f"    {'km':>5}  {'point':<10}  {names}  {'recorded':>9}  {'elapsed':>9}",
+        file=out,
+    )
+    for x in p.points:
+        est = "  ".join(f"{hm(v):>14}" for v in x.estimated_s)
+        if x.recorded_moving_s is None and x.offset_m is None:
+            rec = f"{'not passed':>9}  {'':>9}"
+        else:
+            rec = f"{hm(x.recorded_moving_s):>9}  {hm(x.recorded_elapsed_s):>9}"
+        print(f"    {x.distance_m / 1000:>5.1f}  {x.kind:<10}  {est}  {rec}", file=out)
+    if not p.start_passed:
+        print(
+            "  The activity did not pass the plan's start: recorded times count "
+            "from the activity's own start.",
+            file=out,
+        )
 
 
 def alternatives(v: Alternatives, out: TextIO) -> None:
@@ -1697,3 +1803,59 @@ def plan_export(v: PlanExport, path: Path, out: TextIO) -> None:
         "original GPX.",
         file=out,
     )
+
+
+def route(r: RouteInfo | None, track_id: int, out: TextIO) -> None:
+    """A planned route's way back (Phase 15): distances only."""
+    if r is None:
+        return
+    if r.return_way is None:
+        if r.end_to_start_m is not None and r.end_to_start_m > 500:
+            print(
+                f"  One way: the end is {km(r.end_to_start_m)} from the start "
+                f"(straight line). For a way back: alpha edit {track_id} --return same",
+                file=out,
+            )
+        return
+    way = (
+        "the same way back"
+        if r.return_way == "same"
+        else f"back by planned route #{r.return_track_id}"
+        + (" (reversed)" if r.back_reversed else "")
+    )
+    print(f"  There and back: {way}; values above cover both legs", file=out)
+    for name, leg in zip(("out", "back"), r.legs, strict=False):
+        s = leg.summary
+        print(
+            f"    {name:<5} {km(s.distance_m)}, ascent {m(s.ascent_m)}, "
+            f"descent {m(s.descent_m)}",
+            file=out,
+        )
+    if r.gap_m:
+        print(f"    gap between the legs {m(r.gap_m)} (not counted)", file=out)
+
+
+_LIGHT = {"dawn": "before sunrise", "dusk": "after sunset", "dark": "dark"}
+
+
+def daylight_lines(d: DaylightClock, out: TextIO) -> None:
+    """Sunrise and sunset at the start (Phase 15.9): times only."""
+    sign = "-" if d.utc_offset_s < 0 else "+"
+    zone = f"UTC{sign}{format_clock(abs(d.utc_offset_s))}"
+    if d.polar == "day":
+        events = "the sun does not set"
+    elif d.polar == "night":
+        events = "the sun does not rise"
+    else:
+        names = (
+            ("civil dawn", d.civil_dawn_s),
+            ("sunrise", d.sunrise_s),
+            ("sunset", d.sunset_s),
+            ("civil dusk", d.civil_dusk_s),
+        )
+        events = ", ".join(
+            f"{name} {format_clock(s)}" for name, s in names if s is not None
+        )
+    print(file=out)
+    print(f"  Daylight on {d.day.isoformat()} ({zone}): {events}", file=out)
+    print(f"    {DAYLIGHT_NOTE}", file=out)

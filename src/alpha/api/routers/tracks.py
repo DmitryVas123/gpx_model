@@ -282,6 +282,9 @@ def edit(track_id: int, body: schemas.TrackEdit, ws: WorkspaceDep) -> dict[str, 
         clear_effort=body.clear_effort,
         conditions=body.conditions,
         equipment=body.equipment,
+        return_way=body.return_way,
+        return_track_id=body.return_track_id,
+        clear_return=body.clear_return,
     )
     return record_report(record)
 

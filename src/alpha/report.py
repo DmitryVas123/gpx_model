@@ -23,7 +23,7 @@ from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import ObservedTime, PlanAgainstActivity
-from alpha.application.tracks import ProfilePreview, TrackView
+from alpha.application.tracks import ProfilePreview, RouteInfo, TrackView
 from alpha.application.weather import WeatherView
 from alpha.domain.analysis import (
     ALGORITHM_VERSION,
@@ -33,14 +33,21 @@ from alpha.domain.analysis import (
 )
 from alpha.domain.climbs import ClimbSection, climb_elapsed_s
 from alpha.domain.comparison import ComparisonResult
+from alpha.domain.daylight import DaylightClock, light_at
 from alpha.domain.geometry import TrackGeometry
+from alpha.domain.heights import HeightProfile
 from alpha.domain.line_comparison import STRETCH_CHANCE
 from alpha.domain.pacing import LAST_TO_FIRST_CHANCE
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
 from alpha.domain.reference_elevation import ElevationDrift
-from alpha.domain.scenarios import DinAssumptions, ScenarioResult
+from alpha.domain.scenarios import (
+    DinAssumptions,
+    ScenarioResult,
+    clock_times,
+    format_clock,
+)
 from alpha.domain.terrain import TerrainSlopeSummary
 from alpha.domain.track import Track
 from alpha.explain import Explanation
@@ -68,7 +75,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "35"
+REPORT_FORMAT_VERSION = "36"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -365,6 +372,22 @@ def _plan_report(p: PlanAgainstActivity | None) -> dict[str, Any] | None:
             for e in p.estimates
         ],
         "note": PLAN_NOTE,
+        "start_passed": p.start_passed,
+        "points": [
+            {
+                "kind": x.kind,
+                "distance_m": round(x.distance_m),
+                "estimated_s": [round(v) for v in x.estimated_s],
+                "recorded": {
+                    "provenance": "observed",
+                    "moving_time_s": _round(x.recorded_moving_s, 0),
+                    "elapsed_time_s": _round(x.recorded_elapsed_s, 0),
+                },
+                "offset_m": _round(x.offset_m, 0),
+            }
+            for x in p.points
+        ],
+        "points_note": PLAN_POINTS_NOTE if p.start_passed else PLAN_POINTS_NOTE_OFF,
     }
 
 
@@ -374,6 +397,19 @@ PLAN_NOTE = (
     "planned; the difference is what happened, not a judgement."
 )
 
+PLAN_POINTS_NOTE = (
+    "Per timeline point: the estimated moving time from the plan's start "
+    "(baseline, per estimate) and the recorded moving and elapsed time from "
+    "where the activity passed the start to where it passed the point (its "
+    "nearest point, the offset in metres). Points the activity did not pass "
+    "have no recorded time."
+)
+PLAN_POINTS_NOTE_OFF = (
+    PLAN_POINTS_NOTE
+    + " The activity did not pass the plan's start: its recorded times count "
+    "from the activity's own start."
+)
+
 
 def scenario_report(
     ref: dict[str, Any],
@@ -381,9 +417,14 @@ def scenario_report(
     observed: Sequence[ObservedTime],
     dem: DemProfileRecord | None = None,
     personal: PersonalAssumptions | None = None,
+    start_s: float | None = None,
+    daylight: DaylightClock | None = None,
 ) -> dict[str, Any]:
-    """Scenario estimates with their assumptions, plus observed times."""
+    """Scenario estimates with their assumptions, plus observed times. With
+    ``start_s`` (seconds after midnight, Phase 15.8) the timeline carries
+    estimated clock times."""
     a = result.assumptions
+    clocks = None if start_s is None else clock_times(result, start_s)
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "track": ref,
@@ -440,6 +481,8 @@ def scenario_report(
         "timeline": {
             "provenance": "estimated",
             "note": TIMELINE_NOTE,
+            "start_time": None if start_s is None else format_clock(start_s),
+            "clock_note": None if start_s is None else CLOCK_NOTE,
             "points": [
                 {
                     "distance_m": round(p.distance_m, 0),
@@ -449,14 +492,113 @@ def scenario_report(
                         s.label: round(m, 0)
                         for s, m in zip(result.scenarios, p.moving_s, strict=True)
                     },
+                    # Seconds after midnight of the start day (Phase 15.8).
+                    "clock_s": None
+                    if clocks is None
+                    else {
+                        s.label: round(c / 60) * 60
+                        for s, c in zip(result.scenarios, clocks[i], strict=True)
+                    },
+                    # Daylight at that clock time (Phase 15.9).
+                    "light": None
+                    if clocks is None or daylight is None
+                    else {
+                        s.label: light_at(daylight, c)
+                        for s, c in zip(result.scenarios, clocks[i], strict=True)
+                    },
                 }
-                for p in result.timeline
+                for i, p in enumerate(result.timeline)
             ],
         },
+        "daylight": daylight_report(daylight),
+        "heights": heights_report(result.heights),
         "elevation_series": elevation_series_report(dem),
         "personal": _personal_report(personal),
     }
 
+
+HEIGHTS_NOTE = (
+    "Distance and estimated moving time (baseline scenario, no breaks) in "
+    "each height band, from the elevation profile; a stretch of the profile "
+    "that crosses a band edge is split in proportion. Climbing stretches: "
+    "from a low point to a high point without a descent of more than {drop} "
+    "m in between, the longest by estimated time. Elevation only: it says "
+    "nothing about weather, snow, or conditions at that height."
+)
+
+
+def heights_report(h: HeightProfile | None) -> dict[str, Any] | None:
+    """Phase 15.11: height bands and climbing stretches, estimated."""
+    if h is None:
+        return None
+    p = h.params
+    return {
+        "provenance": "estimated",
+        "band_m": p.band_m,
+        "bands": [
+            {
+                "from_m": round(b.from_m),
+                "to_m": round(b.to_m),
+                "distance_m": round(b.distance_m),
+                "moving_s": round(b.moving_s),
+            }
+            for b in h.bands
+        ],
+        "stretches": [
+            {
+                "start_distance_m": round(x.start_distance_m),
+                "end_distance_m": round(x.end_distance_m),
+                "from_elevation_m": _round(x.from_elevation_m, 0),
+                "to_elevation_m": _round(x.to_elevation_m, 0),
+                "ascent_m": round(x.ascent_m),
+                "descent_m": round(x.descent_m),
+                "moving_s": round(x.moving_s),
+            }
+            for x in h.stretches
+        ],
+        "params": {
+            "stretch_drop_m": p.stretch_drop_m,
+            "stretch_min_gain_m": p.stretch_min_gain_m,
+            "stretch_count": p.stretch_count,
+        },
+        "note": HEIGHTS_NOTE.format(drop=f"{p.stretch_drop_m:g}"),
+    }
+
+
+DAYLIGHT_NOTE = (
+    "Sunrise and sunset at the route's start for this date, in this "
+    "computer's time zone, for a sea-level horizon: mountains can hide the "
+    "sun earlier, and a summit sees it longer. Civil dusk: about when it "
+    "gets too dark to see without a lamp in open terrain; earlier in a "
+    "forest or a valley."
+)
+
+
+def daylight_report(d: DaylightClock | None) -> dict[str, Any] | None:
+    """Phase 15.9: times only, never the place they were computed for."""
+    if d is None:
+        return None
+    sign = "-" if d.utc_offset_s < 0 else "+"
+    minutes = round(abs(d.utc_offset_s) / 60)
+    return {
+        "provenance": "calculated",
+        "date": d.day.isoformat(),
+        "utc_offset": f"{sign}{minutes // 60:02d}:{minutes % 60:02d}",
+        "civil_dawn_s": _round(d.civil_dawn_s, 0),
+        "sunrise_s": _round(d.sunrise_s, 0),
+        "sunset_s": _round(d.sunset_s, 0),
+        "civil_dusk_s": _round(d.civil_dusk_s, 0),
+        "polar": d.polar,
+        "note": DAYLIGHT_NOTE,
+    }
+
+
+CLOCK_NOTE = (
+    "Clock times: the start time you gave plus the estimated time; breaks and "
+    "delay are spread in proportion to the moving time, so the end includes "
+    "them all. An estimate, not a schedule; daylight and conditions are yours "
+    "to check."
+)
 
 TIMELINE_NOTE = (
     "Moving time from the start, by the same method and speeds as the "
@@ -494,6 +636,8 @@ def record_report(r: TrackRecord) -> dict[str, Any]:
         "conditions": [str(c) for c in r.conditions],
         "equipment": [str(e) for e in r.equipment],
         "season": None if r.season is None else str(r.season),
+        "return_way": None if r.return_way is None else str(r.return_way),
+        "return_track_id": r.return_track_id,
         "imported_at_utc": _iso(r.imported_at_utc),
         "read_warnings": [warning_report(w) for w in r.read_warnings],
     }
@@ -1040,6 +1184,32 @@ def stored_track_report(view: TrackView) -> dict[str, Any]:
     return {
         "stored": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
         **track_report(view.track, view.analysis, view.dem),
+        "route": route_report(view.route),
+    }
+
+
+def route_report(route: RouteInfo | None) -> dict[str, Any] | None:
+    """A planned route's way back (Phase 15, ADR-035); null for other
+    tracks. Distances only, never coordinates."""
+    if route is None:
+        return None
+    return {
+        "return_way": None if route.return_way is None else str(route.return_way),
+        "return_track_id": route.return_track_id,
+        "end_to_start_m": _round(route.end_to_start_m, 0),
+        "turnaround_distance_m": _round(route.turnaround_distance_m, 1),
+        "back_reversed": route.back_reversed,
+        "gap_m": _round(route.gap_m, 0),
+        "legs": [
+            {
+                "track_id": leg.track_id,
+                "reversed": leg.reversed,
+                "distance_m": _round(leg.summary.distance_m, 1),
+                "ascent_m": _round(leg.summary.ascent_m, 1),
+                "descent_m": _round(leg.summary.descent_m, 1),
+            }
+            for leg in route.legs
+        ],
     }
 
 

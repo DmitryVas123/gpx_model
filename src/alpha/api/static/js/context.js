@@ -18,7 +18,9 @@ export const SEASONS = [["winter", "winter"], ["spring", "spring"], ["summer", "
 export const seasonColour = (s) => `var(--season-${s || "none"}, var(--e-none))`;
 
 export const seasonLabel = (value) => t((SEASONS.find(([v]) => v === value) || [, value])[1]);
-export const conditionLabel = (value) => t((CONDITIONS.find(([v]) => v === value) || [, value])[1]);
+// "snow_or_ice": snow and ice as one note in the context-factor fit (Phase 15.7).
+const FIT_ONLY = [["snow_or_ice", "snow or ice"]];
+export const conditionLabel = (value) => t(([...CONDITIONS, ...FIT_ONLY].find(([v]) => v === value) || [, value])[1]);
 export const equipmentLabel = (value) => t((EQUIPMENT.find(([v]) => v === value) || [, value])[1]);
 
 // The season and the user's notes as one short text ("" when there is none).

@@ -15,6 +15,7 @@ from alpha.domain.track import (
     Effort,
     ElevationSource,
     Equipment,
+    ReturnWay,
     Season,
     TrackKind,
 )
@@ -176,6 +177,12 @@ class TrackRecord(Strict):
     season: Season | None = Field(
         description="meteorological season of the start, by hemisphere (Phase 12)"
     )
+    return_way: ReturnWay | None = Field(
+        description="planned routes: the way back set by the user (Phase 15)"
+    )
+    return_track_id: int | None = Field(
+        description="the planned route used as the way back ('plan')"
+    )
     imported_at_utc: str | None
     read_warnings: list[Warning]
 
@@ -203,6 +210,28 @@ class AnalysisInfo(Strict):
     params: dict[str, Any]
 
 
+class RouteLeg(Strict):
+    track_id: int
+    reversed: bool = Field(description="walked against the route's own direction")
+    distance_m: float | None
+    ascent_m: float | None
+    descent_m: float | None
+
+
+class Route(Strict):
+    """A planned route's way back (Phase 15, ADR-035). Distances only."""
+
+    return_way: ReturnWay | None
+    return_track_id: int | None
+    end_to_start_m: float | None = Field(
+        description="straight line from the end to the start, as analysed"
+    )
+    turnaround_distance_m: float | None = Field(description="along the profile")
+    back_reversed: bool
+    gap_m: float | None = Field(description="between the legs; not counted")
+    legs: list[RouteLeg] = Field(description="each leg alone; empty without")
+
+
 class TrackAnalysis(Strict):
     """Full analysis of a stored track (``alpha show --json``)."""
 
@@ -215,6 +244,7 @@ class TrackAnalysis(Strict):
     climb_sections: list[Climb]
     profile: list[ProfileBin]
     warnings: list[Warning]
+    route: Route | None = Field(description="planned routes only (Phase 15)")
 
 
 class SourceFileInfo(Strict):
@@ -260,6 +290,13 @@ class TrackEdit(Strict):
     equipment: list[Equipment] | None = Field(
         default=None, description="replaces the noted equipment; [] clears it"
     )
+    return_way: ReturnWay | None = Field(
+        default=None,
+        description="planned routes: 'same' (reversed) or 'plan' with "
+        "return_track_id (Phase 15)",
+    )
+    return_track_id: int | None = None
+    clear_return: bool = False
 
 
 class Deletion(Strict):
@@ -330,12 +367,23 @@ class PlanEstimate(Strict):
     range_s: list[float] = Field(description="faster, slower scenario")
 
 
+class PlanPoint(Strict):
+    kind: str
+    distance_m: int
+    estimated_s: list[int]  # baseline, aligned with estimates
+    recorded: PlanRecorded
+    offset_m: float | None
+
+
 class PlanAgainstActivity(Strict):
     plan_id: int
     activity_id: int
     recorded: PlanRecorded
     estimates: list[PlanEstimate]
     note: str
+    start_passed: bool
+    points: list[PlanPoint]
+    points_note: str
 
 
 # --- scenarios ---------------------------------------------------------------------
@@ -427,22 +475,87 @@ class Scenarios(Strict):
     observed: list[Observed]
     uncertainty_notes: list[str]
     timeline: "Timeline"
+    daylight: "Daylight | None" = Field(
+        description="with a start time or a date: at the route's start (15.9)"
+    )
+    heights: "Heights | None" = Field(
+        description="height bands and climbing stretches (15.11); null without "
+        "a complete elevation profile"
+    )
     elevation_series: ElevationSeries
     personal: PersonalInfo | None = Field(
         description="what fitted personal speeds rest on (ADR-019)"
     )
 
 
+class HeightBand(Strict):
+    from_m: int
+    to_m: int
+    distance_m: int
+    moving_s: int
+
+
+class ClimbStretch(Strict):
+    start_distance_m: int
+    end_distance_m: int
+    from_elevation_m: float | None
+    to_elevation_m: float | None
+    ascent_m: int
+    descent_m: int
+    moving_s: int
+
+
+class HeightParams(Strict):
+    stretch_drop_m: float
+    stretch_min_gain_m: float
+    stretch_count: int
+
+
+class Heights(Strict):
+    """Phase 15.11 (ADR-039): bands highest first, stretches in route order."""
+
+    provenance: Literal["estimated"]
+    band_m: float
+    bands: list[HeightBand]
+    stretches: list[ClimbStretch]
+    params: HeightParams
+    note: str
+
+
+class Daylight(Strict):
+    """Phase 15.9 (ADR-037): seconds after local midnight of ``date``, in
+    this computer's time zone; null when it does not happen that day."""
+
+    provenance: Literal["calculated"]
+    date: str
+    utc_offset: str
+    civil_dawn_s: float | None
+    sunrise_s: float | None
+    sunset_s: float | None
+    civil_dusk_s: float | None
+    polar: Literal["day", "night"] | None
+    note: str
+
+
 class TimelinePoint(Strict):
     distance_m: float
     elevation_m: float | None
-    kind: Literal["start", "top", "bottom", "highest", "end"]
+    kind: Literal["start", "top", "bottom", "highest", "turnaround", "end", "back"]
     moving_s: dict[str, float] = Field(description="per scenario label")
+    clock_s: dict[str, float] | None = Field(
+        description="with a start time: seconds after midnight of the start day, "
+        "per scenario label (Phase 15.8)"
+    )
+    light: dict[str, Literal["day", "dawn", "dusk", "dark"]] | None = Field(
+        description="with a start time: daylight at the clock time (Phase 15.9)"
+    )
 
 
 class Timeline(Strict):
     provenance: Literal["estimated"]
     note: str
+    start_time: str | None = Field(description="HH:MM given by the user (15.8)")
+    clock_note: str | None
     points: list[TimelinePoint] = Field(description="empty without complete elevation")
 
 

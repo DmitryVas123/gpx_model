@@ -27,11 +27,11 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Repeats and pacing | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`) | 032–034 |
+| 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `35`, database schema `6`.
-The test suite has about 1,525 tests, including architecture rules,
+Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
+Versions: algorithm `0.3.0`, report format `36`, database schema `7`.
+The test suite has about 1,610 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -57,8 +57,12 @@ Phase 12, activity context, is merged and released as `0.2.0`: notes
 factors (ADR-028 to ADR-030). Since then: `alpha backup` (database and
 original GPX files per profile; a copy before every schema upgrade), and
 the fixes from an independent UX review of the page (CHANGELOG.md).
-Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
-(planning a hike) is done on the branch `ph-14`, not merged yet.
+Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
+(planning a hike) too (PR #11). Phase 15 was built in two parts on two
+laptops: part 1 (repeats and pacing, 15.1–15.4) is merged (PR #12); part
+2 (round trips and planning, 15.5–15.12) is merged into it on the branch
+`ph-15`, renumbered (ADR-035 to ADR-039, report format 36). Phase 16
+(page fixes from the reviews, climb performance, FIT import) is planned.
 
 ## Open items
 
@@ -695,7 +699,12 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Repeated routes and pacing (done, 2026-12-09)
+### Phase 15 --- Repeated routes, pacing, round trips, and planning (done, 2026-12-09)
+
+Built on two laptops in parallel: part 1 (15.1–15.4, repeats and pacing)
+and part 2 (15.5–15.12, round trips and planning), merged on 2026-12-09.
+
+#### Phase 15, part 1 --- Repeated routes and pacing
 
 **Why:** most hikes have no linked plan, so repeats go unseen, and an
 activity shows its totals but not where along the way the time went.
@@ -774,6 +783,200 @@ answers can test them before real data arrives.
         and screen-reader labels.
 -   **Next, gated:** normalise pacing with the fitted flat/vertical model
     once it is fitted on real data (removes the bias above; ADR-033).
+
+#### Phase 15, part 2 --- Round trips and planning (done, 2026-12-06)
+
+**Why:** many planned routes go one way only, up to a summit or a hut,
+and the hike ends back at the start. The estimate should cover the whole
+hike. Whether snow and ice go with a slower pace is a fair question, but
+ALPHA answers it only with the user's own evidence (ADR-030). Estimates
+only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
+
+-   **15.5 and 15.6 built (2026-12-06, ADR-035):** `ReturnWay` in
+    `plan_returns` (schema 7), `alpha edit ID --return same|ID|none`,
+    `PATCH /tracks/{id}`, "Way back" in a plan's header; the analysed
+    route is joined in `track_for_analysis`, so every view, the sheet,
+    the map, and the export cover the round trip; `route` in the track
+    report and the timeline kinds `turnaround` and `back` (report format 36).
+-   **15.5 Same way back (plan):** a planned route can be marked "there and
+    back" (stored on the plan: `alpha edit ID --return same`, and on the
+    plan's page; `--return none` switches it off). The analysis then
+    uses the route followed by itself reversed: one profile, climb
+    sections, timeline ("Turnaround", "Back at the start"), scenarios,
+    Compare with a linked activity, the printable sheet, and the GPX
+    export (the whole track, waypoints on both legs) all cover the round
+    trip. The overview shows round-trip totals with the one-way values
+    noted below. The stored points are unchanged; the analysis cache is
+    cleared when the setting changes. Shown only on planned routes;
+    the page suggests it when the end is far from the start.
+-   **15.6 Another plan as the way back (plan):** the same setting can name a
+    second planned route (`--return 9`) for a different way down, chosen
+    by the user. The legs are joined in order; the way back is reversed
+    when its end, not its start, lies at the first leg's end, and the
+    page says so. A gap between the legs is never counted as distance (it
+    is a source-segment boundary) and is reported; a gap above 1000 m is
+    refused when the setting is made. Elevation follows the
+    analysis' series for both legs, with no silent fallback (a DEM
+    series needs a DEM profile of both).
+-   **15.7 Winter conditions as a context factor:** what matters in
+    winter is mainly snow or ice underfoot, not the calendar. "Winter
+    conditions" (snow or ice noted, Phase 12.1) becomes a candidate in
+    the context-factor fit (ADR-030), against hikes without either, with
+    the same gates and overlap check (e.g. against traction gear).
+    Descriptive only, on Personal speeds and in "What would help" ("needs
+    N more hikes with snow or ice on M routes"); never used in an
+    estimate. The meteorological season stays descriptive (Phase 12.2).
+-   **15.7 built (2026-12-06):** `record_notes` maps snow and ice to
+    `condition:snow_or_ice` ("snow or ice") for the context-factor fit;
+    CLI, Personal speeds, and "What would help" show it (ADR-030
+    amendment).
+-   **15.8 built (2026-12-06, ADR-036):** start time `HH:MM` (`alpha
+    scenarios --start`, `alpha export-plan --start --break-min`, `start=`
+    in the API, a field on the Scenarios tab and the sheet): clock times
+    per timeline point and scenario, breaks spread in proportion to the
+    moving time, the estimated end; GPX waypoints named with clock times
+    (report format 36).
+-   **15.8 Start time (plan):** with a start time (e.g. 10:00) the
+    timeline, the sheet, and the export show estimated clock times and
+    the end of the hike.
+-   **15.9 built (2026-12-06, ADR-037):** `alpha.domain.daylight` (NOAA
+    approximation, tested against almanac values), `daylight_at_start` in
+    this computer's time zone, `daylight` and `points[].light` in the
+    scenario report (format 36), `--date` / `date=`, a date field and a
+    daylight line on the Scenarios tab and the sheet, tags "after sunset"
+    and "dark" in the timeline.
+-   **15.9 Daylight on the plan (plan):** sunrise, sunset, and civil
+    dusk at the plan's start point for a chosen date (default today),
+    computed offline (solar position, no network), in this computer's
+    time zone for that date (the page names the zone). Shown next to the
+    estimated end; with a start time, timeline points after sunset get a
+    neutral tag "after sunset". The start point stays in the backend; only
+    times leave it. Sea-level horizon: mountains can hide the sun earlier,
+    and the page says so. Never a verdict such as "too late".
+-   **15.10 built (2026-12-06, ADR-038):** `first_passes` finds the plan's
+    timeline points in order along the activity (100 m, and half the
+    plan's distance between points along the activity, so a loop's start
+    and end stay apart); `plan_against_activity.points` (report format
+    36) with the estimated moving time per estimate and the recorded
+    moving and elapsed time; a folded table "Per point of the plan's
+    timeline" in Compare with "recorded minus estimated" per point, and a
+    per-point table in `alpha compare`.
+-   **15.10 Plan against activity, per section (plan):** in Compare, the
+    plan's timeline points (tops, bottoms, turnaround, end) are found in
+    order along the activity (within a distance limit, so the start and
+    the end of a round trip stay apart); per point the estimated moving
+    time (DIN, personal if fitted) beside the recorded moving time to that
+    place, and per stretch between points. Points the activity did not
+    pass are listed as not reached.
+-   **15.11 built (2026-12-06, ADR-039):** `alpha.domain.heights`: 500 m
+    bands (highest first) with distance and estimated moving time (the
+    timeline's cumulative calculation, so the bands add up), and the three
+    longest climbs without a descent of more than 50 m; `heights` in the
+    scenario report (format 36), folded on the Scenarios tab, open on the
+    sheet, printed by `alpha scenarios`.
+-   **15.11 Elevation along the way (plan):** 500 m height bands covering
+    the route, with distance and estimated moving time in each (baseline
+    scenario, same method as the timeline), and the longest stretches
+    climbing without a real descent. Descriptive, from the analysis only.
+-   **15.12 done (2026-12-06):** a review of the planning views (plan
+    overview, Scenarios, sheet, Compare, export links) on the synthetic
+    profile, desktop and phone width, English and German, done by the
+    coding assistant with the page driver (not an independent reviewer).
+    Fixed: start time, date, breaks, and the assumptions now re-estimate
+    at once (the timeline and the GPX link could disagree with the
+    fields); the Scenarios form in two rows, speed fields and their hint
+    hidden with personal speeds; fitted rates rounded ("447 m/h", not 15
+    decimals); a plan's overview shows one "Times: unknown, estimated in
+    Scenarios" tile instead of three "unknown" ones; clock times and
+    differences on their own line in time cells (no wrapping on a phone);
+    shorter column heads in Compare's per-point table; the sheet's two GPX
+    links on one row with one note; an accessible name for the
+    assumptions list. Left for Phase 16: the long track list above the
+    details on a phone, and the many notes on the sheet.
+-   **15.12 UX review of planning (plan):** an independent review of the
+    planning views (plan page, Scenarios, sheet, Compare, export) on the
+    synthetic profile, with attention to crowded screens; fixes, then the
+    phase is closed.
+-   **Not planned:** a way back routed by ALPHA on OpenStreetMap paths
+    (that is navigation, and would suggest that a way is passable); a
+    season factor in estimates before it passes the gates ("Later,
+    gated" in Phase 14), and a season factor by calendar.
+-   **Exit criteria:** a one-way plan marked as there and back, or
+    combined with a second plan, shows the whole hike in every view, the
+    sheet, and the export, with one-way values still visible; winter
+    conditions appear in the context factors with their gate status; a
+    start time gives clock times, daylight, and the end; a plan compared
+    with an activity shows where the time went; the UX review's findings
+    are fixed; English and
+    German for every new text; a new ADR for the return setting
+    (ADR-035).
+
+### Phase 16 --- Page fixes, climb performance, FIT import (planned)
+
+**Why:** both Phase 15 reviews left page items open; the same climb on
+different hikes is the most asked-for comparison not yet possible; and
+most watch exports are FIT, not GPX. Decisions (2026-12-09): the same
+climb is found by shape on any activity; FIT is planned on synthetic
+fixtures (no real files yet); on a phone the details come first and the
+list becomes a drawer.
+
+-   **16.1 Page fixes from the reviews (plan):** no new calculations.
+    -   Phone (below about 800 px): a selected track's details fill the
+        screen; the list opens from a "Tracks" button and closes after a
+        pick. Keyboard and screen reader: the button names the list and
+        says whether it is open.
+    -   German for the map's "Zoom in" / "Zoom out" and the aria-labels
+        "Elevation series", "Local profile", "Tracks".
+    -   Compare's "no large difference" also looks at moving and elapsed
+        time when both tracks have them (a threshold in minutes and per
+        cent, documented in DATA_MODEL).
+    -   Where a walk started on the line: the reference distance of each
+        walk's first matched bin in the same-line report ("started at km
+        4.5 of this line"), and start and end marked on the Compare map
+        (the existing local geometry, ADR-022).
+    -   The printable sheet: one short note per block instead of three
+        long ones; the full notes stay on the Scenarios tab.
+-   **16.2 The same climb, by shape (plan, ADR-040):** every uphill
+    climb section of every activity, cut out as its own line, matched
+    against the uphill climb sections of all other activities: both ways
+    at least 80 % within 50 m (the overlap of 13.3) and the same
+    direction (`same_direction`, 15.1), grouped by complete linkage as in
+    ADR-032. A climb that is part of different routes is found too.
+    Thresholds measured with a script on generated hikes that share known
+    climbs (shared, overlapping, and parallel climbs, walked up and down),
+    reporting missed and false matches; computed on demand, not stored.
+-   **16.3 Climb performance (plan):** for one climb, every time it was
+    walked up: date, moving time on the climb (the moving clock of
+    ADR-033, stops apart), elapsed time, ascent rate in m/h, the speed
+    factor against DIN 33466 for its terrain, effort and notes. Shown from
+    the climb table on Map & profile ("on N other hikes") and as "Climbs"
+    on Progress (climbs walked at least twice); `alpha climbs ID [--json]`
+    and `GET /tracks/{id}/climbs`. Descriptive, with the noise floor of
+    one climb from the generated hikes; a report of its own (new format
+    version).
+-   **16.4 FIT import (plan, ADR-041):** `.fit` activity files read as
+    bytes in a new adapter `alpha.fit` (the library only there, like
+    gpxpy in `alpha.gpx`): position (semicircles to degrees), elevation
+    (`enhanced_altitude`, else `altitude`), and time; nothing else (no
+    heart rate, cadence, power, or device data). The ADR chooses the
+    library (licence, maintenance, read-only) and how timer stops and
+    laps map to source segments. Import, folder import, drag and drop, and
+    dedup by file hash as for GPX; kind `activity`, elevation source from
+    the file when it says so. Tests on small synthetic FIT files made for
+    the tests (no real files yet; a real-file regression test is added
+    and skipped while `data/local/` has none). Invariant: the same
+    synthetic hike as GPX and as FIT gives the same analysis.
+-   **16.5 UX review (plan):** the changed views on a phone and in German
+    (list drawer, climbs, FIT import), fixes, then the phase is closed.
+-   **Not planned:** sensor data from FIT files; FIT course files as
+    planned routes (later, if asked); naming climbs by hand; ranking
+    climbs or hikes.
+-   **Exit criteria:** on a phone the details come first; every page text
+    is German on the German page; a climb walked on two different routes
+    is recognised as one, with tested thresholds; each climb shows every
+    attempt with labelled values; a synthetic FIT hike imports and
+    analyses like its GPX twin; the review's findings are fixed; English
+    and German for every new text; ADR-040 and ADR-041.
 
 ### Later (only when a real need appears)
 

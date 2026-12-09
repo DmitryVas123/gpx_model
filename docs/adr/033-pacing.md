@@ -11,7 +11,7 @@
 
 An activity shows its totals and the elapsed time per 50 m profile bin,
 but not where along the way the time went or how the pace held up. The bins
-store elapsed time only, stops included (ADR-026), so a lunch break looks
+store elapsed time only, stops included (ADR-026), so a long break looks
 like very slow walking.
 
 The Phase 15 plan put pacing into the activity's analysis report, with a new

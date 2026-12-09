@@ -12,6 +12,7 @@ import { pacingBlock } from "./pacing.js";
 import { sameLineBlock } from "./same_line.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
+import { routeNote, wayBackPicker } from "./route.js";
 import { renderScenarios } from "./scenarios.js";
 import { issueLabel, noteText } from "./notes.js";
 import { weatherBlock } from "./weather.js";
@@ -239,6 +240,7 @@ function header(record, analysis, refresh) {
       ? { planned_track_id: Number(plan.value) } : { clear_planned_track: true }));
     edits.push(el("label", {}, t("Effort") + " ", effort), el("label", {}, t("Followed plan") + " ", plan));
   }
+  if (record.kind.value === "planned") edits.push(wayBackPicker(record, save));
   const links = [];
   if (record.planned_track_id) {
     links.push(el("a", { href: `#/compare/${record.planned_track_id}/${record.id}` }, t("Compare with its plan")));
@@ -277,16 +279,25 @@ const ELEVATION_SOURCES = {
 function overview(body, item, analysis) {
   const s = analysis.summary;
   const warnings = [...item.record.read_warnings, ...analysis.warnings];
+  const planned = item.record.kind.value === "planned";
+  // A plan has no times: one tile pointing to the estimates instead of three
+  // "unknown" ones (UX 15.12).
+  const planTimes = metric(t("Times"), t("unknown"), true);
+  planTimes.append(el("div", { class: "label" },
+    el("a", { href: `#/track/${item.record.id}/scenarios` }, t("estimated in Scenarios"))));
+  const times = planned ? [planTimes] : [
+    metric(t("Elapsed time"), hm(s.elapsed_time_s.value), s.elapsed_time_s.value == null),
+    metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
+    metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)];
   body.append(
     el("div", { class: "metrics" },
       metric(t("Distance"), km(s.distance_m.value)),
       metric(t("Ascent / descent"), `${metres(s.ascent_m.value)} / ${metres(s.descent_m.value)}`, s.ascent_m.value == null),
       metric(t("Elevation range"), `${metres(s.min_elevation_m.value)} – ${metres(s.max_elevation_m.value)}`,
         s.min_elevation_m.value == null),
-      metric(t("Elapsed time"), hm(s.elapsed_time_s.value), s.elapsed_time_s.value == null),
-      metric(t("Moving time"), hm(s.moving_time_s.value), s.moving_time_s.value == null),
-      metric(t("Stopped time"), hm(s.stopped_time_s.value), s.stopped_time_s.value == null)),
-    el("p", { class: "muted" }, item.record.kind.value === "planned"
+      ...times),
+    ...routeNote(analysis.route),
+    el("p", { class: "muted" }, planned
       ? t("All values calculated from the GPX file; a planned route has no times.")
       : t("All values calculated from the GPX file.")),
     ...pictures(analysis),

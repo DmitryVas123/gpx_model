@@ -242,3 +242,36 @@ def test_context_factors_in_the_baseline_report_cli_and_api(tmp_path: Path) -> N
         r = client.get("/baseline")
         assert r.status_code == 200, r.text
         assert r.json()["context_factors"]["status"] == "not enough data"
+
+
+def test_snow_and_ice_are_one_winter_note(tmp_path: Path) -> None:
+    """Phase 15.7: snow on some hikes and ice on others are fitted together
+    as "snow or ice"; other notes keep their own keys."""
+    from alpha.application.baseline import WINTER_NOTE, personal_baseline, record_notes
+    from alpha.cli import render
+    from alpha.modelling import BaselineParams, ContextParams
+
+    ws = Workspace(tmp_path)
+    for i in range(6):
+        winter = [Condition.SNOW] if i in (0, 2) else [Condition.ICE] if i == 4 else []
+        track_id = add(ws, f"w{i}", 0.75 if winter else 1.0)
+        record = edit_track(ws, track_id, conditions=[*winter, Condition.COLD])
+        notes = record_notes(record)
+        assert (WINTER_NOTE in notes) == bool(winter)
+        assert "condition:snow" not in notes and "condition:ice" not in notes
+        assert "condition:cold" in notes
+    loose = ContextParams(min_with=2, min_with_routes=2, min_without_routes=2)
+    view = personal_baseline(
+        ws,
+        baseline_params=BaselineParams(min_groups=2, min_moving_s=0),
+        context_params=loose,
+    )
+    ws.close()
+    assert view.context is not None
+    by = {f.note: f for f in view.context.factors}
+    winter_factor = by[WINTER_NOTE]
+    assert winter_factor.n_with == 3 and winter_factor.n_with_routes == 3
+    assert winter_factor.factor == pytest.approx(0.75, rel=0.03)
+    out = io.StringIO()
+    render.baseline(view, out)
+    assert "snow or ice" in out.getvalue()

@@ -15,7 +15,7 @@ computer. It shows:
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** release `0.2.0`; Phases 0–14 are done (13 and 14 not yet
+**Status:** release `0.2.0`; Phases 0–15 are done (13 to 15 not yet
 released):
 -   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
@@ -141,6 +141,10 @@ On the page, the list's **Edit** mode does the same for many activities
 at once (tick rows, choose effort and notes), its filter "not noted yet"
 finds what is missing, and **Check data** lists what to fix.
 
+Snow and ice count as one note, "snow or ice", when ALPHA compares your
+pace with and without your notes (Personal speeds): it shows how many more
+noted hikes it needs, and uses no such factor in estimates.
+
 Analysis options (`--profile-bin-m`, `--ascent-threshold-m`,
 `--moving-min-speed-m-s`, …) change the assumptions. Every result states
 the algorithm version and a hash of the options used, and results are
@@ -152,12 +156,16 @@ comparable only when both match.
 alpha suggest-plan 3             # which stored plan activity 3 seems to have followed
 alpha suggest-activities 2       # which stored activities seem to have followed plan 2
 alpha edit 3 --planned-track 1   # activity 3 followed plan 1
-alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs
+alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs;
+                                 # a plan and an activity: times per point of the plan
 ```
 
 When one of the two is a planned route and the other an activity, the
 comparison also shows the recorded moving time beside the plan's
 estimate (DIN 33466 standard and, once fitted, your personal speeds).
+At each point of the plan's timeline (tops, bottoms, turnaround, end) it
+shows the estimated moving time beside the recorded time to where the
+activity passed that point, or "not passed".
 
 ``` bash
 alpha alternatives 1 2 5         # two to four routes side by side: size, steepness, time, path types
@@ -174,12 +182,25 @@ alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own sp
 alpha baseline                    # personal speeds fitted from your hikes
 alpha progress                    # speed factor by date, months, repeated routes (by plan and by shape), bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
+alpha scenarios 1 --start 10:00 --break-min 45  # with clock times: when at the top, when back
+alpha scenarios 1 --start 10:00 --date 2026-12-20 # and sunrise, sunset, civil dusk at the start
 ```
 
 Every estimate ends with a **timeline**: the moving time from the start to
 the top of each climb, the bottom of each descent, the highest point, and
 the end, for the faster, baseline, and slower scenario (breaks not
-included). It is an estimate, not a schedule.
+included). It is an estimate, not a schedule. With a start time (the
+"Start time" field on the Scenarios tab and the sheet, or `--start`) it
+also shows clock times and the estimated end; breaks are spread along the
+route in proportion to the moving time. With a date (default today) it
+also shows civil dawn, sunrise, sunset, and civil dusk at the start, in
+this computer's time zone, and tags timeline points "after sunset" or
+"dark"; offline, for a sea-level horizon. Conditions are yours to check.
+
+**Elevation along the way** follows the timeline: the distance and
+estimated moving time in each 500 m height band (so "how long above
+2,000 m" is the sum of the bands above it), and the longest climbs without
+a descent of more than 50 m, with their ascent and estimated time.
 
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the
@@ -189,7 +210,22 @@ PDF from the browser's print dialog.
 ``` bash
 alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …
 alpha export-plan 1 --out plan_times.gpx --personal   # the same with your fitted speeds
+alpha export-plan 1 --out plan_times.gpx --start 10:00 # "Top of climb 1, about 12:55"
 ```
+
+A plan that goes one way only (up to a summit, say) can include the way
+back, chosen by you: the same way reversed, or another planned route.
+Every value, estimate, the sheet, and the export then cover the whole
+hike; the page shows each leg's own values below. ALPHA never picks a way
+itself.
+
+``` bash
+alpha edit 8 --return same    # there and back the same way
+alpha edit 8 --return 9       # back by planned route #9 (reversed if drawn the other way)
+alpha edit 8 --return none    # one way again
+```
+
+On the page: "Way back" in a planned route's header.
 
 The exported GPX has the planned route and a waypoint at each timeline
 point, named with the estimated moving time, for a watch or a phone app.

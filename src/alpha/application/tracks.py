@@ -21,13 +21,21 @@ from alpha.domain.analysis import (
 )
 from alpha.domain.comparison import ComparisonResult, compare
 from alpha.domain.geometry import TrackGeometry, track_geometry
-from alpha.domain.profile import profile_preview
+from alpha.domain.profile import cumulative_distance_m, profile_preview
 from alpha.domain.reference_elevation import with_elevation
+from alpha.domain.route import (
+    JoinedRoute,
+    end_to_start_m,
+    reversed_track,
+    there_and_back,
+    with_way_back,
+)
 from alpha.domain.track import (
     Condition,
     Effort,
     ElevationSource,
     Equipment,
+    ReturnWay,
     Track,
     TrackKind,
 )
@@ -44,6 +52,12 @@ from alpha.persistence import (
 )
 
 DATABASE_FILENAME = "alpha.db"
+# Way back (Phase 15, ADR-035). A second plan must start or end within this
+# straight-line distance of the route's end: the gap is not walked in the
+# estimate, so a larger one would hide part of the hike.
+MAX_RETURN_GAP_M = 1000.0
+# A joined route that ends this close to its start ends "back at the start".
+BACK_AT_START_M = 200.0
 
 
 class TrackNotFoundError(Exception):
@@ -239,14 +253,66 @@ def dem_profile_for(
     return profile
 
 
-def track_for_analysis(
-    repo: Repository, track_id: int, params: AnalysisParams
-) -> Track:
-    """The stored track with the elevation series ``params.elevation`` selects.
-    The stored recorded elevation itself is never modified."""
+def stored_series(repo: Repository, track_id: int, params: AnalysisParams) -> Track:
+    """The stored track alone, with the elevation series ``params.elevation``
+    selects. The stored recorded elevation itself is never modified."""
     track = repo.load_track(track_id)
     profile = dem_profile_for(repo, track_id, params)
     return track if profile is None else with_elevation(track, profile.elevation_m)
+
+
+def joined_route(
+    repo: Repository, record: TrackRecord, params: AnalysisParams | None
+) -> JoinedRoute | None:
+    """A planned route followed by its way back (Phase 15, ADR-035), or None
+    without one. ``params`` selects the elevation series of both legs (no
+    fallback: a DEM series needs a DEM profile of both); None reads the
+    recorded points (for the map and the GPX export)."""
+    if record.kind is not TrackKind.PLANNED or record.return_way is None:
+        return None
+
+    def load(track_id: int) -> Track:
+        if params is None:
+            return repo.load_track(track_id)
+        return stored_series(repo, track_id, params)
+
+    route = load(record.id)
+    if record.return_way is ReturnWay.SAME:
+        return there_and_back(route)
+    if record.return_track_id is None:
+        return None
+    return with_way_back(route, load(record.return_track_id))
+
+
+def track_for_analysis(
+    repo: Repository, track_id: int, params: AnalysisParams
+) -> Track:
+    """What is analysed: the stored track with the selected elevation series,
+    followed by its way back when the user set one (Phase 15)."""
+    joined = joined_route(repo, require_track(repo, track_id), params)
+    return joined.track if joined else stored_series(repo, track_id, params)
+
+
+def route_track(repo: Repository, track_id: int) -> Track:
+    """The recorded points as walked: with the way back, for the map and the
+    GPX export (their distances match the analysis's profile)."""
+    joined = joined_route(repo, require_track(repo, track_id), None)
+    return joined.track if joined else repo.load_track(track_id)
+
+
+def timeline_marks(
+    repo: Repository, record: TrackRecord, params: AnalysisParams
+) -> tuple[tuple[float, str], ...]:
+    """Extra timeline points of a route with a way back: the turnaround and,
+    when the end lies near the start, "back" (distances on the profile)."""
+    joined = joined_route(repo, record, params)
+    if joined is None:
+        return ()
+    d = cumulative_distance_m(joined.track, params.distance_min_step_m)
+    marks = [(float(d[joined.turnaround_index]), "turnaround")]
+    if joined.end_to_start_m <= BACK_AT_START_M:
+        marks.append((float(d[-1]), "back"))
+    return tuple(marks)
 
 
 def analysis_for(
@@ -286,11 +352,70 @@ def list_tracks(
 
 
 @dataclass(frozen=True)
+class RouteLeg:
+    """One leg of a route with a way back, analysed alone in the direction
+    walked (Phase 15)."""
+
+    track_id: int
+    reversed: bool
+    summary: TrackSummary
+
+
+@dataclass(frozen=True)
+class RouteInfo:
+    """A planned route's way back (Phase 15, ADR-035). Distances only, never
+    coordinates."""
+
+    return_way: ReturnWay | None
+    return_track_id: int | None
+    end_to_start_m: float | None  # straight line, of the route as analysed
+    turnaround_distance_m: float | None = None  # along the profile
+    back_reversed: bool = False  # the way back runs against its own direction
+    gap_m: float | None = None  # between the legs, not counted
+    legs: tuple[RouteLeg, ...] = ()  # empty without a way back
+
+
+def route_info(
+    repo: Repository, record: TrackRecord, params: AnalysisParams, track: Track
+) -> RouteInfo | None:
+    """For a planned route: its way back and each leg's own values. ``track``
+    is the analysed track (from ``analysis_for``)."""
+    if record.kind is not TrackKind.PLANNED:
+        return None
+    joined = joined_route(repo, record, params)
+    if joined is None:
+        return RouteInfo(None, None, end_to_start_m(track))
+    d = cumulative_distance_m(joined.track, params.distance_min_step_m)
+    out = stored_series(repo, record.id, params)
+    if record.return_way is ReturnWay.SAME:
+        back_id, back = record.id, out
+    else:
+        back_id = record.return_track_id or record.id
+        back = stored_series(repo, back_id, params)
+    if joined.back_reversed:
+        back = reversed_track(back)
+    legs = (
+        RouteLeg(record.id, False, analyse(out, params).summary),
+        RouteLeg(back_id, joined.back_reversed, analyse(back, params).summary),
+    )
+    return RouteInfo(
+        record.return_way,
+        record.return_track_id,
+        joined.end_to_start_m,
+        float(d[joined.turnaround_index]),
+        joined.back_reversed,
+        joined.gap_m,
+        legs,
+    )
+
+
+@dataclass(frozen=True)
 class TrackView:
     record: TrackRecord
     track: Track
     analysis: Analysis
     dem: DemProfileRecord | None  # provenance when DEM elevation was used
+    route: RouteInfo | None = None  # planned routes (Phase 15)
 
 
 def show_track(
@@ -301,7 +426,8 @@ def show_track(
         p = params or AnalysisParams()
         track, analysis = analysis_for(repo, track_id, p)
         dem = dem_profile_for(repo, track_id, p)
-    return TrackView(record, track, analysis, dem)
+        route = route_info(repo, record, p, track)
+    return TrackView(record, track, analysis, dem, route)
 
 
 @dataclass(frozen=True)
@@ -317,7 +443,7 @@ def geometry_of(
     params' jitter filter, so they match the track's profile."""
     with ws.db.transaction() as repo:
         record = require_track(repo, track_id)
-        track = repo.load_track(track_id)
+        track = route_track(repo, track_id)  # with the way back (Phase 15)
     return GeometryView(
         record, track_geometry(track, tolerance_m, params.distance_min_step_m)
     )
@@ -365,6 +491,9 @@ def edit_track(
     clear_effort: bool = False,
     conditions: Sequence[Condition] | None = None,
     equipment: Sequence[Equipment] | None = None,
+    return_way: ReturnWay | None = None,
+    return_track_id: int | None = None,
+    clear_return: bool = False,
 ) -> TrackRecord:
     """Record user corrections and annotations (effort, ADR-018; conditions
     and equipment, Phase 12: a sequence replaces them, an empty one clears
@@ -373,11 +502,23 @@ def edit_track(
     Linking requires this track to be an activity and the target a planned
     route (after applying ``kind``). Cached analyses are dropped when kind or
     elevation source change, because their warnings mention the old values.
+
+    The way back (Phase 15, ADR-035) applies to planned routes: the same way
+    reversed, or another planned route (``return_track_id``) starting or
+    ending within ``MAX_RETURN_GAP_M`` of this route's end. Changing it drops
+    the cached analyses; a track that stops being a plan loses its way back,
+    and so do the plans that came back by it.
     """
     if planned_track_id is not None and clear_planned_track:
         raise InvalidEditError("cannot set and clear the planned track at once")
     if effort is not None and clear_effort:
         raise InvalidEditError("cannot set and clear the effort at once")
+    if return_way is not None and clear_return:
+        raise InvalidEditError("cannot set and clear the way back at once")
+    if (return_way is ReturnWay.PLAN) != (return_track_id is not None):
+        raise InvalidEditError(
+            "a way back by another plan needs its track id, and only it"
+        )
     if elevation_source is ElevationSource.DEM_ENRICHED:
         raise InvalidEditError(
             "'dem_enriched' is set by ALPHA for sampled DEM series; use "
@@ -411,6 +552,12 @@ def edit_track(
                 f"track {track_id} is '{new_kind}'; conditions and equipment "
                 "apply to activities"
             )
+        if return_way is not None:
+            _check_way_back(repo, track_id, new_kind, return_way, return_track_id)
+        dropped: list[int] = []
+        if new_kind is not TrackKind.PLANNED:
+            clear_return = clear_return or record.return_way is not None
+            dropped = repo.plans_returning_via([track_id])
         repo.update_track(
             track_id,
             kind=kind,
@@ -421,10 +568,55 @@ def edit_track(
             clear_effort=clear_effort,
             conditions=conditions,
             equipment=equipment,
+            return_way=return_way,
+            return_track_id=return_track_id,
+            clear_return=clear_return,
         )
-        if kind is not None or elevation_source is not None:
+        for plan in dropped:
+            repo.update_track(plan, clear_return=True)
+            repo.delete_analyses(plan)
+        changed_way = return_way is not None or clear_return
+        if kind is not None or elevation_source is not None or changed_way:
             repo.delete_analyses(track_id)
         return require_track(repo, track_id)
+
+
+def _check_way_back(
+    repo: Repository,
+    track_id: int,
+    kind: TrackKind,
+    way: ReturnWay,
+    return_track_id: int | None,
+) -> None:
+    if kind is not TrackKind.PLANNED:
+        raise InvalidEditError(
+            f"track {track_id} is '{kind}'; a way back applies to planned routes"
+        )
+    route = repo.load_track(track_id)
+    if route.point_count < 2:
+        raise InvalidEditError(f"track {track_id} has fewer than two points")
+    if way is ReturnWay.SAME or return_track_id is None:
+        return
+    if return_track_id == track_id:
+        raise InvalidEditError(
+            "for the same way back use 'same', not the route's own id"
+        )
+    back = require_track(repo, return_track_id)
+    if back.kind is not TrackKind.PLANNED:
+        raise InvalidEditError(
+            f"track {return_track_id} is '{back.kind}', not 'planned'; the way "
+            "back must be a planned route"
+        )
+    back_track = repo.load_track(return_track_id)
+    if back_track.point_count < 2:
+        raise InvalidEditError(f"track {return_track_id} has fewer than two points")
+    gap = with_way_back(route, back_track).gap_m
+    if gap > MAX_RETURN_GAP_M:
+        raise InvalidEditError(
+            f"track {return_track_id} starts and ends more than "
+            f"{MAX_RETURN_GAP_M:.0f} m from the end of track {track_id} "
+            f"(nearest {gap:.0f} m); choose a plan that continues from there"
+        )
 
 
 def edit_tracks(

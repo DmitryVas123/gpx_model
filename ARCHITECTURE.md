@@ -94,10 +94,14 @@ gpx_model/
 │   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
 │   │   ├── overlap.py             # how far two lines follow each other (13.3),
-│   │   │                          #   and in which direction (15.1)
+│   │   │                          #   in which direction (15.1), and
+│   │   │                          #   plan points on an activity (15.10)
 │   │   ├── route_groups.py        # activities on the same line (ADR-032)
 │   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
 │   │   ├── line_comparison.py     # walks of one line, aligned bin by bin (ADR-034)
+│   │   ├── route.py               # a plan with its way back (ADR-035)
+│   │   ├── daylight.py            # sunrise, sunset, civil twilight (ADR-037)
+│   │   ├── heights.py             # height bands, climbing stretches (ADR-039)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -122,7 +126,8 @@ gpx_model/
 │   │   ├── split.py               # model 2: flat and vertical factors
 │   │   └── diagnostics.py         # trend checks, extrapolation (ADR-024)
 │   ├── application/
-│   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete
+│   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete;
+│   │   │                          #   the analysed route with its way back (ADR-035)
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
 │   │   ├── elevation.py           # enrich_track, elevation_check, get_tiles
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
@@ -138,6 +143,7 @@ gpx_model/
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
+│   │   ├── daylight.py            # daylight_at_start: local times, no coordinates out
 │   │   └── backup.py              # create_backup, list_backups, restore_backup
 │   ├── report.py                  # every JSON report (shared by CLI and API)
 │   ├── explain/

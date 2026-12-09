@@ -115,6 +115,14 @@ class Track:
         return self.point_count > 0 and self.time_coverage == 1.0
 
 
+class ReturnWay(StrEnum):
+    """How a planned route comes back to its start (Phase 15, ADR-035). Set
+    by the user only; ALPHA never chooses a way."""
+
+    SAME = "same"  # the route itself, reversed
+    PLAN = "plan"  # another planned route the user chose
+
+
 class Effort(StrEnum):
     """How hard the user says an activity was. Only ever set by the user; ALPHA
     never infers it (ADR-018)."""

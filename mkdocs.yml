@@ -99,4 +99,9 @@ nav:
       - adr/032-same-line-groups.md
       - adr/033-pacing.md
       - adr/034-same-line-comparison.md
+      - adr/035-way-back-of-a-plan.md
+      - adr/036-clock-times-from-a-start-time.md
+      - adr/037-daylight-at-the-start.md
+      - adr/038-plan-points-on-an-activity.md
+      - adr/039-elevation-along-the-way.md
   - For AI assistants: ai-assistants.md

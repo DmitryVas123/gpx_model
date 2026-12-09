@@ -15,6 +15,7 @@ from alpha.application.backup import create_backup, list_backups, restore_backup
 from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.check import check_data
+from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import (
     elevation_check,
     enrich_all,
@@ -90,8 +91,16 @@ from alpha.domain.scenarios import (
     DinAssumptions,
     ScenarioInputError,
     din_assumptions,
+    parse_start_time,
 )
-from alpha.domain.track import Condition, Effort, ElevationSource, Equipment, TrackKind
+from alpha.domain.track import (
+    Condition,
+    Effort,
+    ElevationSource,
+    Equipment,
+    ReturnWay,
+    TrackKind,
+)
 from alpha.explain import LANGUAGES, TOPICS, explain
 from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter, ollama_status
@@ -270,6 +279,13 @@ def _parser() -> argparse.ArgumentParser:
         metavar="LIST",
         help="add this equipment and keep the rest (for several activities)",
     )
+    sub.add_argument(
+        "--return",
+        dest="return_way",
+        metavar="WAY",
+        help="planned routes: the way back to the start: 'same' (the route "
+        "reversed), the ID of another planned route, or 'none'",
+    )
 
     sub = command(
         "scenarios",
@@ -295,6 +311,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub.add_argument("--break-min", type=float, default=0.0, help="default 0")
     sub.add_argument("--delay-min", type=float, default=0.0, help="default 0")
+    sub.add_argument(
+        "--start",
+        metavar="HH:MM",
+        type=_start_time,
+        help="start time: adds estimated clock times, breaks spread along",
+    )
+    sub.add_argument(
+        "--date",
+        metavar="YYYY-MM-DD",
+        type=date.fromisoformat,
+        help="date for sunrise and sunset at the start (default today with --start)",
+    )
     sub.add_argument(
         "--speed-multipliers",
         help="comma-separated, applied to all speeds (default "
@@ -575,6 +603,18 @@ def _parser() -> argparse.ArgumentParser:
         help="with --personal: which efforts the speeds are fitted on "
         "(default %(default)s)",
     )
+    sub.add_argument(
+        "--start",
+        metavar="HH:MM",
+        type=_start_time,
+        help="start time: adds estimated clock times, breaks spread along",
+    )
+    sub.add_argument(
+        "--break-min",
+        type=float,
+        default=0.0,
+        help="with --start: minutes of breaks, spread along (default 0)",
+    )
     _add_analysis_options(sub)
 
     sub = command(
@@ -800,6 +840,14 @@ def _alternatives(args: argparse.Namespace, out: TextIO) -> int:
     return _with_workspace(args, out, action)
 
 
+def _start_time(text: str) -> float:
+    """``--start HH:MM`` -> seconds after midnight (Phase 15.8)."""
+    try:
+        return parse_start_time(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
     try:
         params = _params(args)
@@ -819,6 +867,8 @@ def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
                 params,
                 personal=args.personal,
                 baseline_params=BaselineParams(effort=args.effort),
+                start_s=args.start,
+                break_s=max(0.0, args.break_min) * 60,
             )
         except (ScenarioInputError, BaselineNotFittedError) as exc:
             print(f"error: track {args.track_id}: {exc}", file=out)
@@ -1057,6 +1107,7 @@ def _show(args: argparse.Namespace, out: TextIO) -> int:
             print(f", follows plan #{r.planned_track_id}", end="", file=out)
         print(file=out)
         render.analysis(view.analysis, r.read_warnings, out, view.dem)
+        render.route(view.route, r.id, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)
@@ -1125,8 +1176,17 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
         or args.equipment
         or args.add_conditions
         or args.add_equipment
+        or args.return_way
     ):
         print("error: nothing to change; see alpha edit --help", file=out)
+        return EXIT_BAD_PARAMS
+    way = (args.return_way or "").strip().lower()
+    return_track = int(way) if way.isdigit() else None
+    if way and way not in ("same", "none") and return_track is None:
+        print(
+            f"error: --return takes 'same', 'none', or a track ID, not {way!r}",
+            file=out,
+        )
         return EXIT_BAD_PARAMS
     try:
         conditions = _tag_list(args.conditions, Condition)
@@ -1136,10 +1196,16 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=out)
         return EXIT_BAD_PARAMS
-    single_only = args.elevation_source or args.planned_track or args.no_planned_track
+    single_only = (
+        args.elevation_source
+        or args.planned_track
+        or args.no_planned_track
+        or args.return_way
+    )
     if len(args.track_ids) > 1 and single_only:
         print(
-            "error: elevation source and plan links are set one track at a time",
+            "error: elevation source, plan links, and the way back are set one "
+            "track at a time",
             file=out,
         )
         return EXIT_BAD_PARAMS
@@ -1176,6 +1242,15 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
             clear_effort=args.effort == "none",
             conditions=conditions,
             equipment=equipment,
+            return_way=(
+                ReturnWay.PLAN
+                if return_track is not None
+                else ReturnWay.SAME
+                if way == "same"
+                else None
+            ),
+            return_track_id=return_track,
+            clear_return=way == "none",
         )
         link = (
             f", follows plan #{record.planned_track_id}"
@@ -1187,6 +1262,10 @@ def _edit(args: argparse.Namespace, out: TextIO) -> int:
             f"{record.elevation_source} ({record.elevation_source_inferred_by}){link}",
             file=out,
         )
+        if record.return_way is ReturnWay.SAME:
+            print("  there and back: the same way back to the start", file=out)
+        elif record.return_way is ReturnWay.PLAN:
+            print(f"  way back: planned route #{record.return_track_id}", file=out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)
@@ -1267,18 +1346,29 @@ def _scenarios(args: argparse.Namespace, out: TextIO) -> int:
         except BaselineNotFittedError as exc:
             print(f"error: {exc}", file=out)
             return EXIT_INVALID
+        day_light = (
+            None
+            if args.start is None and args.date is None
+            else daylight_at_start(ws, args.track_id, args.date)
+        )
         if args.json:
             r = view.record
             ref = stored_track_ref(r.id, r.source_filename, r.planned_track_id)
             out.write(
                 to_json(
                     scenario_report(
-                        ref, view.result, view.observed, view.dem, view.personal
+                        ref,
+                        view.result,
+                        view.observed,
+                        view.dem,
+                        view.personal,
+                        args.start,
+                        day_light,
                     )
                 )
             )
             return EXIT_OK
-        render.scenarios(view, out)
+        render.scenarios(view, out, args.start, day_light)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

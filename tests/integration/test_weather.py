@@ -138,7 +138,7 @@ def test_version_5_database_gains_the_weather_table(tmp_path: Path) -> None:
     version = connection.execute("select value from meta").fetchone()[0]
     tables = {r[0] for r in connection.execute("select name from sqlite_master")}
     connection.close()
-    assert version == "6" and "track_weather" in tables
+    assert version == "7" and "track_weather" in tables
     ws = Workspace(tmp_path)
     assert fetch_weather(ws, track_id, answer).stored is not None
     ws.close()

@@ -28,6 +28,7 @@ from alpha.domain.track import (
     ElevationSource,
     Equipment,
     Inference,
+    ReturnWay,
     Season,
     Track,
     TrackKind,
@@ -43,6 +44,7 @@ from alpha.persistence.schema import (
     ClimbSectionRow,
     DemProfileRow,
     MetaRow,
+    PlanReturnRow,
     ProfileBinRow,
     SourceFileRow,
     TerrainSlopeRow,
@@ -121,6 +123,9 @@ class TrackRecord:
     # Meteorological season of the start (Phase 12): from the start time and
     # the hemisphere of the first point, which is not kept on the record.
     season: Season | None = None
+    # How a planned route comes back to its start (Phase 15, ADR-035).
+    return_way: ReturnWay | None = None
+    return_track_id: int | None = None  # with ReturnWay.PLAN
 
 
 @dataclass(frozen=True)
@@ -404,9 +409,12 @@ class Repository:
     def list_tracks(self) -> list[TrackRecord]:
         rows = self.session.execute(self._track_query().order_by(TrackRow.id)).all()
         tags = self._tags()
+        returns = self._returns()
         southern = self._southern_starts([t.id for t, _, _ in rows])
         return [
-            self._track_record(t, s, a, tags.get(t.id, {}), t.id in southern)
+            self._track_record(
+                t, s, a, tags.get(t.id, {}), t.id in southern, returns.get(t.id)
+            )
             for t, s, a in rows
         ]
 
@@ -422,6 +430,31 @@ class Repository:
             row[2],
             self._tags(track_id).get(track_id, {}),
             track_id in self._southern_starts([track_id]),
+            self._returns(track_id).get(track_id),
+        )
+
+    def _returns(
+        self, track_id: int | None = None
+    ) -> dict[int, tuple[ReturnWay, int | None]]:
+        """track id -> (way back, return track id)."""
+        query = select(PlanReturnRow)
+        if track_id is not None:
+            query = query.where(PlanReturnRow.track_id == track_id)
+        return {
+            r.track_id: (ReturnWay(r.way), r.return_track_id)
+            for r in self.session.scalars(query)
+        }
+
+    def plans_returning_via(self, track_ids: Sequence[int]) -> list[int]:
+        """Planned routes whose way back is one of these tracks."""
+        if not track_ids:
+            return []
+        return list(
+            self.session.scalars(
+                select(PlanReturnRow.track_id).where(
+                    PlanReturnRow.return_track_id.in_(list(track_ids))
+                )
+            )
         )
 
     def _southern_starts(self, track_ids: Sequence[int]) -> set[int]:
@@ -508,9 +541,14 @@ class Repository:
         clear_effort: bool = False,
         conditions: Sequence[Condition] | None = None,
         equipment: Sequence[Equipment] | None = None,
+        return_way: ReturnWay | None = None,
+        return_track_id: int | None = None,
+        clear_return: bool = False,
     ) -> None:
         """``conditions`` / ``equipment``: None keeps them, a sequence (also an
-        empty one) replaces them."""
+        empty one) replaces them. ``return_way`` sets the way back (with
+        ``return_track_id`` for ``ReturnWay.PLAN``); ``clear_return`` removes
+        it."""
         row = self.session.get(TrackRow, track_id)
         if row is None:
             raise KeyError(track_id)
@@ -525,6 +563,20 @@ class Repository:
                 self.session.add(note)
             note.effort = None if clear_effort else str(effort)
             note.updated_at_utc = _now()
+        if clear_return:
+            self.session.execute(
+                delete(PlanReturnRow).where(PlanReturnRow.track_id == track_id)
+            )
+        elif return_way is not None:
+            way = self.session.get(PlanReturnRow, track_id)
+            if way is None:
+                way = PlanReturnRow(track_id=track_id)
+                self.session.add(way)
+            way.way = str(return_way)
+            way.return_track_id = (
+                return_track_id if return_way is ReturnWay.PLAN else None
+            )
+            way.updated_at_utc = _now()
         if kind is not None:
             row.kind = str(kind)
             row.kind_inferred_by = str(Inference.USER)
@@ -537,7 +589,18 @@ class Repository:
             row.planned_track_id = planned_track_id
 
     def delete_source_file(self, source_file_id: int) -> None:
-        """Delete a source file; tracks, points, and analyses cascade."""
+        """Delete a source file; tracks, points, and analyses cascade. A plan
+        that came back by one of its tracks loses that way back (cascade) and
+        its cached analyses, which included the deleted points."""
+        ids = list(
+            self.session.scalars(
+                select(TrackRow.id).where(TrackRow.source_file_id == source_file_id)
+            )
+        )
+        for plan in self.plans_returning_via(ids):
+            self.session.execute(
+                delete(AnalysisRow).where(AnalysisRow.track_id == plan)
+            )
         self.session.execute(
             delete(SourceFileRow).where(SourceFileRow.id == source_file_id)
         )
@@ -625,9 +688,10 @@ class Repository:
             )
 
     def delete_analyses(self, track_id: int) -> None:
-        self.session.execute(
-            delete(AnalysisRow).where(AnalysisRow.track_id == track_id)
-        )
+        """Cached analyses of the track and of every plan that comes back by
+        it (Phase 15): theirs include its points."""
+        ids = [track_id, *self.plans_returning_via([track_id])]
+        self.session.execute(delete(AnalysisRow).where(AnalysisRow.track_id.in_(ids)))
 
     # --- DEM profiles ---------------------------------------------------------------
 
@@ -813,6 +877,7 @@ class Repository:
         note: TrackAnnotationRow | None,
         tags: dict[str, set[str]],
         southern: bool,
+        way: tuple[ReturnWay, int | None] | None = None,
     ) -> TrackRecord:
         started = _as_utc(row.started_at_utc)
         return TrackRecord(
@@ -842,6 +907,8 @@ class Repository:
                 e for e in Equipment if e.value in tags.get("equipment", ())
             ),
             season=None if started is None else season_of(started, southern),
+            return_way=None if way is None else way[0],
+            return_track_id=None if way is None else way[1],
         )
 
     @staticmethod

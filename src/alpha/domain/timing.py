@@ -116,3 +116,17 @@ def _count_runs(mask: BoolArray, dt: FloatArray, min_duration_s: float) -> int:
             duration = 0.0
     count += duration >= min_duration_s and duration > 0
     return count
+
+
+def cumulative_moving_s(
+    track: Track, gap_threshold_s: float, window_s: float, min_speed_m_s: float
+) -> FloatArray | None:
+    """Moving time from the first point to each point (length n), by the same
+    rule as ``time_metrics`` (its last value equals ``moving_time_s``).
+    ``None`` when time is unknown, as there (Phase 15.10)."""
+    steps = step_states(track, gap_threshold_s, window_s, min_speed_m_s)
+    if steps is None:
+        return None
+    moving, _ = steps
+    dt = np.diff(track.time_utc_s)
+    return np.concatenate([[0.0], np.cumsum(np.where(moving, dt, 0.0))])

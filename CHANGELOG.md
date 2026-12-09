@@ -6,6 +6,44 @@ with each release.
 
 ## Unreleased
 
+-   **Planning views reviewed (15.12):** start time, date, breaks, and the
+    choice of speeds re-estimate at once on the Scenarios tab; the form
+    is in two rows and hides the speed fields with personal speeds;
+    fitted rates are rounded; a plan's overview shows one "Times" tile
+    linking to the estimates; time cells and Compare's per-point table
+    fit a phone; the sheet's GPX links share one row.
+-   **Elevation along the way (15.11):** the Scenarios tab ("Elevation
+    along the way", folded), the printable sheet, and `alpha scenarios`
+    show the distance and estimated moving time in each 500 m height
+    band, and the longest climbs without a descent of more than 50 m
+    (report format `36`, ADR-039).
+-   **Plan against activity per point (15.10):** comparing a plan with an
+    activity (`alpha compare`, Compare on the page) now shows, at each
+    point of the plan's timeline (tops, bottoms, turnaround, end), the
+    estimated moving time beside the recorded moving and elapsed time to
+    where the activity passed it, or "not passed" (report format `36`,
+    ADR-038).
+-   **Daylight (15.9):** with a start time or a date (`alpha scenarios ID
+    --start 10:00 --date 2026-12-20`, "Date" on the Scenarios tab and the
+    sheet), civil dawn, sunrise, sunset, and civil dusk at the route's
+    start, computed offline in this computer's time zone; timeline points
+    after sunset are tagged (report format `36`, ADR-037).
+-   **Start time (15.8):** a start time (`alpha scenarios ID --start
+    10:00`, "Start time" on the Scenarios tab and the printable sheet)
+    adds estimated clock times to the timeline and the estimated end;
+    breaks are spread in proportion to the moving time. `alpha export-plan
+    --start 10:00 [--break-min 45]` names the waypoints with clock times
+    (report format `36`, ADR-036).
+-   **Snow or ice (15.7):** in the context factors, snow and ice count as
+    one note, "snow or ice"; still descriptive and gated (ADR-030).
+-   **Way back of a plan (15.5, 15.6):** a one-way planned route can come
+    back the same way (`alpha edit ID --return same`) or by another
+    planned route (`--return ID`), chosen by you; "Way back" on the page.
+    Values, timeline ("turnaround", "back at the start"), estimates,
+    Compare, the sheet, the map, and the GPX export cover the whole hike;
+    each leg's own values are shown too. A gap between two plans is not
+    counted. Database schema `7` (new table `plan_returns`, upgraded
+    automatically after a backup), report format `36` (ADR-035).
 -   **Phase 15 UX review:** two independent reviewer agents worked
     through the Phase 15 features on demo data (English at 1400 px,
     German at 900 px in dark mode). Changes from their findings:

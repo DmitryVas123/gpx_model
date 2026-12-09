@@ -80,3 +80,34 @@ def test_report_cli_and_api(tmp_path: Path) -> None:
         assert body["plan_against_activity"]["plan_id"] == p
         both = client.get(f"/comparisons?a={a}&b={a}").json()
         assert both["plan_against_activity"] is None
+
+
+def test_times_at_the_plans_points(tmp_path: Path) -> None:
+    """Phase 15.10: the straight 2 km climb has a start and an end point; the
+    walk passes both, at 1 m/s, so 2000 s from start to end."""
+    p, a, _ = build(tmp_path)
+    ws = Workspace(tmp_path)
+    result = plan_against_activity(ws, p, a)
+    ws.close()
+    assert result is not None and result.start_passed
+    first, last = result.points[0], result.points[-1]
+    assert first.kind == "start"  # the end is the highest point here
+    assert first.recorded_moving_s == 0 and first.estimated_s == (0.0,)
+    assert last.distance_m == pytest.approx(2000, rel=0.01)
+    assert last.estimated_s[0] == pytest.approx(result.estimates[0].moving_s)
+    assert last.recorded_elapsed_s == pytest.approx(2000)
+    assert last.recorded_moving_s == pytest.approx(result.recorded_moving_s)
+    assert last.offset_m == pytest.approx(0, abs=1)
+
+
+def test_points_in_report_and_cli(tmp_path: Path) -> None:
+    p, a, _ = build(tmp_path)
+    out = io.StringIO()
+    main(["--data-dir", str(tmp_path), "compare", str(p), str(a)], out=out)
+    assert "Per point" in out.getvalue()
+    with TestClient(create_app(tmp_path)) as client:
+        body = client.get(f"/comparisons?a={p}&b={a}").json()["plan_against_activity"]
+    assert body["start_passed"] is True
+    end = body["points"][-1]
+    assert end["recorded"]["elapsed_time_s"] == 2000
+    assert len(end["estimated_s"]) == len(body["estimates"])
