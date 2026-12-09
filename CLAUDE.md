@@ -1,7 +1,7 @@
 # ALPHA --- Instructions for AI Coding Assistants
 
-ALPHA is a Python project that analyses GPX planned routes and recorded
-activities: metrics, comparison with personal history, and duration
+ALPHA is a Python project that analyses planned routes (GPX) and recorded
+activities (GPX or FIT): metrics, comparison with personal history, and duration
 scenarios from explicit assumptions.
 
 Read these before non-trivial work:

@@ -34,7 +34,7 @@ activity and transparent scenario assumptions.
 ## 3. Target user
 
 Initial target: one technically curious mountain hiker who records
-activities as GPX and wants to analyse routes and personal performance.
+activities as GPX or FIT and wants to analyse routes and personal performance.
 
 The first release is single-user and local-first. Multi-user accounts,
 social features, and public route sharing are outside the initial scope.
@@ -43,7 +43,8 @@ social features, and public route sharing are outside the initial scope.
 
 ### Journey A --- Analyse a completed activity
 
-1.  Import a recorded GPX activity (e.g. a Strava export).
+1.  Import a recorded activity (GPX, e.g. a Strava export, or a FIT
+    file from a watch).
 2.  Review data-quality warnings (recording gaps, GPS jumps, missing
     data).
 3.  See distance, elevation gain/loss, altitude range, and
@@ -100,7 +101,7 @@ defined in [DATA_MODEL.md](DATA_MODEL.md) §2.
     reliable until sufficient representative data exists.
 5.  **Safety over engagement:** no "safe/unsafe" verdict, no avalanche
     inference, and no encouragement to continue in dangerous conditions.
-6.  **Local-first:** user GPX files and activity history stay on the
+6.  **Local-first:** user GPX and FIT files and activity history stay on the
     user's computer. Network access happens only on explicit request:
     -   terrain tiles, which never include the track itself;
     -   a language model running locally.
@@ -116,7 +117,8 @@ The MVP answers one narrow question:
 
 ### Included
 
--   GPX import (`<trk>` and `<rte>`) and data-quality warnings.
+-   GPX import (`<trk>` and `<rte>`), FIT activity import (position,
+    elevation, and time only; ADR-041), and data-quality warnings.
 -   Planned/activity and elevation-source classification (inferred,
     user-correctable).
 -   Distance and ascent/descent with a documented noise policy.
