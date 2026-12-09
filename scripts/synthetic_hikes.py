@@ -29,6 +29,8 @@ draws, so a fit can be checked against the truth.
     python scripts/synthetic_hikes.py --import-into dev        # your paths
     python scripts/synthetic_hikes.py --invented --count 40 --import-into dev
         --note mud:0.35:0.85 --note poles:0.4:1.0    # notes with known effects
+    python scripts/synthetic_hikes.py --invented --count 4 --import-into routes
+        --variants original,reversed,flatter   # each loop walked 3 times
     alpha --profile dev baseline
 """
 
@@ -394,7 +396,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     source.add_argument("--from-profile", default="default")
     parser.add_argument("--count", type=int, default=10, help="invented paths")
     parser.add_argument(
-        "--variants", default=",".join(VARIANTS), help="for profile paths"
+        "--variants",
+        help=f"comma-separated, of {', '.join(VARIANTS)}; default: all for "
+        "profile paths, original for invented ones (e.g. original,reversed to "
+        "walk each invented loop both ways: same-line groups, ADR-032)",
     )
     parser.add_argument("--kh", type=float, default=1.3, help="true flat factor")
     parser.add_argument("--kv", type=float, default=1.6, help="true climbing factor")
@@ -428,16 +433,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         notes.append(note)
     args.out = args.out or args.data_dir / "synthetic"
 
+    default = "original" if args.invented else ",".join(VARIANTS)
+    variants: Sequence[str] = [v for v in (args.variants or default).split(",") if v]
+    unknown = set(variants) - set(VARIANTS)
+    if unknown:
+        parser.error(f"unknown variants: {', '.join(sorted(unknown))}")
     if args.invented:
         rng = np.random.default_rng(args.seed + 1)
         paths = [("invented", invented_path(rng)) for _ in range(args.count)]
-        variants: Sequence[str] = ("original",)
     else:
         paths = profile_paths(args.data_dir, args.from_profile)
-        variants = [v for v in args.variants.split(",") if v]
-        unknown = set(variants) - set(VARIANTS)
-        if unknown:
-            parser.error(f"unknown variants: {', '.join(sorted(unknown))}")
         if not paths:
             print("no hiking activities in that profile; try --invented")
             return 1

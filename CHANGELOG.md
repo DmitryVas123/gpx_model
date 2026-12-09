@@ -6,6 +6,14 @@ with each release.
 
 ## Unreleased
 
+-   **Same line, by shape (15.1):** Progress (`alpha progress`, the page)
+    groups activities that follow the same line, linked to a plan or not,
+    with the direction of each walk (same way, other way round, unclear).
+    Each member follows every other by at least 80 %, which is provisional
+    and was checked on synthetic walks (ADR-032). Calculated and
+    descriptive: the personal models still group routes by the linked plan
+    (report format `31`). `scripts/synthetic_hikes.py --invented
+    --variants ...` walks each invented loop several ways.
 -   **Plan as GPX with times (14.5):** `alpha export-plan ID --out FILE`
     and the page's download links (Scenarios tab, printable sheet) write
     a planned route with a waypoint at each timeline point, named with

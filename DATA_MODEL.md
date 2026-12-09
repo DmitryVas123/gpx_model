@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `30`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `31`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -586,6 +586,9 @@ Format history:
 -   29 added `plan_against_activity` to comparison reports (Phase 14.2).
 -   30 added the alternatives report (`alpha alternatives --json`,
     `GET /alternatives?ids=`; Phase 14.3).
+-   31 added `same_line_routes` and the `same_line_min_share` /
+    `same_line_max_distance_m` params to the progress report (§7.9,
+    ADR-032).
 
 The report itself contains:
 
@@ -1130,12 +1133,33 @@ class ProgressParams:             # not part of AnalysisParams or its hash
     go to the earlier activity.
 -   Repeated routes: route groups with two or more activities, in date
     order.
+-   Same line, by shape (calculated, ADR-032): groups of activities that
+    each follow every other member's line by at least `min_share` (the
+    smaller `overlap` share, both ways; complete linkage). Members are in
+    date order; `direction` is relative to the first: `same`, `reversed`,
+    or `unclear` (out-and-back, or too little in common). `route` is the
+    plan grouping above. Descriptive only: not used by the personal models.
+
+``` python
+@dataclass(frozen=True)
+class RouteGroupParams:           # not part of AnalysisParams; provisional
+    max_distance_m: float = 50.0  # reach, as plan suggestions
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # (0, 1]; both ways
+    direction_share: float = 0.7  # (0.5, 1]; steps that go one way
+    direction_min_steps: int = 4  # >= 1; fewer: unclear
+```
+
 -   JSON (`alpha progress --json`, `GET /progress`): `format_version`,
-    `synthetic_data`, `params`, `reference`, `fitted` (model 1's status,
-    effort, counts, factor, 95 % intervals), `activities[]`, `months[]`,
-    `years[]`,
+    `synthetic_data`, `params` (`min_climb_gain_m`,
+    `same_line_min_share`, `same_line_max_distance_m`), `reference`,
+    `fitted` (model 1's status, effort, counts, factor, 95 % intervals),
+    `activities[]`, `months[]`, `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
-    `left_out[]` with reasons, and `notes`. No trend is stated.
+    `same_line_routes[]` (`provenance`, `min_share` = weakest match,
+    `activities[]` with `direction`, `route`, `moving_time_s`,
+    `speed_factor`), `left_out[]` with reasons, and `notes`. No trend is
+    stated.
 
 ### 7.10 Context factors (Phase 12.4, ADR-030)
 

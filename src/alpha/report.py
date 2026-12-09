@@ -63,7 +63,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "30"
+REPORT_FORMAT_VERSION = "31"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1054,7 +1054,14 @@ PROGRESS_NOTES = (
     "Seasons are meteorological (whole months; winter is December to February "
     "in the northern hemisphere, June to August in the southern one). "
     "Conditions and equipment are your own notes; ALPHA does not judge them.",
+    "Same line: activities that each follow the other's line by the share in "
+    "params, found by shape (provisional thresholds, ADR-032). Calculated, not "
+    "linked: the personal models still group routes by the linked plan.",
 )
+
+
+# Relative to the first activity of a same-line group (ADR-032).
+_DIRECTION = {True: "same", False: "reversed", None: "unclear"}
 
 
 def progress_report(view: ProgressView) -> dict[str, Any]:
@@ -1072,6 +1079,7 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
             "started_at_utc": _iso(a.started_at_utc),
         }
 
+    points = {a.track_id: a for a in view.points}
     notes = list(PROGRESS_NOTES)
     undated = sum(1 for a in view.points if a.started_at_utc is None)
     if undated:
@@ -1090,7 +1098,11 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "synthetic_data": view.baseline.synthetic_data,
-        "params": {"min_climb_gain_m": view.params.min_climb_gain_m},
+        "params": {
+            "min_climb_gain_m": view.params.min_climb_gain_m,
+            "same_line_min_share": view.route_group_params.min_share,
+            "same_line_max_distance_m": view.route_group_params.max_distance_m,
+        },
         "reference": f.reference.label,
         "fitted": {
             "status": str(f.status),
@@ -1174,6 +1186,23 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
                 ],
             }
             for r in view.repeated
+        ],
+        "same_line_routes": [
+            {
+                "provenance": "calculated",
+                "min_share": round(g.min_score, 3),
+                "activities": [
+                    {
+                        **who(points[m.track_id]),
+                        "direction": _DIRECTION[m.same_direction],
+                        "route": points[m.track_id].route,
+                        "moving_time_s": _round(points[m.track_id].moving_time_s, 0),
+                        "speed_factor": _round(points[m.track_id].speed_factor, 3),
+                    }
+                    for m in g.members
+                ],
+            }
+            for g in view.same_line
         ],
         "left_out": [
             {"track_id": x.track_id, "name": x.name, "reason": x.reason}

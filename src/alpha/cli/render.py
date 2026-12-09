@@ -1142,6 +1142,23 @@ def progress(v: ProgressView, out: TextIO) -> None:
             for a in r.activities
         )
         print(f"    route #{r.route}: {times}", file=out)
+    print(
+        f"  Same line, by shape: {len(v.same_line)} "
+        f"(each follows the other by at least "
+        f"{v.route_group_params.min_share:.0%})",
+        file=out,
+    )
+    moving_s = {a.track_id: a.moving_time_s for a in v.points}
+    way = {True: "", False: " (reversed)", None: " (direction unclear)"}
+    for g in v.same_line:
+        parts = []
+        for member in g.members:
+            t = moving_s[member.track_id]
+            parts.append(
+                f"#{member.track_id} {'-' if t is None else hm(t)}"
+                f"{way[member.same_direction]}"
+            )
+        print(f"    {', '.join(parts)}", file=out)
     for x in v.left_out:
         print(f"  #{x.track_id} not included: {x.reason}", file=out)
     print(

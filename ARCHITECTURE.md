@@ -93,7 +93,9 @@ gpx_model/
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022),
 │   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
-│   │   ├── overlap.py             # how far two lines follow each other (13.3)
+│   │   ├── overlap.py             # how far two lines follow each other (13.3),
+│   │   │                          #   and in which direction (15.1)
+│   │   ├── route_groups.py        # activities on the same line (ADR-032)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -179,6 +181,7 @@ gpx_model/
 │   ├── simulate_misspecification.py # the models under other time models (ADR-024)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
+│   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml

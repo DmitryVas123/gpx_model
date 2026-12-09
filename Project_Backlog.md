@@ -1,6 +1,6 @@
 # Project Backlog
 
-Updated 2026-12-05. Ideas not yet scheduled, plus what is already planned.
+Updated 2026-12-09. Ideas not yet scheduled, plus what is already planned.
 Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ## Planned
@@ -23,9 +23,14 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **14.4 Printable plan sheet**
 - [x] **14.5 Export a plan with estimated times as GPX waypoints**
 
+### Phase 15 --- Repeated routes and pacing (in progress)
+
+- [x] **15.1 Same line, by shape** (Automatic Repeated Route Detection, ADR-032)
+- [ ] **15.2 Pacing by terrain and along the way** (Segment-Level Pacing Analysis)
+
 ## High Priority
 
-- [ ] **Segment-Level Pacing Analysis**
+- [ ] **Segment-Level Pacing Analysis** (Phase 15.2, next)
   - **Summary:** Speed and pacing breakdown along an activity (climbs,
     descents, flat parts, first against last third).
   - **Possible now:** time per 50 m profile bin is already calculated.
@@ -33,11 +38,10 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
   - **Summary:** On a planned route, list the activities that seem to
     follow it (13.3 does this from the activity's side), with "Link".
   - **From:** UX review 2.
-- [ ] **Automatic Repeated Route Detection**
+- [x] **Automatic Repeated Route Detection** (Phase 15.1, ADR-032)
   - **Summary:** Group activities that follow the same line, with or
     without a plan.
-  - **Possible now:** builds on the line overlap from 13.3. Today repeated
-    routes need a linked plan.
+  - **Done:** "Same line, by shape" on Progress; descriptive only.
 
 ## Medium Priority
 

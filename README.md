@@ -83,6 +83,8 @@ python scripts/synthetic_hikes.py --import-into dev             # variants of yo
 python scripts/synthetic_hikes.py --invented --import-into dev  # or invented paths only
 python scripts/synthetic_hikes.py --invented --count 40 --note mud:0.35:0.85 --import-into dev
                                                # hikes with notes of known effect (ADR-030)
+python scripts/synthetic_hikes.py --invented --count 4 --variants original,reversed,flatter --import-into routes
+                                               # each loop walked 3 ways: same-line groups (ADR-032)
 alpha --profile dev baseline                   # or set ALPHA_PROFILE=dev
 alpha profile list
 ```
@@ -165,7 +167,7 @@ On the page: Compare → "Several routes side by side".
 alpha scenarios 1 --break-min 30                                 # DIN 33466 standard hiker
 alpha scenarios 1 --horizontal-speed-km-h 5 --ascent-rate-m-h 500  # your own speeds
 alpha baseline                    # personal speeds fitted from your hikes
-alpha progress                    # speed factor by date, months, repeated routes, bests
+alpha progress                    # speed factor by date, months, repeated routes (by plan and by shape), bests
 alpha scenarios 1 --personal --break-min 30   # estimate with your fitted speeds
 ```
 

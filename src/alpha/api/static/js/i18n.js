@@ -15,7 +15,7 @@ export const LANGUAGE_NAMES = { en: "English", de: "Deutsch" };
 export const INDIRECT_KEYS = [
   "Overview", "Map & profile", "Paths", "Elevation", "Scenarios",
   "planned", "activity", "unknown", "easy", "normal", "hard", "all", "not stated",
-  "up", "down",
+  "up", "down", "same way", "other way round", "unclear",
   "footpath", "track", "road", "steps", "cycle way", "other way",
   "unpaved", "paved", "no surface mapped", "no mapped way near", "outside the OpenStreetMap data",
   "Distance", "Distance 3D", "Ascent", "Descent", "Lowest point", "Highest point",
@@ -39,6 +39,7 @@ export const INDIRECT_KEYS = [
   "Months are calendar months of the start time in UTC.",
   "Seasons are meteorological (whole months; winter is December to February in the northern hemisphere, June to August in the southern one). Conditions and equipment are your own notes; ALPHA does not judge them.",
   "Repeated routes come from activities linked to the same planned route (Followed plan); none has two or more yet.",
+  "Same line: activities that each follow the other's line by the share in params, found by shape (provisional thresholds, ADR-032). Calculated, not linked: the personal models still group routes by the linked plan.",
   "Reanalysis: modelled weather for a grid cell of about 11 km around the track, at the cell's own elevation. Weather on the trail can differ, most of all in the mountains.",
   "ALPHA shows the weather of a past activity only. It gives no forecast and does not judge conditions; the values are not used in any other calculation.",
   "ALPHA explains its own calculations only. Real hiking time also depends on things ALPHA does not know, such as the conditions on the day, and ALPHA does not judge whether a route is safe.",

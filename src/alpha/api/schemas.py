@@ -949,6 +949,22 @@ class ProgressRoute(Strict):
     activities: list[ProgressRouteActivity]
 
 
+class ProgressSameLineActivity(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    direction: Literal["same", "reversed", "unclear"]
+    route: int
+    moving_time_s: float | None
+    speed_factor: float | None
+
+
+class ProgressSameLine(Strict):
+    provenance: Literal["calculated"]
+    min_share: float
+    activities: list[ProgressSameLineActivity]
+
+
 class ProgressLeftOut(Strict):
     track_id: int
     name: str | None
@@ -968,6 +984,7 @@ class Progress(Strict):
     years: list[ProgressYear]
     bests: list[ProgressBest]
     repeated_routes: list[ProgressRoute]
+    same_line_routes: list[ProgressSameLine]
     left_out: list[ProgressLeftOut]
     notes: list[str]
 

@@ -551,4 +551,13 @@ export default {
   "Download GPX with these times (DIN 33466 standard)": "GPX mit diesen Zeiten herunterladen (DIN-33466-Standard)",
   "Download GPX with these times (your speeds)": "GPX mit diesen Zeiten herunterladen (deine Geschwindigkeiten)",
   "Times as waypoints for a watch or an app; the file contains the route's coordinates.": "Zeiten als Wegpunkte für eine Uhr oder App; die Datei enthält die Koordinaten der Route.",
+  // Phase 15.1: same line, by shape (ADR-032)
+  "Same line, by shape": "Gleiche Strecke, nach Verlauf",
+  "Activities that each follow the other's line for at least {p} %, linked to a plan or not. The direction is relative to the first activity.": "Aktivitäten, die jeweils mindestens {p} % der Strecke der anderen folgen, mit einem Plan verknüpft oder nicht. Die Richtung bezieht sich auf die erste Aktivität.",
+  "None found.": "Keine gefunden.",
+  "weakest match {p} %": "schwächste Übereinstimmung {p} %",
+  "same way": "gleiche Richtung",
+  "other way round": "umgekehrt",
+  "unclear": "unklar",
+  "Same line: activities that each follow the other's line by the share in params, found by shape (provisional thresholds, ADR-032). Calculated, not linked: the personal models still group routes by the linked plan.": "Gleiche Strecke: Aktivitäten, die jeweils dem Verlauf der anderen zum Anteil in den Parametern folgen, nach Verlauf gefunden (vorläufige Schwellen, ADR-032). Berechnet, nicht verknüpft: Die persönlichen Modelle gruppieren Routen weiterhin nach dem verknüpften Plan.",
 };

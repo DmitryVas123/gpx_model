@@ -8,7 +8,7 @@
     criteria are met and documented, not when its task list is empty.
 -   Infrastructure waits for a measured need (Phase 9).
 
-## Current state (2026-12-05)
+## Current state (2026-12-09)
 
 | Phase | Status | Delivered | ADRs |
 |---|---|---|---|
@@ -27,9 +27,10 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
+| 15 Repeats and pacing | 🚧 | 15.1 same line by shape (Progress, `alpha progress`); 15.2 pacing next | 032 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `30`, database schema `6`.
+Versions: algorithm `0.3.0`, report format `31`, database schema `6`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -106,8 +107,9 @@ Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
     -   Narrow windows (below about 800 px): the header and the detail
         overflow, and chart labels get small. Low priority while ALPHA
         runs on a laptop.
-    -   Repeated routes by shape, for activities not linked to a plan
-        (needs thresholds and validation, ADR-026).
+    -   Done (2026-12-09, Phase 15.1): repeated routes by shape, for
+        activities not linked to a plan (ADR-032). Thresholds checked on
+        synthetic walks only; recheck on real repeats.
 -   Map: hillshade from the stored terrain tiles (Phase 9, optional).
     Needs a browser check.
 -   Ollama's GPU backend fails now and then with a CUDA error. ALPHA then
@@ -689,6 +691,30 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     where the time goes, compare it with what was walked and with
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
+
+### Phase 15 --- Repeated routes and pacing (in progress)
+
+**Why:** most hikes have no linked plan, so repeats go unseen, and an
+activity shows its totals but not where along the way the time went.
+Both use only data ALPHA already has, and synthetic hikes with known
+answers can test them before real data arrives.
+
+-   **15.1 built (2026-12-09):** `domain.route_groups` (ADR-032):
+    activities that each follow the other's line by at least 80 % (both
+    ways, complete linkage), with the direction of each walk. Shown as
+    "Same line, by shape" on Progress and in `alpha progress`
+    (`same_line_routes`, report format 31). Descriptive only: the
+    personal models still group routes by the linked plan. Measured with
+    `scripts/eval_route_groups.py` on invented loops: no missed
+    same-route pair, and no false match against the noise-free lines.
+-   **15.2 Pacing (plan, ADR-033):** speed and climb rate by terrain class
+    (up, flat, down) per activity from the profile bins, and first against
+    last third normalised by the DIN 33466 expectation of each third's own
+    terrain. Elapsed time (stops included), labelled descriptive, not a
+    fatigue estimate. Report format 32, algorithm version 0.4.0.
+-   **Exit criteria:** repeats are found without a plan, with tested
+    thresholds; every activity shows where its time went by terrain and
+    along the way; every value is labelled; German for every new text.
 
 ### Later (only when a real need appears)
 
