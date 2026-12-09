@@ -96,4 +96,7 @@ nav:
       - adr/029-historical-weather-archive.md
       - adr/030-context-factors.md
       - adr/031-plan-export-with-times.md
+      - adr/032-same-line-groups.md
+      - adr/033-pacing.md
+      - adr/034-same-line-comparison.md
   - For AI assistants: ai-assistants.md

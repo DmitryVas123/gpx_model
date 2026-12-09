@@ -6,6 +6,63 @@ with each release.
 
 ## Unreleased
 
+-   **Phase 15 UX review:** two independent reviewer agents worked
+    through the Phase 15 features on demo data (English at 1400 px,
+    German at 900 px in dark mode). Changes from their findings:
+    -   **Walk comparison:** a speed factor for every walk; the difference
+        to this activity in words ("4 min slower") and computed from the
+        times as shown; bold when outside the range chance alone gives.
+        "0:00 h" instead of "–" for no time outside. The name column stays
+        in view while the table scrolls sideways, and stretch headers take
+        two short lines. An empty result shows only its message. The
+        comparison stays open for a track and has an address
+        (`#/track/ID/overview/walks`).
+    -   **Pacing:** a line saying whether last against first is within the
+        range chance alone gives; readable chart labels and a "×1
+        standard" line.
+    -   **Plans:** each suggested activity shows its direction. One linked
+        to another plan offers "Move link here from #N" and asks first. A
+        confirmation follows each link, and the activities linked to the
+        plan are listed.
+    -   **Progress:** "Linked to the same plan", named by the plan; same-line
+        groups named after their first walk, with "Compare these walks".
+    -   Notes without internal references, "×" for factors, and German
+        wording ("Teil", "Pausenzeit", "Gehzeit").
+    -   Report format `35`.
+-   **Activities that follow a plan (15.4):** a planned route's page lists
+    the stored activities that seem to have followed it, with "Link" for
+    each. The command is `alpha suggest-activities PLAN [--json]`, and the
+    API is `GET /tracks/{id}/activity-suggestions` (report format `34`).
+    It is the reverse of the 13.3 suggestion, with the same 60 % both ways.
+    Nothing is linked automatically.
+-   **Walks of the same line (15.3):** `alpha same-line ID [--stretches
+    N]`, `GET /tracks/{id}/same-line`, and "Walks of this line" on an
+    activity's Overview put the activities that follow its line side by
+    side. Each walk is aligned to the line bin by bin, the same way or
+    the other way round, begun anywhere on a loop. Per stretch it shows
+    the moving and not-moving time, how much of the stretch was covered,
+    the speed factor for the walk's direction, and for walks the same way
+    the difference to this activity. Time off the line counts as outside.
+    Descriptive only, with its synthetic noise floor stated (about
+    0.90–1.12 per stretch; ADR-034; report format `33`).
+    `scripts/eval_line_comparison.py` measures it.
+-   **Pacing (15.2):** `alpha pacing ID [--parts N]`, `GET
+    /tracks/{id}/pacing`, and an activity's Overview show where the time
+    went: moving and not-moving time, speed, and vertical rate per gradient
+    band, and the hike in equal parts, each against the DIN 33466 standard
+    for its own terrain, with the last part against the first. Descriptive
+    only, with its synthetic noise floor stated (about 0.82–1.07; ADR-033).
+    The analysis is unchanged (report format `32`).
+    `scripts/synthetic_hikes.py --fatigue F` writes hikes with a known
+    slowdown; `scripts/eval_pacing.py` measures the ratio against it.
+-   **Same line, by shape (15.1):** Progress (`alpha progress`, the page)
+    groups activities that follow the same line, linked to a plan or not,
+    with the direction of each walk (same way, other way round, unclear).
+    Each member follows every other by at least 80 %, which is provisional
+    and was checked on synthetic walks (ADR-032). Calculated and
+    descriptive: the personal models still group routes by the linked plan
+    (report format `31`). `scripts/synthetic_hikes.py --invented
+    --variants ...` walks each invented loop several ways.
 -   **Plan as GPX with times (14.5):** `alpha export-plan ID --out FILE`
     and the page's download links (Scenarios tab, printable sheet) write
     a planned route with a waypoint at each timeline point, named with

@@ -7,7 +7,7 @@ import { t } from "./i18n.js";
 
 // Gradient bands of the reports (DATA_MODEL §5.6), steep downhill to steep
 // uphill, with the profile strip's colour for their steepness.
-const GRADIENT_BANDS = [
+export const GRADIENT_BANDS = [
   ["< -25", "< −25 %", "--g3"], ["-25..-15", "−25…−15 %", "--g2"], ["-15..-5", "−15…−5 %", "--g1"],
   ["-5..5", "−5…5 %", "--g0"], ["5..15", "5…15 %", "--g1"], ["15..25", "15…25 %", "--g2"],
   ["25..40", "25…40 %", "--g3"], [">= 40", "≥ 40 %", "--g4"],

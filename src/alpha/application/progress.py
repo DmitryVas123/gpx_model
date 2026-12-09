@@ -4,6 +4,10 @@ One point per activity of the types the personal speed models use, with its
 observed speed factor against the DIN 33466 standard, and the fitted model
 for the band. Every activity that is left out is reported with the reason.
 Nothing here claims a trend: the points are shown, not interpreted.
+
+Repeated routes come two ways: activities linked to the same plan (the
+route grouping of the personal models), and activities that follow the same
+line by shape (Phase 15.1, ADR-032), which is descriptive only.
 """
 
 from dataclasses import dataclass
@@ -23,8 +27,9 @@ from alpha.domain.progress import (
     repeated_routes,
     yearly_volume,
 )
+from alpha.domain.route_groups import RouteGroup, RouteGroupParams, route_groups
 from alpha.domain.scenarios import implied_speed_multiplier, scenario_inputs
-from alpha.domain.track import TrackKind
+from alpha.domain.track import Track, TrackKind
 from alpha.modelling import BaselineParams
 
 
@@ -41,10 +46,12 @@ class ProgressView:
     months: tuple[Volume, ...]
     years: tuple[Volume, ...]
     bests: tuple[Best, ...]
-    repeated: tuple[RepeatedRoute, ...]
+    repeated: tuple[RepeatedRoute, ...]  # by linked plan
+    same_line: tuple[RouteGroup, ...]  # by shape; members by date
     left_out: tuple[LeftOut, ...]
     baseline: BaselineView  # the fitted personal model (for the band)
     params: ProgressParams
+    route_group_params: RouteGroupParams
 
 
 def progress(
@@ -52,14 +59,17 @@ def progress(
     params: AnalysisParams | None = None,
     baseline_params: BaselineParams | None = None,
     progress_params: ProgressParams | None = None,
+    route_group_params: RouteGroupParams | None = None,
 ) -> ProgressView:
     p = params or AnalysisParams()
     pp = progress_params or ProgressParams()
+    rp = route_group_params or RouteGroupParams()
     baseline = personal_baseline(ws, p, baseline_params)
     bp = baseline.baseline_params  # with the synthetic type in a synthetic profile
     in_fit = {s.sample.track_id for s in baseline.fit.samples}
     points: list[ActivityPoint] = []
     left_out: list[LeftOut] = []
+    lines: dict[int, Track] = {}
     with ws.db.transaction() as repo:
         for record in repo.list_tracks():
             if record.kind is not TrackKind.ACTIVITY:
@@ -75,7 +85,7 @@ def progress(
                 )
                 continue
             try:
-                _, analysis = analysis_for(repo, record.id, p)
+                line, analysis = analysis_for(repo, record.id, p)
             except DemProfileMissingError as exc:
                 left_out.append(
                     LeftOut(
@@ -85,6 +95,7 @@ def progress(
                     )
                 )
                 continue
+            lines[record.id] = line
             s = analysis.summary
             factor = None
             if (
@@ -127,7 +138,9 @@ def progress(
         yearly_volume(points),
         personal_bests(points, pp),
         repeated_routes(points),
+        route_groups([(a.track_id, lines[a.track_id]) for a in points], rp),
         tuple(left_out),
         baseline,
         pp,
+        rp,
     )

@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `30`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `35`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -586,6 +586,22 @@ Format history:
 -   29 added `plan_against_activity` to comparison reports (Phase 14.2).
 -   30 added the alternatives report (`alpha alternatives --json`,
     `GET /alternatives?ids=`; Phase 14.3).
+-   31 added `same_line_routes` and the `same_line_min_share` /
+    `same_line_max_distance_m` params to the progress report (§7.9,
+    ADR-032).
+-   32 added the pacing report (`alpha pacing --json`,
+    `GET /tracks/{id}/pacing`; §7.15, ADR-033).
+-   33 added the same-line report (`alpha same-line --json`,
+    `GET /tracks/{id}/same-line`; §7.16, ADR-034).
+-   34 added the activity-suggestions report (`alpha suggest-activities
+    --json`, `GET /tracks/{id}/activity-suggestions`; §7.12).
+-   35 (Phase 15 UX review):
+    -   pacing gained `last_to_first_beyond_chance` and `chance_range`;
+    -   same-line gained `chance_range`, and per walk stretch
+        `vs_reference_min` and `beyond_chance`;
+    -   activity suggestions gained `direction`;
+    -   the pacing, same-line, and progress notes were reworded without
+        internal references.
 
 The report itself contains:
 
@@ -1130,12 +1146,33 @@ class ProgressParams:             # not part of AnalysisParams or its hash
     go to the earlier activity.
 -   Repeated routes: route groups with two or more activities, in date
     order.
+-   Same line, by shape (calculated, ADR-032): groups of activities that
+    each follow every other member's line by at least `min_share` (the
+    smaller `overlap` share, both ways; complete linkage). Members are in
+    date order; `direction` is relative to the first: `same`, `reversed`,
+    or `unclear` (out-and-back, or too little in common). `route` is the
+    plan grouping above. Descriptive only: not used by the personal models.
+
+``` python
+@dataclass(frozen=True)
+class RouteGroupParams:           # not part of AnalysisParams; provisional
+    max_distance_m: float = 50.0  # reach, as plan suggestions
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # (0, 1]; both ways
+    direction_share: float = 0.7  # (0.5, 1]; steps that go one way
+    direction_min_steps: int = 4  # >= 1; fewer: unclear
+```
+
 -   JSON (`alpha progress --json`, `GET /progress`): `format_version`,
-    `synthetic_data`, `params`, `reference`, `fitted` (model 1's status,
-    effort, counts, factor, 95 % intervals), `activities[]`, `months[]`,
-    `years[]`,
+    `synthetic_data`, `params` (`min_climb_gain_m`,
+    `same_line_min_share`, `same_line_max_distance_m`), `reference`,
+    `fitted` (model 1's status, effort, counts, factor, 95 % intervals),
+    `activities[]`, `months[]`, `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
-    `left_out[]` with reasons, and `notes`. No trend is stated.
+    `same_line_routes[]` (`provenance`, `min_share` = weakest match,
+    `activities[]` with `direction`, `route`, `moving_time_s`,
+    `speed_factor`), `left_out[]` with reasons, and `notes`. No trend is
+    stated.
 
 ### 7.10 Context factors (Phase 12.4, ADR-030)
 
@@ -1200,7 +1237,7 @@ def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
     `hourly[]` (the window with an hour on each side), and `notes`. No
     coordinates.
 
-### 7.12 Suggested plan (Phase 13.3)
+### 7.12 Suggested plan (Phase 13.3) and suggested activities (Phase 15.4)
 
 ``` python
 @dataclass(frozen=True)
@@ -1223,6 +1260,18 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
     (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
     `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
+-   `suggest_activities` (Phase 15.4): the same from a planned route. Every
+    stored activity with both shares at least `min_share`, linked to this
+    plan, to another, or to none; all of them (a plan can be walked many
+    times), best `score` first (to 3 decimals), then by date. Only for
+    planned routes (409 otherwise). Nothing is linked; the page's "Link"
+    sets the activity's plan, also when it was linked to another.
+-   JSON (`alpha suggest-activities PLAN --json`, `GET
+    /tracks/{id}/activity-suggestions`): `plan_id`, `activities_compared`,
+    `provenance` (`calculated`), `params`, `suggestions[]` (`track_id`,
+    `name`, `started_at_utc`, `activity_on_plan`, `plan_walked`,
+    `linked_plan_id`, `direction` `same` / `reversed` / `unclear` against
+    the plan, as ADR-032). No coordinates.
 
 ### 7.13 Data check (Phase 13.5)
 
@@ -1261,6 +1310,94 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
     (`application/gpx+xml`, attachment
     `alpha_plan_{id}[_personal]_times.gpx`).
+
+### 7.15 Pacing (Phase 15.2, ADR-033)
+
+``` python
+@dataclass(frozen=True)
+class PacingParams:               # not part of AnalysisParams or its hash
+    parts: int = 3                # 2-10 equal stretches of distance
+
+def pacing(track, analysis, params) -> Pacing | None   # None: no usable time
+```
+
+-   Moving seconds per profile bin: the moving steps of ADR-007
+    (`timing.step_states`) as a cumulative clock, interpolated along the
+    bins' distance axis per source segment (as `elapsed_s` in §5.3).
+    `not_moving_s` = `elapsed_s` − moving, at least 0: stops and recording
+    gaps inside a source segment.
+-   Bands: every gradient band of §5.6 plus `unknown`, in band order,
+    empty ones included. `speed_m_s` = distance / moving time;
+    `vertical_m_h` = Σ |elevation change| of its bins / moving hours; null
+    when the moving time is 0 or the elevation is unknown.
+-   Parts: bins by midpoint into `parts` equal stretches (fewer when the
+    track has fewer bins). `ascent_m` / `descent_m` = the bins' positive /
+    negative changes, scaled to the activity's ascent / descent;
+    `din_moving_s` = DIN 33466 standard for the part's distance, ascent, and
+    descent; `speed_factor` = `din_moving_s` / `moving_s`. Null without
+    elevation.
+-   `last_to_first` = speed factor of the last part / of the first; null
+    if either is unknown or there are fewer than two parts. Descriptive,
+    no cause is stated; synthetic noise floor about 0.82–1.07
+    (`LAST_TO_FIRST_CHANCE`, for 3 parts). `last_to_first_beyond_chance`:
+    outside that range; null when the ratio is unknown or `parts` is not
+    3 (`chance_range` is then null too).
+-   JSON (`alpha pacing ID --json`, `GET /tracks/{id}/pacing?parts=`):
+    `format_version`, `track`, `provenance` (`calculated`), `analysis`,
+    `elevation_series`, `params`, `unknown_reason` (planned route or no
+    usable timestamps; then `bands` and `parts` are empty),
+    `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`,
+    `last_to_first_beyond_chance`, `chance_range`, `notes`. No
+    coordinates.
+
+### 7.16 Walks of the same line (Phase 15.3, ADR-034)
+
+``` python
+@dataclass(frozen=True)
+class LineComparisonParams:       # not part of AnalysisParams or its hash
+    stretches: int = 5            # 2-20 equal stretches of the reference
+    max_distance_m: float = 50.0  # as ADR-032
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # members: both ways, as ADR-032
+    max_skip_bins: int = 3        # reference bins one walk bin may move on
+    min_coverage: float = 0.8     # of a stretch, for a factor or difference
+
+def compare_line(reference, others, params) -> LineComparison | None
+```
+
+-   Members: `route_groups.followers`, the activities whose line and the
+    reference's follow each other by at least `min_share` (overlap score,
+    §7.12), ordered by date after the reference.
+-   Alignment: each walk's profile bins to the reference's bins at their
+    midpoints; the monotone path with the smallest summed distance, each
+    capped at `max_distance_m`, at most `max_skip_bins` per step, wrapping
+    on a loop, resuming anywhere after a recording gap. Reversed when the
+    fit against the reversed reference is less than half as far off.
+-   Stretches: the reference's bins by midpoint into `stretches` equal
+    stretches; `ascent_m` / `descent_m` scaled as in §7.15.
+-   Per walk and stretch: `moving_s` and `not_moving_s` of the bins
+    matched to it (moving clock of §7.15); `coverage` = share of the
+    stretch's reference bins within `max_distance_m` of the walk's bins;
+    `din_moving_s` for the stretch in the walk's direction (ascent and
+    descent swapped when reversed) and `speed_factor` = `din_moving_s` /
+    `moving_s`, null below `min_coverage`; `vs_reference_s` = moving time
+    minus the reference's, walks the same way only, null below
+    `min_coverage` in either; `vs_reference_min` = the difference of the
+    two times in whole minutes as shown (half up), so a page's cells add
+    up; `beyond_chance` = the ratio to the reference's time is outside
+    `STRETCH_CHANCE` for this number of stretches (measured for 3, 5, and
+    10; null otherwise, and for walks without a difference). Bins farther than `max_distance_m` from
+    their matched bin count as `outside_moving_s` / `outside_not_moving_s`.
+-   JSON (`alpha same-line ID --json`, `GET
+    /tracks/{id}/same-line?stretches=`): `format_version`, `track`,
+    `provenance` (`calculated`), `analysis`, `elevation_series`, `params`,
+    `chance_range`, `unknown_reason` (planned route, no usable
+    timestamps, or no other activity follows its line),
+    `activities_compared`, `stretches[]`,
+    `walks[]` (the reference first, `reference`, `direction` `same` /
+    `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
+    `left_out[]` (followers without timestamps or without the DEM series),
+    `notes`. Distances along the reference and times only; no coordinates.
 
 ## 8. Data quality
 

@@ -1,6 +1,6 @@
 # Project Backlog
 
-Updated 2026-12-05. Ideas not yet scheduled, plus what is already planned.
+Updated 2026-12-09. Ideas not yet scheduled, plus what is already planned.
 Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ## Planned
@@ -23,21 +23,25 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **14.4 Printable plan sheet**
 - [x] **14.5 Export a plan with estimated times as GPX waypoints**
 
+### Phase 15 --- Repeated routes and pacing (done)
+
+- [x] **15.1 Same line, by shape** (Automatic Repeated Route Detection, ADR-032)
+- [x] **15.2 Pacing by terrain and along the way** (Segment-Level Pacing Analysis, ADR-033)
+
 ## High Priority
 
-- [ ] **Segment-Level Pacing Analysis**
+- [x] **Segment-Level Pacing Analysis** (Phase 15.2, ADR-033)
   - **Summary:** Speed and pacing breakdown along an activity (climbs,
     descents, flat parts, first against last third).
-  - **Possible now:** time per 50 m profile bin is already calculated.
-- [ ] **Activities that follow a plan, on the plan's page**
+  - **Done:** `alpha pacing` and the Overview; descriptive only.
+- [x] **Activities that follow a plan, on the plan's page** (Phase 15.4)
   - **Summary:** On a planned route, list the activities that seem to
     follow it (13.3 does this from the activity's side), with "Link".
-  - **From:** UX review 2.
-- [ ] **Automatic Repeated Route Detection**
+  - **Done:** `alpha suggest-activities` and the plan's header on the page.
+- [x] **Automatic Repeated Route Detection** (Phase 15.1, ADR-032)
   - **Summary:** Group activities that follow the same line, with or
     without a plan.
-  - **Possible now:** builds on the line overlap from 13.3. Today repeated
-    routes need a linked plan.
+  - **Done:** "Same line, by shape" on Progress; descriptive only.
 
 ## Medium Priority
 
@@ -46,10 +50,10 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
     different hikes.
   - **Partly there:** time and m/h per climb section (UX review 2) and the
     fastest climb. Recognising the same climb needs the overlap on sections.
-- [ ] **Matched Activity Comparison**
+- [x] **Matched Activity Comparison** (Phase 15.3, ADR-034)
   - **Summary:** Side-by-side performance of activities on the same route.
-  - **Partly there:** Compare and the repeated-routes table.
-  - **Depends on:** Automatic Repeated Route Detection.
+  - **Done:** `alpha same-line` and "Walks of this line" on an activity's
+    Overview; stretch by stretch, descriptive only.
 - [ ] **Exportable Activity Reports**
   - **Summary:** One page per activity to print or save as PDF.
   - **Do together with:** the printable plan sheet (Phase 14).
@@ -58,6 +62,21 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
     Garmin export files are FIT.
   - **Needs first:** a decision record (new parser library). Sensor data
     (heart rate, cadence, power) is not part of this item.
+- [ ] **Where a walk started on the line** (Phase 15 UX review)
+  - **Summary:** In the walk comparison, say when a walk began elsewhere on
+    a loop ("started at km 4.5 of this line"); mark start and end on the
+    Compare map. Both reviewers could only infer it from the profile.
+  - **Needs:** a new report field (the reference distance of the walk's
+    first matched bin).
+- [ ] **Compare: "no large difference" with a large time difference**
+  (Phase 15 UX review)
+  - **Summary:** Compare of two walks of one loop 17 min apart in moving
+    time said "Kein großer Unterschied in den verglichenen Werten". Check
+    which values the hint looks at and include the moving time.
+- [ ] **Untranslated map and screen-reader labels** (Phase 15 UX review)
+  - **Summary:** On the German page, the map's "Zoom in" / "Zoom out" and
+    the aria-labels "Elevation series", "Local profile", "Tracks" are
+    English.
 - [ ] **Backpack Weight Tracking**
   - **Summary:** Note the carried weight per activity (your value, never
     guessed).
