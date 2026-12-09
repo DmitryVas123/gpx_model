@@ -4,7 +4,18 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
-## Unreleased
+## 0.3.0 --- 2026-12-09
+
+Phases 13 to 16: easier data and clearer feedback, planning a hike,
+repeated routes, pacing and round trips, the same climb, and FIT files.
+Algorithm `0.3.0` (unchanged), report format `39` (from `24`; mostly added
+fields and reports, see DATA_MODEL.md for each version; format `37`
+also counts time differences of 15 min or more as material, and `39`
+adds the value `fit` to `gpx_element`), database schema `7`. A
+database from 0.2.0 (schema 6) is upgraded automatically on first use,
+after a copy in `backups/` (`alpha-…-before-schema-7.db`); the upgrade
+only adds the table `plan_returns`. Rehearsed on a 0.2.0 database with
+notes and weather: tracks, notes, and weather are kept.
 
 -   **UX review (16.5):** the import button says "Import…" and the
     welcome text names FIT; the climb table's columns say "Elapsed" and

@@ -30,7 +30,7 @@
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
 | 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 to 16 are unreleased.
+Release `0.3.0` (CHANGELOG.md) has Phases 0 to 16.
 Versions: algorithm `0.3.0`, report format `39`, database schema `7`.
 The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
@@ -1056,6 +1056,14 @@ an activity has no printable summary like the plan sheet. Decisions
 GPX or FIT file per day (no splitting of one long route); exports carry
 no coordinates.
 
+-   **17.1 done (2026-12-09):** version `0.3.0`; the CHANGELOG section
+    from "Unreleased"; a clean clone installed by the README's steps
+    passes ruff, mypy, and pytest (1,727 passed, 20 skipped for personal
+    files); the wheel holds every package file, the page and vendored
+    map files included; a database made by 0.2.0 (schema 6, with notes
+    and weather) opens in 0.3.0, is upgraded to schema 7 after a backup,
+    and keeps its tracks, notes, and weather. The tag `v0.3.0` after the
+    owner's OK (`v0.2.0` exists only locally so far).
 -   **17.1 Release 0.3.0 (plan):** version `0.3.0` in `pyproject.toml`
     and `alpha.__version__`; CHANGELOG section from "Unreleased";
     a clean clone installed and tested; a 0.2.0 database upgraded to
