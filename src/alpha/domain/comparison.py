@@ -23,6 +23,10 @@ MATERIAL_RULES: dict[str, tuple[str, float]] = {
     "moving_time_s": ("ratio", 0.2),
 }
 MATERIAL_BAND_M = 500.0
+# Times are also material from this many seconds apart, whatever the ratio:
+# two walks of one 4-hour loop 17 min apart are worth a look (Phase 16.1,
+# from the Phase 15 UX review).
+MATERIAL_TIME_S = 900.0
 
 
 @dataclass(frozen=True)
@@ -109,6 +113,8 @@ def _metric_delta(name: str, a: float | None, b: float | None) -> MetricDelta:
         material: bool | None = abs(delta) >= threshold
     else:
         material = None if ratio is None else abs(ratio - 1.0) >= threshold
+    if name.endswith("_time_s") and abs(delta) >= MATERIAL_TIME_S:
+        material = True
     return MetricDelta(name, a, b, delta, ratio, material)
 
 

@@ -30,7 +30,7 @@
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
-Versions: algorithm `0.3.0`, report format `36`, database schema `7`.
+Versions: algorithm `0.3.0`, report format `37`, database schema `7`.
 The test suite has about 1,610 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -920,6 +920,22 @@ climb is found by shape on any activity; FIT is planned on synthetic
 fixtures (no real files yet); on a phone the details come first and the
 list becomes a drawer.
 
+-   **16.1 built (2026-12-09):**
+    -   phone (below 800 px): the details first, the list as a drawer
+        under a "Track list" button (`aria-expanded`), closed after a pick
+        and open when there is no track;
+    -   index.html's screen-reader labels marked `data-i18n-label` and
+        translated (a test checks every `aria-label`), and MapLibre's own
+        control labels through its `locale` option;
+    -   times 15 min or more apart are "material" in comparisons, whatever
+        the ratio;
+    -   `start_distance_m` / `end_distance_m` for each walk of a line, and
+        "started at km X of this line" when a walk began more than 500 m
+        from where it would on this line; start (dot) and end (ring) of
+        both tracks on the Compare map;
+    -   one short note per block on the printable sheet.
+    Report format 37. The demo profile has no repeated walks, so the
+    "started at" note is checked by a unit test, not in the browser.
 -   **16.1 Page fixes from the reviews (plan):** no new calculations.
     -   Phone (below about 800 px): a selected track's details fill the
         screen; the list opens from a "Tracks" button and closes after a

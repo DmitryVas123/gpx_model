@@ -6,6 +6,13 @@ with each release.
 
 ## Unreleased
 
+-   **Page fixes (16.1):** on a phone, a track's details come first and
+    the list opens from "Track list"; screen-reader labels and the map's
+    zoom buttons are German on the German page; Compare counts times 15
+    min or more apart as a large difference; the walks of a line say where
+    a walk began ("started at km 4.5 of this line"), and the Compare map
+    marks start (dot) and end (ring); the printable sheet has shorter
+    notes (report format `37`).
 -   **Planning views reviewed (15.12):** start time, date, breaks, and the
     choice of speeds re-estimate at once on the Scenarios tab; the form
     is in two rows and hides the speed fields with personal speeds;

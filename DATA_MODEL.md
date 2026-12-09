@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `36`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `37`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -613,6 +613,9 @@ Format history:
     -   `points`, `start_passed`, and `points_note` in
         `plan_against_activity` of comparison reports (ADR-038);
     -   `heights` in scenario reports (§7.2, ADR-039).
+-   37 (Phase 16.1): elapsed and moving time in comparisons are also
+    "material" from 15 min apart (`MATERIAL_TIME_S`); same-line walks
+    gained `start_distance_m` and `end_distance_m`.
 
 The report itself contains:
 
@@ -697,6 +700,8 @@ class ComparisonResult:
 
 -   **"Material"** is a display hint, not a verdict:
     -   `|ratio − 1| ≥ 0.2` for distances, ascent/descent, and times;
+    -   for elapsed and moving time also `|delta| ≥ 15 min`
+        (`MATERIAL_TIME_S`, Phase 16.1);
     -   `|delta| ≥ 200 m` for lowest and highest point;
     -   `|delta| ≥ 500 m` of distance for a gradient band.
 -   **Notes** always explain unknown values, for example "A: time
@@ -1468,7 +1473,10 @@ def compare_line(reference, others, params) -> LineComparison | None
     timestamps, or no other activity follows its line),
     `activities_compared`, `stretches[]`,
     `walks[]` (the reference first, `reference`, `direction` `same` /
-    `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
+    `reversed`, `share`, `moving_time_s`, outside times,
+    `start_distance_m` and `end_distance_m`: the middle of the reference
+    bin matched by the walk's first and last bin near the line, along the
+    reference, null when never near it (16.1), `stretches[]`),
     `left_out[]` (followers without timestamps or without the DEM series),
     `notes`. Distances along the reference and times only; no coordinates.
 

@@ -1287,6 +1287,10 @@ class SameLineWalk(Strict):
     moving_time_s: float
     outside_moving_s: float
     outside_not_moving_s: float
+    start_distance_m: float | None = Field(
+        description="where on this line the walk began (16.1); null: not near it"
+    )
+    end_distance_m: float | None
     stretches: list[SameLineWalkStretch]
 
 

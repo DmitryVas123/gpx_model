@@ -38,7 +38,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 
 ### Phase 16 --- Page fixes, climb performance, FIT import (planned)
 
-- [ ] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
+- [x] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
 - [ ] **16.2 The same climb, by shape** (any activity, ADR-040)
 - [ ] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
 - [ ] **16.4 FIT import** (synthetic fixtures first, ADR-041)
@@ -78,18 +78,18 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
     Garmin export files are FIT.
   - **Needs first:** a decision record (new parser library). Sensor data
     (heart rate, cadence, power) is not part of this item.
-- [ ] **Where a walk started on the line** (Phase 15 UX review; planned: 16.1)
+- [x] **Where a walk started on the line** (Phase 15 UX review; done: 16.1)
   - **Summary:** In the walk comparison, say when a walk began elsewhere on
     a loop ("started at km 4.5 of this line"); mark start and end on the
     Compare map. Both reviewers could only infer it from the profile.
   - **Needs:** a new report field (the reference distance of the walk's
     first matched bin).
-- [ ] **Compare: "no large difference" with a large time difference** (planned: 16.1)
+- [x] **Compare: "no large difference" with a large time difference** (done: 16.1)
   (Phase 15 UX review)
   - **Summary:** Compare of two walks of one loop 17 min apart in moving
     time said "Kein großer Unterschied in den verglichenen Werten". Check
     which values the hint looks at and include the moving time.
-- [ ] **Untranslated map and screen-reader labels** (Phase 15 UX review; planned: 16.1)
+- [x] **Untranslated map and screen-reader labels** (Phase 15 UX review; done: 16.1)
   - **Summary:** On the German page, the map's "Zoom in" / "Zoom out" and
     the aria-labels "Elevation series", "Local profile", "Tracks" are
     English.

@@ -126,6 +126,11 @@ class Walk:
     outside_moving_s: float  # bins not near the line
     outside_not_moving_s: float
     stretches: tuple[WalkStretch, ...]
+    # Where on the reference line the walk's first and last bins near it
+    # matched (the bin's middle, along the reference; Phase 16.1): a loop
+    # begun elsewhere starts away from 0. None: never near the line.
+    start_distance_m: float | None = None
+    end_distance_m: float | None = None
 
 
 @dataclass(frozen=True)
@@ -383,6 +388,17 @@ def compare_line(
                     beyond,
                 )
             )
+        matched = np.flatnonzero(on)
+        ends = [
+            None
+            if not matched.size
+            else (ref.bins[k].start_distance_m + ref.bins[k].end_distance_m) / 2
+            for k in (
+                (int(path[matched[0]]), int(path[matched[-1]]))
+                if matched.size
+                else (0, 0)
+            )
+        ]
         walks.append(
             Walk(
                 r.track_id,
@@ -392,6 +408,8 @@ def compare_line(
                 float(line.moving[~on].sum()),
                 float(line.not_moving[~on].sum()),
                 tuple(parts),
+                ends[0],
+                ends[1],
             )
         )
     return LineComparison(stretches, tuple(walks), p)

@@ -49,6 +49,9 @@ async function render() {
   }
   $("main").classList.toggle("fill", route.view === "tracks");
   if (route.view === "tracks") {
+    // No track to show (an empty profile): the list is all there is.
+    $("view-tracks").classList.toggle("list-open", route.id == null);
+    $("list-toggle").setAttribute("aria-expanded", String(route.id == null));
     renderTrackList($("track-list"), route.id, route.tab, (edited) => {
       if (edited === route.id) { invalidateDetail(); renderDetail($("detail"), route.id, route.tab, render); }
     });
@@ -251,8 +254,22 @@ themeButton.addEventListener("click", () => {
   render(); // the map and charts read the colours when drawn
 });
 
-// Static texts of index.html marked data-i18n.
+// Static texts of index.html marked data-i18n, and their screen-reader labels.
 for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.textContent.trim());
+for (const node of document.querySelectorAll("[data-i18n-label]")) {
+  node.setAttribute("aria-label", t(node.getAttribute("aria-label")));
+}
+
+// Phase 16.1: on a phone (narrow screen) the selected track's details come
+// first and the list opens as a drawer; picking a track closes it.
+const listToggle = $("list-toggle");
+function setListOpen(open) {
+  $("view-tracks").classList.toggle("list-open", open);
+  listToggle.setAttribute("aria-expanded", String(open));
+  if (open) $("track-list").querySelector("input")?.focus();
+}
+listToggle.addEventListener("click", () => setListOpen(!$("view-tracks").classList.contains("list-open")));
+$("track-list").addEventListener("click", (e) => { if (e.target.closest("a[href^='#/track/']")) setListOpen(false); });
 // Icons (after the texts: translating replaces an element's content).
 for (const link of document.querySelectorAll("nav.views a")) link.prepend(icon(link.dataset.view));
 document.querySelector(".import-button").prepend(icon("import"));

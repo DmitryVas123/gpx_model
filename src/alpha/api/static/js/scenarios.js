@@ -41,7 +41,8 @@ export function timeCell(point, label) {
 }
 
 // Sunrise and sunset at the start (Phase 15.9); times only.
-export function daylightLine(d) {
+// short: one line for the printed sheet (16.1); the full note is on the tab.
+export function daylightLine(d, short = false) {
   if (!d) return null;
   const events = d.polar === "day" ? t("the sun does not set")
     : d.polar === "night" ? t("the sun does not rise")
@@ -49,7 +50,7 @@ export function daylightLine(d) {
         .filter(([, s]) => s != null).map(([name, s]) => `${t(name)} ${clock(s)}`).join(" · ");
   return el("div", {},
     el("p", {}, t("Daylight on {date} (UTC{offset}): {events}", { date: d.date, offset: d.utc_offset, events })),
-    el("p", { class: "muted" }, noteText(d.note)));
+    el("p", { class: "muted" }, short ? t("Sea-level horizon: mountains can hide the sun earlier.") : noteText(d.note)));
 }
 
 // The optional date for daylight (default today), shared with the sheet.
@@ -86,11 +87,15 @@ export function heightsBlock(h, folded, speeds = null) {
         low: metres(x.from_elevation_m), high: metres(x.to_elevation_m), ascent: metres(x.ascent_m),
         time: hm(x.moving_s) }))))
     : el("p", { class: "muted" }, t("No climb of {gain} m or more.", { gain: h.params.stretch_min_gain_m }));
+  const note = folded
+    ? t("Estimated moving time without breaks (baseline scenario). A climb ends where the "
+      + "way descends more than {drop} m. Elevation only: nothing about weather, snow, or conditions up there.",
+    { drop: h.params.stretch_drop_m })
+    : t("Moving time without breaks; a climb ends at a descent of more than {drop} m. Elevation only, not conditions.",
+      { drop: h.params.stretch_drop_m });
   const body = [el("div", { class: "scroll" }, bands),
     el("h4", {}, t("Longest climbs without a real descent")), climbs,
-    el("p", { class: "muted" }, t("Estimated moving time without breaks (baseline scenario). A climb ends where the "
-      + "way descends more than {drop} m. Elevation only: nothing about weather, snow, or conditions up there.",
-    { drop: h.params.stretch_drop_m }) + (speeds ? " " + speeds : ""))];
+    el("p", { class: "muted" }, note + (speeds ? " " + speeds : ""))];
   const title = t("Elevation along the way");
   if (folded) return [el("details", {}, el("summary", {}, title), ...body)];
   return [el("h3", {}, title + " ", el("span", { class: "tag estimated" }, t("estimated"))), ...body];

@@ -75,7 +75,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "36"
+REPORT_FORMAT_VERSION = "37"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1638,6 +1638,8 @@ def same_line_report(view: SameLineView) -> dict[str, Any]:
                 "moving_time_s": round(w.moving_s, 0),
                 "outside_moving_s": round(w.outside_moving_s, 0),
                 "outside_not_moving_s": round(w.outside_not_moving_s, 0),
+                "start_distance_m": _round(w.start_distance_m, 0),
+                "end_distance_m": _round(w.end_distance_m, 0),
                 "stretches": [
                     {
                         "index": x.index,

@@ -6,7 +6,6 @@
 import { api, elevationQuery, state, trackItem } from "./api.js";
 import { button, clock, el, hm, km, metres, metric, num, seriesNote, showError, table, trackName } from "./dom.js";
 import { t } from "./i18n.js";
-import { noteText } from "./notes.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote } from "./route.js";
@@ -125,7 +124,10 @@ function timeline(din, personal) {
     el("h3", {}, t("Timeline") + " ", el("span", { class: "tag estimated" }, t("estimated"))),
     table(head, rows),
     endLine(din.timeline, labels),
-    daylightLine(din.daylight),
-    el("p", { class: "muted" }, noteText(din.timeline.clock_note || din.timeline.note)),
+    daylightLine(din.daylight, true),
+    // One short line on paper (16.1); the full notes are on the Scenarios tab.
+    el("p", { class: "muted" }, din.timeline.start_time
+      ? t("Clock times include the breaks, spread along the route. Estimates, not a schedule; daylight and conditions are yours to check.")
+      : t("Moving times without breaks. Estimates, not a schedule.")),
   ];
 }

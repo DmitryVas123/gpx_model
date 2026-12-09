@@ -29,7 +29,10 @@ def used_keys() -> set[str]:
     assert block is not None
     keys |= {json.loads(s) for s in re.findall(STR, block.group(1))}
     html = (STATIC / "index.html").read_text("utf-8")
-    keys |= {" ".join(m.split()) for m in re.findall(r"data-i18n[^>]*>([^<]+)<", html)}
+    keys |= {
+        " ".join(m.split()) for m in re.findall(r"data-i18n(?!-)[^>]*>([^<]+)<", html)
+    }
+    keys |= set(re.findall(r'aria-label="([^"]+)"[^>]*data-i18n-label', html))
     return keys
 
 
@@ -66,3 +69,15 @@ def test_page_promises_survive_translation() -> None:
         in de[next(k for k in de if k.startswith("Terrain slope (calc"))]
     )
     assert "kein Urteil" in de["“Large difference” is a display hint, not a verdict."]
+
+
+def test_static_screen_reader_labels_are_translated() -> None:
+    """Phase 16.1: every aria-label in index.html is marked for translation,
+    except the language list, which names both languages on purpose."""
+    html = (STATIC / "index.html").read_text("utf-8")
+    tags = re.findall(r"<[^>]*aria-label=\"([^\"]+)\"[^>]*>", html)
+    marked = re.findall(
+        r"<[^>]*aria-label=\"([^\"]+)\"[^>]*data-i18n-label[^>]*>", html
+    )
+    assert set(tags) - set(marked) == {"Language / Sprache", "About ALPHA"}
+    assert "Tracks" in marked and "Elevation series" in marked

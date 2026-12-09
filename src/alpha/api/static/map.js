@@ -117,10 +117,21 @@ function nearestDistance(geometry, lngLat) {
   return best;
 }
 
+// The map's own control labels in the page language (16.1).
+function mapLocale() {
+  return {
+    "NavigationControl.ZoomIn": t("Zoom in"), "NavigationControl.ZoomOut": t("Zoom out"),
+    "NavigationControl.ResetBearing": t("Drag to rotate map, click to reset north"),
+    "AttributionControl.ToggleAttribution": t("Toggle attribution"),
+    "AttributionControl.MapFeedback": t("Map feedback"),
+    "Map.Title": t("Map"), "Marker.Title": t("Map marker"),
+  };
+}
+
 async function createMap(container, note, geometry) {
   container.replaceChildren();
   const map = new maplibregl.Map({
-    container, style: await style(), attributionControl: { compact: true },
+    container, style: await style(), attributionControl: { compact: true }, locale: mapLocale(),
     bounds: geometry.bbox_deg, fitBoundsOptions: { padding: 30 },
   });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
@@ -137,6 +148,25 @@ function addLine(map, id, data, width) {
   map.addSource(id, { type: "geojson", data });
   map.addLayer({ id, type: "line", source: id, layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": ["get", "color"], "line-width": width } });
+}
+
+// Start (filled) and end (ring) of each track, so a walk begun elsewhere on
+// a loop shows (Phase 16.1). Circles only: a plain background has no fonts.
+function addEnds(map, tracks) {
+  const features = [];
+  for (const [geometry, color] of tracks) {
+    const first = geometry.parts[0], last = geometry.parts[geometry.parts.length - 1];
+    if (!first?.lat_deg.length || !last?.lat_deg.length) continue;
+    const point = (p, i, end) => ({ type: "Feature", properties: { color, end },
+      geometry: { type: "Point", coordinates: [p.lon_deg[i], p.lat_deg[i]] } });
+    features.push(point(first, 0, false), point(last, last.lat_deg.length - 1, true));
+  }
+  map.addSource("ends", { type: "geojson", data: { type: "FeatureCollection", features } });
+  // The end is a larger hollow ring, so on a loop the start dot shows inside it.
+  map.addLayer({ id: "ends", type: "circle", source: "ends", paint: {
+    "circle-radius": ["case", ["get", "end"], 11, 6], "circle-stroke-width": ["case", ["get", "end"], 3, 2],
+    "circle-stroke-color": ["case", ["get", "end"], ["get", "color"], css("--panel")],
+    "circle-color": ["case", ["get", "end"], "rgba(0, 0, 0, 0)", ["get", "color"]] } });
 }
 
 let current = null; // { map, geometry, marker, note }
@@ -200,5 +230,7 @@ export async function showComparison(container, note, a, b) {
   const map = await createMap(container, note, { bbox_deg: bbox });
   addLine(map, "a", lineOf(ga, css("--muted")), 6);
   addLine(map, "b", lineOf(gb, css("--accent")), 3);
-  note.textContent = t("Grey: A (#{a}); blue: B (#{b}).", { a, b });
+  addEnds(map, [[ga, css("--muted")], [gb, css("--accent")]]);
+  note.textContent = t("Grey: A (#{a}); blue: B (#{b}).", { a, b }) + " "
+    + t("Filled circle: start; ring: end.");
 }

@@ -45,7 +45,7 @@ function render(r) {
   const out = [el("div", { class: "scroll walks" }, table(
     [[t("Activity")], [t("Direction")], [t("Moving"), true],
       ...r.stretches.map((s) => [stretchHead(s), true]), [t("Outside the line"), true]],
-    r.walks.map((w) => walkRow(w))))];
+    r.walks.map((w) => walkRow(w, r.stretches.at(-1)?.end_distance_m))))];
   const range = r.chance_range
     ? " " + t("Bold: outside the range chance alone gives ({low} to {high} times this activity's time).",
       { low: num(r.chance_range[0], 2), high: num(r.chance_range[1], 2) })
@@ -70,13 +70,25 @@ function stretchHead(s) {
     el("span", { class: "muted" }, `${up ? "+" + climb(up) : "0"} / ${down ? "−" + climb(down) : "0"} m`));
 }
 
-function walkRow(w) {
+// Phase 16.1: a walk begun more than this far from where the line starts (or,
+// the other way round, ends) says where it began.
+const ELSEWHERE_M = 500;
+
+function startNote(w, length) {
+  if (w.reference || w.start_distance_m == null || length == null) return null;
+  const expected = w.direction === "reversed" ? length : 0;
+  if (Math.abs(w.start_distance_m - expected) <= ELSEWHERE_M) return null;
+  return el("div", { class: "muted" }, t("started at km {km} of this line", { km: km1(w.start_distance_m) }));
+}
+
+function walkRow(w, length) {
   const name = `#${w.track_id} ${w.name || t("(unnamed)")}`;
   const date = w.started_at_utc ? w.started_at_utc.slice(0, 10) : t("undated");
   return el("tr", {},
     el("td", {}, w.reference ? el("strong", {}, name) : el("a", { href: `#/track/${w.track_id}/overview` }, name),
       el("div", { class: "muted" }, date)),
-    el("td", {}, w.reference ? t("this activity") : t(w.direction === "reversed" ? "other way round" : "same way")),
+    el("td", {}, w.reference ? t("this activity") : t(w.direction === "reversed" ? "other way round" : "same way"),
+      startNote(w, length)),
     el("td", { class: "num" }, hm(w.moving_time_s)),
     ...w.stretches.map((s) => el("td", { class: "num", title: t("covered {p} %", { p: num(100 * s.coverage, 0) }) },
       hm(s.moving_s),

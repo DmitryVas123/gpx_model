@@ -15,15 +15,15 @@
 <body>
 <header class="topbar">
   <span class="brand">ALPHA</span>
-  <nav class="views" aria-label="Views">
+  <nav class="views" aria-label="Views" data-i18n-label>
     <a href="#/tracks" data-view="tracks" data-i18n>Tracks</a>
     <a href="#/compare" data-view="compare" data-i18n>Compare</a>
     <a href="#/progress" data-view="progress" data-i18n>Progress</a>
     <a href="#/speeds" data-view="speeds" data-i18n>Personal speeds</a>
   </nav>
   <span class="spacer"></span>
-  <label><span data-i18n>Elevation</span> <select id="elevation" aria-label="Elevation series"></select></label>
-  <label><span data-i18n>Profile</span> <select id="profile-select" aria-label="Local profile"></select></label>
+  <label><span data-i18n>Elevation</span> <select id="elevation" aria-label="Elevation series" data-i18n-label></select></label>
+  <label><span data-i18n>Profile</span> <select id="profile-select" aria-label="Local profile" data-i18n-label></select></label>
   <select id="language" aria-label="Language / Sprache"></select>
   <button type="button" id="theme" class="icon-button"></button>
   <details class="about">
@@ -31,7 +31,7 @@
     <p class="about-text" data-i18n>Observed, calculated, estimated, and unknown values for your GPX routes and activities. Not a navigation system; it never says a route is safe. Data stays on this computer.</p>
   </details>
   <label class="import-button"><span data-i18n>Import GPX…</span>
-    <input type="file" id="files" accept=".gpx,.zip,application/gpx+xml" multiple aria-label="Import GPX files"></label>
+    <input type="file" id="files" accept=".gpx,.zip,application/gpx+xml" multiple aria-label="Import GPX files" data-i18n-label></label>
 </header>
 <p id="synthetic-banner" class="synthetic-banner" hidden data-i18n>Synthetic profile: activities here may be generated test hikes, and personal speeds fitted from them describe no real person.</p>
 <div id="intro" class="intro" hidden>
@@ -41,7 +41,10 @@
 <div id="status" class="statusbar" role="status" hidden></div>
 <main id="main">
   <div id="view-tracks" class="split" hidden>
-    <aside id="track-list" aria-label="Tracks"></aside>
+    <!-- On a phone the details come first; the list opens from here (16.1). -->
+    <button type="button" id="list-toggle" class="list-toggle" aria-controls="track-list" aria-expanded="false"
+      data-i18n>Track list</button>
+    <aside id="track-list" aria-label="Tracks" data-i18n-label></aside>
     <div id="detail" class="detail"></div>
   </div>
   <div id="view-compare" hidden></div>
