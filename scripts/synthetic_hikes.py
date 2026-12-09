@@ -80,6 +80,7 @@ class Truth:
     distance_m: float  # of the generated path, before GPS noise
     ascent_m: float
     notes: tuple[str, ...] = ()  # condition / equipment values (--note)
+    fatigue: float = 0.0  # speed at the end = 1 - fatigue of the start's
 
 
 # --- paths ------------------------------------------------------------------------
@@ -208,11 +209,19 @@ def _hysteresis_steps(ele: np.ndarray, threshold: float = 3.0) -> np.ndarray:
 
 
 def schedule(
-    p: Path3, kh: float, kv: float, factor: float, rng: np.random.Generator
+    p: Path3,
+    kh: float,
+    kv: float,
+    factor: float,
+    rng: np.random.Generator,
+    fatigue: float = 0.0,
 ) -> tuple[np.ndarray, float, float, float]:
     """Moving time at every point (s from start), and distance, ascent, and
     total moving time. DIN 33466 for the whole hike, spread over the steps
-    by DIN's rule applied to each step, with local pace noise."""
+    by DIN's rule applied to each step, with local pace noise. With
+    ``fatigue`` the speed falls linearly along the distance, to
+    ``1 - fatigue`` of the start's at the end (Phase 15.2); the total moving
+    time stays the same, so only where the time goes changes."""
     _, _, d = GEOD.inv(p.lon[:-1], p.lat[:-1], p.lon[1:], p.lat[1:])
     d = np.asarray(d)
     dz = _hysteresis_steps(p.ele)
@@ -222,6 +231,9 @@ def schedule(
     total = (max(h.sum(), v.sum()) + min(h.sum(), v.sum()) / 2) * factor
     local = np.maximum(h, v) + np.minimum(h, v) / 2  # DIN rule per step
     weight = local * np.exp(_smooth_noise(len(d), 0.15, 50, rng))
+    if fatigue:
+        along = (np.cumsum(d) - d / 2) / d.sum()  # step midpoints, 0..1
+        weight = weight / (1 - fatigue * along)
     step_s = weight / weight.sum() * total
     return (
         np.concatenate([[0.0], np.cumsum(step_s)]),
@@ -311,6 +323,7 @@ def generate(
     interval_s: float,
     seed: int,
     notes: Sequence[tuple[str, float, float]] = (),
+    fatigue: float = 0.0,
 ) -> list[Truth]:
     rng = np.random.default_rng(seed)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -329,7 +342,9 @@ def generate(
             for value, _, pace in notes:
                 if value in had:
                     factor /= pace  # pace 0.85: 15 % slower, longer moving time
-            moving_at, dist, ascent, total = schedule(path, kh, kv, factor, rng)
+            moving_at, dist, ascent, total = schedule(
+                path, kh, kv, factor, rng, fatigue
+            )
             points, stops = sample_points(path, moving_at, interval_s, rng)
             label = f"Synthetic S{number:02d} ({name})"
             file = f"synthetic_s{number:02d}_{name}.gpx"
@@ -349,6 +364,7 @@ def generate(
                     round(dist, 1),
                     round(ascent, 1),
                     had,
+                    fatigue,
                 )
             )
     return truths
@@ -406,6 +422,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--sigma", type=float, default=0.06, help="day-to-day spread")
     parser.add_argument("--hard-share", type=float, default=0.15)
     parser.add_argument("--interval-s", type=float, default=2.0)
+    parser.add_argument(
+        "--fatigue",
+        type=float,
+        default=0.0,
+        help="speed falls linearly to 1 - FATIGUE at the end (0 <= FATIGUE < 1; "
+        "pacing, ADR-033)",
+    )
     parser.add_argument("--seed", type=int, default=21)
     parser.add_argument("--data-dir", type=Path, default=DATA)
     parser.add_argument("--out", type=Path, help="default: <data-dir>/synthetic")
@@ -431,6 +454,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not (0 < note[1] <= 1 and note[2] > 0):
             parser.error(f"--note {item!r}: SHARE in (0, 1], FACTOR > 0")
         notes.append(note)
+    if not 0 <= args.fatigue < 1:
+        parser.error("--fatigue must be in [0, 1)")
     args.out = args.out or args.data_dir / "synthetic"
 
     default = "original" if args.invented else ",".join(VARIANTS)
@@ -457,6 +482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.interval_s,
         args.seed,
         notes,
+        args.fatigue,
     )
     manifest = {
         "note": "synthetic hikes; true speeds below. Derived from personal "

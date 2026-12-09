@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `31`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `32`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -589,6 +589,8 @@ Format history:
 -   31 added `same_line_routes` and the `same_line_min_share` /
     `same_line_max_distance_m` params to the progress report (§7.9,
     ADR-032).
+-   32 added the pacing report (`alpha pacing --json`,
+    `GET /tracks/{id}/pacing`; §7.15, ADR-033).
 
 The report itself contains:
 
@@ -1285,6 +1287,41 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     `GET /tracks/{id}/export.gpx?assumptions=standard|personal`
     (`application/gpx+xml`, attachment
     `alpha_plan_{id}[_personal]_times.gpx`).
+
+### 7.15 Pacing (Phase 15.2, ADR-033)
+
+``` python
+@dataclass(frozen=True)
+class PacingParams:               # not part of AnalysisParams or its hash
+    parts: int = 3                # 2-10 equal stretches of distance
+
+def pacing(track, analysis, params) -> Pacing | None   # None: no usable time
+```
+
+-   Moving seconds per profile bin: the moving steps of ADR-007
+    (`timing.step_states`) as a cumulative clock, interpolated along the
+    bins' distance axis per source segment (as `elapsed_s` in §5.3).
+    `not_moving_s` = `elapsed_s` − moving, at least 0: stops and recording
+    gaps inside a source segment.
+-   Bands: every gradient band of §5.6 plus `unknown`, in band order,
+    empty ones included. `speed_m_s` = distance / moving time;
+    `vertical_m_h` = Σ |elevation change| of its bins / moving hours; null
+    when the moving time is 0 or the elevation is unknown.
+-   Parts: bins by midpoint into `parts` equal stretches (fewer when the
+    track has fewer bins). `ascent_m` / `descent_m` = the bins' positive /
+    negative changes, scaled to the activity's ascent / descent;
+    `din_moving_s` = DIN 33466 standard for the part's distance, ascent, and
+    descent; `speed_factor` = `din_moving_s` / `moving_s`. Null without
+    elevation.
+-   `last_to_first` = speed factor of the last part / of the first; null
+    if either is unknown or there are fewer than two parts. Descriptive,
+    no cause is stated; synthetic noise floor about 0.82–1.07.
+-   JSON (`alpha pacing ID --json`, `GET /tracks/{id}/pacing?parts=`):
+    `format_version`, `track`, `provenance` (`calculated`), `analysis`,
+    `elevation_series`, `params`, `unknown_reason` (planned route or no
+    usable timestamps; then `bands` and `parts` are empty),
+    `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`, `notes`. No
+    coordinates.
 
 ## 8. Data quality
 

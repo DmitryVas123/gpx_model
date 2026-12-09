@@ -6,6 +6,15 @@ with each release.
 
 ## Unreleased
 
+-   **Pacing (15.2):** `alpha pacing ID [--parts N]`, `GET
+    /tracks/{id}/pacing`, and an activity's Overview show where the time
+    went: moving and not-moving time, speed, and vertical rate per gradient
+    band, and the hike in equal parts, each against the DIN 33466 standard
+    for its own terrain, with the last part against the first. Descriptive
+    only, with its synthetic noise floor stated (about 0.82–1.07; ADR-033).
+    The analysis is unchanged (report format `32`).
+    `scripts/synthetic_hikes.py --fatigue F` writes hikes with a known
+    slowdown; `scripts/eval_pacing.py` measures the ratio against it.
 -   **Same line, by shape (15.1):** Progress (`alpha progress`, the page)
     groups activities that follow the same line, linked to a plan or not,
     with the direction of each walk (same way, other way round, unclear).

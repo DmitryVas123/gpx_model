@@ -27,10 +27,10 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Repeats and pacing | 🚧 | 15.1 same line by shape (Progress, `alpha progress`); 15.2 pacing next | 032 |
+| 15 Repeats and pacing | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview) | 032, 033 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `31`, database schema `6`.
+Versions: algorithm `0.3.0`, report format `32`, database schema `6`.
 The test suite has about 1,435 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -692,7 +692,7 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Repeated routes and pacing (in progress)
+### Phase 15 --- Repeated routes and pacing (done, 2026-12-09)
 
 **Why:** most hikes have no linked plan, so repeats go unseen, and an
 activity shows its totals but not where along the way the time went.
@@ -707,14 +707,24 @@ answers can test them before real data arrives.
     personal models still group routes by the linked plan. Measured with
     `scripts/eval_route_groups.py` on invented loops: no missed
     same-route pair, and no false match against the noise-free lines.
--   **15.2 Pacing (plan, ADR-033):** speed and climb rate by terrain class
-    (up, flat, down) per activity from the profile bins, and first against
-    last third normalised by the DIN 33466 expectation of each third's own
-    terrain. Elapsed time (stops included), labelled descriptive, not a
-    fatigue estimate. Report format 32, algorithm version 0.4.0.
+-   **15.2 built (2026-12-09):** `domain.pacing` (ADR-033): moving time
+    per profile bin from the moving steps of ADR-007, so stops are apart;
+    speed and vertical rate per gradient band; the hike in equal parts
+    (default 3), each with a speed factor against the DIN 33466 standard
+    for its own terrain, and the last against the first. A report of its
+    own (format 32, `alpha pacing`, `GET /tracks/{id}/pacing`, an
+    activity's Overview); the analysis and its golden files are unchanged
+    (the plan had put it into the analysis, algorithm 0.4.0). Measured with
+    `scripts/eval_pacing.py` on hikes with a known slowdown: noise floor
+    about 0.82–1.07 for one hike, bias about −0.05 when the hiker's flat and
+    climbing speeds are not in DIN's proportion.
 -   **Exit criteria:** repeats are found without a plan, with tested
     thresholds; every activity shows where its time went by terrain and
     along the way; every value is labelled; German for every new text.
+    Met on synthetic data; both thresholds and the pacing noise floor need
+    a recheck on real activities.
+-   **Next, gated:** normalise pacing with the fitted flat/vertical model
+    once it is fitted on real data (removes the bias above; ADR-033).
 
 ### Later (only when a real need appears)
 

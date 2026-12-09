@@ -23,17 +23,17 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **14.4 Printable plan sheet**
 - [x] **14.5 Export a plan with estimated times as GPX waypoints**
 
-### Phase 15 --- Repeated routes and pacing (in progress)
+### Phase 15 --- Repeated routes and pacing (done)
 
 - [x] **15.1 Same line, by shape** (Automatic Repeated Route Detection, ADR-032)
-- [ ] **15.2 Pacing by terrain and along the way** (Segment-Level Pacing Analysis)
+- [x] **15.2 Pacing by terrain and along the way** (Segment-Level Pacing Analysis, ADR-033)
 
 ## High Priority
 
-- [ ] **Segment-Level Pacing Analysis** (Phase 15.2, next)
+- [x] **Segment-Level Pacing Analysis** (Phase 15.2, ADR-033)
   - **Summary:** Speed and pacing breakdown along an activity (climbs,
     descents, flat parts, first against last third).
-  - **Possible now:** time per 50 m profile bin is already calculated.
+  - **Done:** `alpha pacing` and the Overview; descriptive only.
 - [ ] **Activities that follow a plan, on the plan's page**
   - **Summary:** On a planned route, list the activities that seem to
     follow it (13.3 does this from the activity's side), with "Link".

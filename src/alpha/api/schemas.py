@@ -1071,6 +1071,48 @@ class PlanSuggestions(Strict):
     suggestions: list[PlanSuggestionItem]
 
 
+# --- pacing (Phase 15.2, ADR-033) -------------------------------------------------
+
+
+class PacingBand(Strict):
+    band: str
+    distance_m: float
+    climb_m: float | None
+    moving_s: float
+    not_moving_s: float = Field(description="stops and recording gaps")
+    speed_m_s: float | None
+    vertical_m_h: float | None
+
+
+class PacingPart(Strict):
+    index: int
+    start_distance_m: float
+    end_distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+    moving_s: float
+    not_moving_s: float
+    din_moving_s: float | None
+    speed_factor: float | None
+
+
+class Pacing(Strict):
+    """Where an activity's time went; descriptive, not a fatigue estimate."""
+
+    format_version: str
+    track: StoredRef
+    provenance: Literal["calculated"]
+    analysis: AnalysisRef
+    elevation_series: ElevationSeries
+    params: dict[str, int]
+    unknown_reason: str | None
+    moving_time_s: float | None
+    bands: list[PacingBand]
+    parts: list[PacingPart]
+    last_to_first: float | None
+    notes: list[str]
+
+
 # --- data check (Phase 13.5) ------------------------------------------------------
 
 

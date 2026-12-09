@@ -85,6 +85,8 @@ python scripts/synthetic_hikes.py --invented --count 40 --note mud:0.35:0.85 --i
                                                # hikes with notes of known effect (ADR-030)
 python scripts/synthetic_hikes.py --invented --count 4 --variants original,reversed,flatter --import-into routes
                                                # each loop walked 3 ways: same-line groups (ADR-032)
+python scripts/synthetic_hikes.py --invented --fatigue 0.2 --import-into routes
+                                               # 20 % slower by the end: pacing (ADR-033)
 alpha --profile dev baseline                   # or set ALPHA_PROFILE=dev
 alpha profile list
 ```
@@ -109,6 +111,7 @@ alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
 alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track, with time and m/h per climb
+alpha pacing 3 [--parts 4]    # where the time went: pace by gradient, first part against the last
 alpha delete 2                # shows what would be deleted; add --yes to delete
 ```
 

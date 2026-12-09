@@ -13,6 +13,7 @@ from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.export import PlanExport
+from alpha.application.pacing import PacingView
 from alpha.application.paths import (
     OfflineOsmPlan,
     OsmResult,
@@ -1331,6 +1332,61 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
             "activities as GPX, e.g. from the activity's page)",
             file=out,
         )
+
+
+def pacing(v: PacingView, out: TextIO) -> None:
+    """Pace by gradient band and along the way (ADR-033)."""
+    print(record_line(v.record), file=out)
+    p = v.pacing
+    if p is None:
+        print(f"  Pacing unknown: {v.unknown_reason}.", file=out)
+        return
+    series = "recorded" if v.dem is None else f"DEM {v.dem.dataset_id}"
+    print(
+        f"  Pacing (calculated; elevation: {series}); moving {hm(p.moving_s)}",
+        file=out,
+    )
+    print(
+        "  By gradient (%):   distance    moving  not moving     speed  vertical",
+        file=out,
+    )
+    for b in p.bands:
+        if b.distance_m <= 0:
+            continue
+        speed = "-" if b.speed_m_s is None else f"{b.speed_m_s * 3.6:.1f} km/h"
+        vertical = "-" if b.vertical_m_h is None else f"{b.vertical_m_h:.0f} m/h"
+        print(
+            f"    {b.band:<12} {b.distance_m / 1000:8.2f} km  {hm(b.moving_s):>8}"
+            f"  {hm(b.not_moving_s):>10}  {speed:>8}  {vertical:>8}",
+            file=out,
+        )
+    print(f"  Along the way ({len(p.parts)} parts of distance):", file=out)
+    for x in p.parts:
+        updown = (
+            "-"
+            if x.ascent_m is None or x.descent_m is None
+            else f"+{x.ascent_m:.0f} m / -{x.descent_m:.0f} m"
+        )
+        factor = "-" if x.speed_factor is None else f"x{x.speed_factor:.2f}"
+        print(
+            f"    {x.index + 1}  {x.start_distance_m / 1000:5.1f}-"
+            f"{x.end_distance_m / 1000:.1f} km  {updown:>17}  moving "
+            f"{hm(x.moving_s)}, not moving {hm(x.not_moving_s)}, DIN standard "
+            f"{hm(x.din_moving_s)}  {factor}",
+            file=out,
+        )
+    ratio = p.last_to_first
+    if ratio is not None:
+        print(
+            f"  Last part against the first, for its terrain: x{ratio:.2f} "
+            "(descriptive: it does not say why).",
+            file=out,
+        )
+    print(
+        "  Speed factor: DIN 33466 standard moving time / recorded moving time; "
+        "above 1 is faster than the standard hiker.",
+        file=out,
+    )
 
 
 def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:

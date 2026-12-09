@@ -8,6 +8,7 @@ import { explainBlock } from "./explain.js";
 import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
 import { t } from "./i18n.js";
+import { pacingBlock } from "./pacing.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { renderScenarios } from "./scenarios.js";
@@ -237,6 +238,7 @@ function overview(body, item, analysis) {
       ? t("All values calculated from the GPX file; a planned route has no times.")
       : t("All values calculated from the GPX file.")),
     ...pictures(analysis),
+    ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [pacingBlock(item.record.id)] : []),
     ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [weatherBlock(item.record)] : []),
     explainBlock(`/tracks/${item.record.id}/explanation`,
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),

@@ -23,6 +23,7 @@ from alpha.application.elevation import (
     plan_tiles,
 )
 from alpha.application.export import export_plan
+from alpha.application.pacing import pacing_of
 from alpha.application.paths import (
     OsmDataMissingError,
     OsmResult,
@@ -78,6 +79,7 @@ from alpha.dem import (
     open_dem,
 )
 from alpha.domain.analysis import AnalysisParams, analyse
+from alpha.domain.pacing import PacingParams
 from alpha.domain.paths import PathParams
 from alpha.domain.progress import ProgressParams
 from alpha.domain.scenarios import (
@@ -106,6 +108,7 @@ from alpha.report import (
     elevation_check_report,
     explanation_report,
     file_report,
+    pacing_report,
     path_comparison_report,
     path_report,
     plan_suggestions_report,
@@ -586,6 +589,18 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true", help="print a JSON report")
 
     sub = command(
+        "pacing",
+        "where an activity's time went: pace by gradient band, and the first "
+        "part against the last for its terrain",
+        _pacing,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "--parts", type=int, default=3, help="equal stretches of distance (2-10)"
+    )
+    _add_analysis_options(sub)
+
+    sub = command(
         "suggest-plan",
         "which stored planned route an activity seems to have followed "
         "(nothing is linked)",
@@ -805,6 +820,25 @@ def _check(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(data_check_report(result)))
         else:
             render.data_check(result, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _pacing(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+        pacing_params = PacingParams(parts=args.parts)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        view = pacing_of(ws, args.track_id, params, pacing_params)
+        if args.json:
+            out.write(to_json(pacing_report(view)))
+        else:
+            render.pacing(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

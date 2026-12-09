@@ -10,6 +10,7 @@ from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
 from alpha.application.alternatives import compare_alternatives
 from alpha.application.check import check_data
+from alpha.application.pacing import pacing_of
 from alpha.application.paths import path_comparison, path_view
 from alpha.application.plans import suggest_plans
 from alpha.application.tracks import (
@@ -21,6 +22,7 @@ from alpha.application.tracks import (
     profile_previews,
     show_track,
 )
+from alpha.domain.pacing import PacingParams
 from alpha.domain.paths import PathParams
 from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
@@ -28,6 +30,7 @@ from alpha.report import (
     data_check_report,
     geometry_report,
     list_item_report,
+    pacing_report,
     path_comparison_report,
     path_report,
     plan_suggestions_report,
@@ -91,6 +94,22 @@ async def upload(
 )
 def plan_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
     return plan_suggestions_report(suggest_plans(ws, track_id))
+
+
+@router.get(
+    "/tracks/{track_id}/pacing",
+    response_model=schemas.Pacing,
+    responses=ERROR_RESPONSES,
+    summary="Pace by gradient band and along the way (ADR-033); descriptive",
+)
+def track_pacing(
+    track_id: int, ws: WorkspaceDep, params: ParamsDep, parts: int = 3
+) -> dict[str, Any]:
+    try:
+        pacing_params = PacingParams(parts=parts)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    return pacing_report(pacing_of(ws, track_id, params, pacing_params))
 
 
 @router.get(

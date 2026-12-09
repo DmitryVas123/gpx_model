@@ -97,4 +97,5 @@ nav:
       - adr/030-context-factors.md
       - adr/031-plan-export-with-times.md
       - adr/032-same-line-groups.md
+      - adr/033-pacing.md
   - For AI assistants: ai-assistants.md

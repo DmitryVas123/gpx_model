@@ -83,7 +83,7 @@ gpx_model/
 │   │   ├── geodesy.py             # step distances, jitter filter
 │   │   ├── elevation.py           # hysteresis ascent/descent
 │   │   ├── profile.py             # profile bins, gradient, distribution
-│   │   ├── timing.py              # elapsed / moving / stopped / gaps
+│   │   ├── timing.py              # elapsed / moving / stopped / gaps, step states
 │   │   ├── climbs.py              # climb sections
 │   │   ├── analysis.py            # AnalysisParams, analyse(), ALGORITHM_VERSION
 │   │   ├── comparison.py          # compare(a, b) -> ComparisonResult
@@ -96,6 +96,7 @@ gpx_model/
 │   │   ├── overlap.py             # how far two lines follow each other (13.3),
 │   │   │                          #   and in which direction (15.1)
 │   │   ├── route_groups.py        # activities on the same line (ADR-032)
+│   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -130,6 +131,7 @@ gpx_model/
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
+│   │   ├── pacing.py              # pacing_of: where an activity's time went
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
@@ -182,6 +184,7 @@ gpx_model/
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
+│   ├── eval_pacing.py             # pacing ratio against a known slowdown (ADR-033)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml
