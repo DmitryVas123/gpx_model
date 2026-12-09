@@ -110,3 +110,21 @@ def test_different_params_are_rejected() -> None:
     t = hill(4000, 400)
     with pytest.raises(ValueError, match="not comparable"):
         compare(t, analyse(t), t, analyse(t, AnalysisParams(profile_bin_m=25)))
+
+
+def test_a_quarter_hour_apart_is_material_even_on_a_long_hike() -> None:
+    """Phase 16.1: 17 min on a 4 h hike is 7 %, below the ratio rule, but
+    the times are 15 min or more apart."""
+    a_track = hill(4000, 400, seconds=18.0)  # 800 steps: 4:00 h
+    b_track = hill(4000, 400, seconds=19.275)  # 17 min slower
+    near = hill(4000, 400, seconds=18.2)  # 2:40 min slower
+    a = analyse(a_track)
+    r = compare(a_track, a, b_track, analyse(b_track))
+    elapsed = metric(r, "elapsed_time_s")
+    assert elapsed.delta == pytest.approx(17 * 60, abs=10)
+    assert elapsed.ratio is not None and abs(elapsed.ratio - 1) < 0.2
+    assert elapsed.material is True
+    assert (
+        metric(compare(a_track, a, near, analyse(near)), "elapsed_time_s").material
+        is False
+    )

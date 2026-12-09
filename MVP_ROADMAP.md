@@ -28,10 +28,11 @@
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
+| 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
-Versions: algorithm `0.3.0`, report format `36`, database schema `7`.
-The test suite has about 1,610 tests, including architecture rules,
+Release `0.2.0` (CHANGELOG.md); Phases 13 to 16 are unreleased.
+Versions: algorithm `0.3.0`, report format `39`, database schema `7`.
+The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -62,7 +63,8 @@ Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 laptops: part 1 (repeats and pacing, 15.1–15.4) is merged (PR #12); part
 2 (round trips and planning, 15.5–15.12) is merged into it on the branch
 `ph-15`, renumbered (ADR-035 to ADR-039, report format 36). Phase 16
-(page fixes from the reviews, climb performance, FIT import) is planned.
+(page fixes from the reviews, climb performance, FIT import) is done on
+the branch `ph-16`.
 
 ## Open items
 
@@ -911,7 +913,7 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     German for every new text; a new ADR for the return setting
     (ADR-035).
 
-### Phase 16 --- Page fixes, climb performance, FIT import (planned)
+### Phase 16 --- Page fixes, climb performance, FIT import (done, 2026-12-09)
 
 **Why:** both Phase 15 reviews left page items open; the same climb on
 different hikes is the most asked-for comparison not yet possible; and
@@ -920,6 +922,22 @@ climb is found by shape on any activity; FIT is planned on synthetic
 fixtures (no real files yet); on a phone the details come first and the
 list becomes a drawer.
 
+-   **16.1 built (2026-12-09):**
+    -   phone (below 800 px): the details first, the list as a drawer
+        under a "Track list" button (`aria-expanded`), closed after a pick
+        and open when there is no track;
+    -   index.html's screen-reader labels marked `data-i18n-label` and
+        translated (a test checks every `aria-label`), and MapLibre's own
+        control labels through its `locale` option;
+    -   times 15 min or more apart are "material" in comparisons, whatever
+        the ratio;
+    -   `start_distance_m` / `end_distance_m` for each walk of a line, and
+        "started at km X of this line" when a walk began more than 500 m
+        from where it would on this line; start (dot) and end (ring) of
+        both tracks on the Compare map;
+    -   one short note per block on the printable sheet.
+    Report format 37. The demo profile has no repeated walks, so the
+    "started at" note is checked by a unit test, not in the browser.
 -   **16.1 Page fixes from the reviews (plan):** no new calculations.
     -   Phone (below about 800 px): a selected track's details fill the
         screen; the list opens from a "Tracks" button and closes after a
@@ -936,6 +954,16 @@ list becomes a drawer.
         (the existing local geometry, ADR-022).
     -   The printable sheet: one short note per block instead of three
         long ones; the full notes stay on the Scenarios tab.
+-   **16.2 built (2026-12-09):** `domain.same_climb` cuts each uphill
+    climb section out as its own line and groups them (`same_climbs`) or
+    finds the ones like one climb (`climbs_like`). Measured with
+    `scripts/eval_same_climb.py`: at 0.8, recall and precision 1.000 on
+    two seeds; the lowest 70 % and a side path joining a quarter of the
+    way up are not grouped (ADR-040). `complete_linkage` now looks only at
+    groups joined by a match, and `pair_scores` skips far boxes first:
+    480 climb lines group in 0.8 s instead of 6.2 s, with the same results
+    (a property test checks this). No report or page change yet; 16.3
+    shows it.
 -   **16.2 The same climb, by shape (plan, ADR-040):** every uphill
     climb section of every activity, cut out as its own line, matched
     against the uphill climb sections of all other activities: both ways
@@ -945,6 +973,18 @@ list becomes a drawer.
     Thresholds measured with a script on generated hikes that share known
     climbs (shared, overlapping, and parallel climbs, walked up and down),
     reporting missed and false matches; computed on demand, not stored.
+-   **16.3 built (2026-12-09):** `domain.climb_performance` (moving and
+    elapsed time, m/h, and DIN speed factor of one walk up a climb),
+    `application.climbs.climbs_of` (each uphill climb of a track or plan
+    and every walk up the same climb, far activities skipped on their
+    boxes), `repeated_climbs` in Progress. `alpha climbs ID [--json]`,
+    `GET /tracks/{id}/climbs`, report format 38. The page: an "Other
+    walks" column in the climb table, the walks of each climb folded under
+    it ("this plan" and "walked up on N occasions" for a plan), and
+    "Climbs walked more than once" on Progress. Noise floor of one climb
+    0.91–1.10 (four seeds of 40 generated climbs, ADR-040). Checked in the
+    browser in English and German: the demo plan's climb shows its
+    activity; the demo has no climb walked on two activities.
 -   **16.3 Climb performance (plan):** for one climb, every time it was
     walked up: date, moving time on the climb (the moving clock of
     ADR-033, stops apart), elapsed time, ascent rate in m/h, the speed
@@ -954,6 +994,19 @@ list becomes a drawer.
     and `GET /tracks/{id}/climbs`. Descriptive, with the noise floor of
     one climb from the generated hikes; a report of its own (new format
     version).
+-   **16.4 built (2026-12-09):** `alpha.fit`, ALPHA's own FIT reader (no
+    library, chosen over fitdecode and Garmin's SDK, ADR-041): records'
+    position, elevation (enhanced, else plain), and time; the sport as
+    activity type; timer pauses as source segments; checksums checked and
+    damaged files refused. Told apart from GPX by the header; stored as
+    `files/<sha256>.fit`; imported by `alpha import` (files, folders,
+    archives with `.fit` and `.fit.gz`), `alpha inspect`/`analyse`, and
+    the page (picker and drop). Tested on synthetic FIT files from
+    `tests/fit_writer.py` (compressed timestamps, big-endian, developer
+    fields, chained files, damage) and a FIT/GPX twin with identical
+    analyses; the real-file test (`fit_a`) is skipped until a file is
+    there. Report format 39 (`gpx_element` `fit`). The page's texts about
+    "the GPX file" of a track now say "the file".
 -   **16.4 FIT import (plan, ADR-041):** `.fit` activity files read as
     bytes in a new adapter `alpha.fit` (the library only there, like
     gpxpy in `alpha.gpx`): position (semicircles to degrees), elevation
@@ -968,6 +1021,20 @@ list becomes a drawer.
     synthetic hike as GPX and as FIT gives the same analysis.
 -   **16.5 UX review (plan):** the changed views on a phone and in German
     (list drawer, climbs, FIT import), fixes, then the phase is closed.
+-   **16.5 done (2026-12-09):** a review in headless Edge (desktop and
+    390 px phone, English and German) on generated hikes with a climb
+    walked three times and a FIT twin of one hike uploaded through the
+    page. Fixed: the import button and the welcome text named GPX only
+    (now "Import…", recorded hikes as GPX or FIT); the climb table's
+    time and m/h include stops but were headed "Time" and "m/h", next
+    to the walks' m/h per moving hour (now "Elapsed" and "m/h
+    (elapsed)"); a walk beyond chance was marked by bold type only (now
+    "(beyond chance)" in words); numbers wrapped in the phone's climb
+    table. Seen working: the list drawer, the climb walks on Map &
+    profile and Progress, the FIT twin with the same times as its GPX
+    original, every text in German. Left: a FIT activity's kind is
+    still guessed ("activity?") and it has no name, as FIT files carry
+    none; on a phone the climb table scrolls sideways.
 -   **Not planned:** sensor data from FIT files; FIT course files as
     planned routes (later, if asked); naming climbs by hand; ranking
     climbs or hikes.

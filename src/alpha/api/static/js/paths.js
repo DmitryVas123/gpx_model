@@ -67,13 +67,16 @@ export async function colourMap(mapModule, mode, report, legend) {
 }
 
 // Climb sections, with the two largest path types and surfaces when known.
-export function climbTable(climbs, paths) {
+// others: Map of a climb's rounded start (m) to the number of other walks up
+// it (Phase 16.3), or null while unknown.
+export function climbTable(climbs, paths, others = null) {
   const top = (rows, total) => rows.slice(0, 2).map(([label, m]) => `${label} ${pct(m, total)}`).join(", ");
   const headers = [[t("Direction")], [t("From km"), true], [t("Length"), true], [t("Change"), true],
     [t("Mean"), true], [t("Steepest 50 m"), true]];
-  // Recorded activities: time on each climb (stops included) and its rate.
+  // Recorded activities: elapsed time on each climb (stops included) and its rate.
   const timed = climbs.some((c) => c.elapsed_s != null);
-  if (timed) headers.push([t("Time"), true], [t("m/h"), true]);
+  if (timed) headers.push([t("Elapsed"), true], [t("m/h (elapsed)"), true]);
+  if (others) headers.push([t("Other walks"), true]);
   if (paths) headers.push([t("Path type (as mapped)")], [t("Surface (as mapped)")]);
   const rows = climbs.map((c) => {
     const p = paths?.climb_sections.find((x) => x.direction === c.direction
@@ -88,6 +91,8 @@ export function climbTable(climbs, paths) {
       el("td", { class: "num" }, num(c.max_bin_gradient_percent, 0) + " %"),
       ...(timed ? [el("td", { class: "num" }, hm(c.elapsed_s)),
         el("td", { class: "num" }, c.rate_m_h == null ? "–" : String(c.rate_m_h))] : []),
+      ...(others ? [el("td", { class: "num" }, c.direction !== "up" ? ""
+        : String(others.get(Math.round(c.start_distance_m)) ?? "–"))] : []),
       ...pathCells);
   });
   if (!climbs.length) rows.push(el("tr", {}, el("td", { colspan: String(headers.length), class: "muted" }, t("none"))));

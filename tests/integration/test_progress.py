@@ -83,7 +83,7 @@ def test_cli_json_and_api(stored: Path) -> None:
     out = io.StringIO()
     assert main(["--data-dir", str(stored), "progress", "--json"], out=out) == EXIT_OK
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "36"
+    assert report["format_version"] == "39"
     assert report["fitted"]["status"] == "not enough data"
     assert [a["track_id"] for a in report["activities"]] == [1, 2]
     assert report["months"][0]["month"] == "2026-06"

@@ -97,6 +97,8 @@ gpx_model/
 │   │   │                          #   in which direction (15.1), and
 │   │   │                          #   plan points on an activity (15.10)
 │   │   ├── route_groups.py        # activities on the same line (ADR-032)
+│   │   ├── same_climb.py          # the same climb on any activity (ADR-040)
+│   │   ├── climb_performance.py   # times and rate of one walk up a climb (16.3)
 │   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
 │   │   ├── line_comparison.py     # walks of one line, aligned bin by bin (ADR-034)
 │   │   ├── route.py               # a plan with its way back (ADR-035)
@@ -104,6 +106,8 @@ gpx_model/
 │   │   ├── heights.py             # height bands, climbing stretches (ADR-039)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
+│   ├── fit/reader.py              # FIT activity bytes -> one track (ADR-041;
+│   │                              #   own reader, no library)
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades
@@ -140,6 +144,7 @@ gpx_model/
 │   │   │                          #   suggest_activities: the reverse (15.4)
 │   │   ├── pacing.py              # pacing_of: where an activity's time went
 │   │   ├── same_line.py           # same_line_of: walks of an activity's line
+│   │   ├── climbs.py              # climbs_of: every walk up a track's climbs
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
@@ -177,7 +182,8 @@ gpx_model/
 │           │                      #   context (notes, season), weather, check (data
 │           │                      #   check, what would help), notes (server texts in
 │           │                      #   German), plans (side by side), sheet
-│           │                      #   (printable plan sheet), icons
+│           │                      #   (printable plan sheet), climbs (every walk
+│           │                      #   up a climb), icons
 │           └── vendor/            # pinned MapLibre, PMTiles, basemap style, fonts
 ├── tests/
 │   ├── fixtures/                  # small synthetic GPX
@@ -193,6 +199,7 @@ gpx_model/
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
+│   ├── eval_same_climb.py         # the same climb on invented hills (ADR-040)
 │   ├── eval_pacing.py             # pacing ratio against a known slowdown (ADR-033)
 │   ├── eval_line_comparison.py    # same-line alignment and noise floor (ADR-034)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)

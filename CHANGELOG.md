@@ -6,6 +6,33 @@ with each release.
 
 ## Unreleased
 
+-   **UX review (16.5):** the import button says "Import…" and the
+    welcome text names FIT; the climb table's columns say "Elapsed" and
+    "m/h (elapsed)" (stops included, unlike the walks' moving time); a
+    walk beyond chance says so in words; numbers in sideways-scrolling
+    tables no longer wrap on a phone.
+-   **FIT import (16.4):** FIT activity files from watches are imported
+    like GPX (`alpha import`, folders, Strava and Garmin archives, the
+    page): position, elevation, and time only; timer pauses split the
+    track; damaged files are refused. ALPHA's own reader, no new
+    dependency (ADR-041; report format `39`).
+-   **Climb performance (16.3):** every walk up the same climb, on any
+    activity: moving and elapsed time, m/h, speed factor, and the
+    difference to this track's time, marked beyond 0.91–1.10. `alpha
+    climbs ID`, `GET /tracks/{id}/climbs`, an "Other walks" column with
+    the walks under the climb table, and "Climbs walked more than once"
+    on Progress (report format `38`).
+-   **The same climb (16.2):** uphill climb sections are matched by shape
+    across all activities, whatever route they were part of (ADR-040;
+    shown in 16.3). Same-line groups are computed faster, with the same
+    results.
+-   **Page fixes (16.1):** on a phone, a track's details come first and
+    the list opens from "Track list"; screen-reader labels and the map's
+    zoom buttons are German on the German page; Compare counts times 15
+    min or more apart as a large difference; the walks of a line say where
+    a walk began ("started at km 4.5 of this line"), and the Compare map
+    marks start (dot) and end (ring); the printable sheet has shorter
+    notes (report format `37`).
 -   **Planning views reviewed (15.12):** start time, date, breaks, and the
     choice of speeds re-estimate at once on the Scenarios tab; the form
     is in two rows and hides the speed fields with personal speeds;

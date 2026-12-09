@@ -85,7 +85,11 @@ def create_backup(root: Path, reason: str = "manual") -> BackupOutcome:
     pool = _folder(root) / FILES_DIRNAME
     pool.mkdir(parents=True, exist_ok=True)
     copied = total = 0
-    for original in sorted((root / FILES_DIRNAME).glob("*.gpx")):
+    originals = [
+        *(root / FILES_DIRNAME).glob("*.gpx"),
+        *(root / FILES_DIRNAME).glob("*.fit"),
+    ]
+    for original in sorted(originals):
         total += 1
         kept = pool / original.name
         if not kept.exists():

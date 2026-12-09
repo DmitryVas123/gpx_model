@@ -209,6 +209,28 @@ def test_explain_is_pure() -> None:
             )
 
 
+def test_fit_reader_has_no_dependencies() -> None:
+    """FIT files are read by ALPHA's own reader (ADR-041): stdlib, NumPy, the
+    domain, and the GPX adapter's document types; no FIT library, no I/O."""
+    allowed = (
+        "alpha.fit",
+        "alpha.domain",
+        "alpha.gpx.reader",
+        "numpy",
+        "struct",
+        "math",
+        "dataclasses",
+        "collections",
+        "typing",
+    )
+    for path in _python_files(SRC / "fit"):
+        for module, level in _imports(path):
+            assert level == 0, f"{path.name}: use absolute imports"
+            assert any(module == x or module.startswith(x + ".") for x in allowed), (
+                f"alpha.fit/{path.name} must not import {module}"
+            )
+
+
 def test_llm_adapter_only_talks_to_this_computer() -> None:
     import pytest as _pytest
 

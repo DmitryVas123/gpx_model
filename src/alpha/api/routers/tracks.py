@@ -10,6 +10,7 @@ from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
 from alpha.application.alternatives import compare_alternatives
 from alpha.application.check import check_data
+from alpha.application.climbs import climbs_of
 from alpha.application.pacing import pacing_of
 from alpha.application.paths import path_comparison, path_view
 from alpha.application.plans import suggest_activities, suggest_plans
@@ -30,6 +31,7 @@ from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
     activity_suggestions_report,
     alternatives_report,
+    climbs_report,
     data_check_report,
     geometry_report,
     list_item_report,
@@ -51,7 +53,7 @@ router = APIRouter(tags=["tracks"])
     "/files",
     response_model=schemas.ImportResult,
     responses={**ERROR_RESPONSES, 201: {"model": schemas.ImportResult}},
-    summary="Import a GPX file (raw body); idempotent by SHA-256",
+    summary="Import a GPX or FIT file (raw body); idempotent by SHA-256",
 )
 async def upload(
     request: Request,
@@ -141,6 +143,16 @@ def track_same_line(
     except ValueError as exc:
         raise invalid_params(str(exc)) from exc
     return same_line_report(same_line_of(ws, track_id, params, line_params))
+
+
+@router.get(
+    "/tracks/{track_id}/climbs",
+    response_model=schemas.Climbs,
+    responses=ERROR_RESPONSES,
+    summary="Each uphill climb and every walk up the same climb (ADR-040); descriptive",
+)
+def track_climbs(track_id: int, ws: WorkspaceDep, params: ParamsDep) -> dict[str, Any]:
+    return climbs_report(climbs_of(ws, track_id, params))
 
 
 @router.get(

@@ -7,6 +7,7 @@ import { activities, el, hm, km, metres, metric, showError, svgEl, table, num, t
 import { CONDITIONS, EQUIPMENT, SEASONS, contextText, seasonColour } from "./context.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
+import { repeatedClimbs } from "./climbs.js";
 
 const EFFORT_COLOURS = { easy: "--e-easy", normal: "--e-normal", hard: "--e-hard" };
 const effortColour = (e) => `var(${EFFORT_COLOURS[e] || "--e-none"})`;
@@ -55,6 +56,9 @@ export async function renderProgress(container) {
     // `same_line_routes` came with report format 31 (ADR-032).
     r.same_line_routes ? el("h3", {}, t("Same line, by shape") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
     r.same_line_routes ? sameLine(r) : null,
+    // `repeated_climbs` came with report format 38 (Phase 16.3, ADR-040).
+    r.repeated_climbs ? el("h3", {}, t("Climbs walked more than once") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
+    r.repeated_climbs ? repeatedClimbs(r) : null,
     r.left_out.length ? el("h3", {}, t("Not included")) : null,
     r.left_out.length ? el("ul", { class: "notes" }, ...r.left_out.map((x) =>
       el("li", {}, `#${x.track_id} ${x.name || t("(unnamed)")}: ${x.reason}`))) : null,

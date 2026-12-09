@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `36`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `39`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -40,7 +40,7 @@ is ambiguous.
 | Term | Meaning |
 |---|---|
 | **Source file** | One imported GPX file, identified by SHA-256 of its bytes. |
-| **Track** | One geometry extracted from a source file: a GPX `<trk>` or `<rte>`. A file can yield several tracks. |
+| **Track** | One geometry extracted from a source file: a GPX `<trk>` or `<rte>`, or the records of a FIT activity file (ADR-041). A file can yield several tracks. |
 | **Source segment** | A GPX `<trkseg>`. Boundaries usually mean a recording gap; distance is **never** summed across them. |
 | **Step** | The interval between two consecutive points in the same source segment. Internal calculation unit; too noisy to report directly. |
 | **Profile bin** | A fixed-length slice of horizontal distance (default 50 m) after resampling. Unit for the elevation profile, gradient, and comparison. |
@@ -140,7 +140,8 @@ class Track:
     lon_deg: npt.NDArray[np.float64]
     ele_raw_m: npt.NDArray[np.float64]    # NaN where missing
     time_utc_s: npt.NDArray[np.float64]   # POSIX seconds; NaN where missing
-    source_segment: npt.NDArray[np.int32] # index of <trkseg>; 0 for <rte>
+    source_segment: npt.NDArray[np.int32] # index of <trkseg>; 0 for <rte>;
+                                          # FIT: +1 after each timer pause
 
 class Effort(StrEnum):            # set by the user only, never inferred (ADR-018)
     EASY = "easy"
@@ -295,6 +296,18 @@ direction.
     50 m).
 -   Each section reports direction, start/end distance, net change,
     mean gradient (signed), steepest bin gradient, and first/last bin.
+-   **The same climb** (calculated, Phase 16.2, ADR-040):
+    -   each uphill section is cut out as its own line: from the last point
+        at or before its start to the first point at or after its end,
+        along the jitter-filtered distance, source segments kept;
+    -   two such lines are the same climb when each follows the other by
+        at least `RouteGroupParams.min_share` (0.8, both ways; the overlap
+        of §7.9 and §7.12) and `same_direction` is not `False`;
+    -   groups use complete linkage, as same-line groups (ADR-032);
+    -   any activity counts, linked to a plan or not, and a lap counts
+        twice;
+    -   nothing is stored. A climb is identified by track ID and its index
+        in the analysis' `climbs`.
 
 ### 5.6 Gradient distribution
 
@@ -613,6 +626,14 @@ Format history:
     -   `points`, `start_passed`, and `points_note` in
         `plan_against_activity` of comparison reports (ADR-038);
     -   `heights` in scenario reports (§7.2, ADR-039).
+-   37 (Phase 16.1): elapsed and moving time in comparisons are also
+    "material" from 15 min apart (`MATERIAL_TIME_S`); same-line walks
+    gained `start_distance_m` and `end_distance_m`.
+-   38 (Phase 16.3): climbs report (`alpha climbs`, `GET
+    /tracks/{id}/climbs`, §7.18); the progress report gained
+    `repeated_climbs[]`.
+-   39 (Phase 16.4): `gpx_element` of a stored track can be `fit` (a FIT
+    activity file, ADR-041).
 
 The report itself contains:
 
@@ -697,6 +718,8 @@ class ComparisonResult:
 
 -   **"Material"** is a display hint, not a verdict:
     -   `|ratio − 1| ≥ 0.2` for distances, ascent/descent, and times;
+    -   for elapsed and moving time also `|delta| ≥ 15 min`
+        (`MATERIAL_TIME_S`, Phase 16.1);
     -   `|delta| ≥ 200 m` for lowest and highest point;
     -   `|delta| ≥ 500 m` of distance for a gradient band.
 -   **Notes** always explain unknown values, for example "A: time
@@ -1235,6 +1258,8 @@ class RouteGroupParams:           # not part of AnalysisParams; provisional
     `fitted` (model 1's status, effort, counts, factor, 95 % intervals),
     `activities[]`, `months[]`, `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
+    `repeated_climbs[]` (16.3: `provenance`, `min_share`, `attempts[]`
+    as §7.18 without the comparison to a reference),
     `same_line_routes[]` (`provenance`, `min_share` = weakest match,
     `activities[]` with `direction`, `route`, `moving_time_s`,
     `speed_factor`), `left_out[]` with reasons, and `notes`. No trend is
@@ -1468,7 +1493,10 @@ def compare_line(reference, others, params) -> LineComparison | None
     timestamps, or no other activity follows its line),
     `activities_compared`, `stretches[]`,
     `walks[]` (the reference first, `reference`, `direction` `same` /
-    `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
+    `reversed`, `share`, `moving_time_s`, outside times,
+    `start_distance_m` and `end_distance_m`: the middle of the reference
+    bin matched by the walk's first and last bin near the line, along the
+    reference, null when never near it (16.1), `stretches[]`),
     `left_out[]` (followers without timestamps or without the DEM series),
     `notes`. Distances along the reference and times only; no coordinates.
 
@@ -1506,6 +1534,40 @@ def compare_line(reference, others, params) -> LineComparison | None
     `gap_m`, and `legs[]` (`track_id`, `reversed`, `distance_m`,
     `ascent_m`, `descent_m`: each leg analysed alone in the direction
     walked). Distances only, never coordinates.
+
+### 7.18 Every walk up a climb (Phase 16.3, ADR-040)
+
+-   For each uphill climb section of one track (an activity or a plan):
+    the uphill climb sections of the stored activities that are the same
+    climb by shape (§5.5), the track's own first, then by date. A lap of
+    the same activity counts too.
+-   Activities whose bounding box is not within `max_distance_m` of the
+    track's are skipped before any analysis is loaded. Nearby activities
+    without timestamps, or without the chosen DEM series, are listed in
+    `left_out` with the reason.
+-   Per walk (`domain.climb_performance.ClimbAttempt`, calculated):
+    -   `moving_time_s`: the moving clock of pacing (ADR-033) over the
+        section's profile bins; stops and recording gaps apart; null for a
+        plan;
+    -   `elapsed_time_s`: the time in those bins, stops included;
+    -   `ascent_rate_m_h`: the section's net gain per moving hour;
+    -   `din_moving_s`: DIN 33466 standard moving time for the section's
+        length and its ascent and descent (per bin, scaled to the
+        activity's own totals, as pacing);
+    -   `speed_factor`: `din_moving_s / moving_time_s`;
+    -   `vs_reference_s`: the moving time minus the track's own, and
+        `beyond_chance` when the ratio lies outside `CLIMB_CHANCE` = (0.91,
+        1.10), the 10–90 % range of one climb between walks by the same
+        generated hiker (`scripts/eval_same_climb.py`).
+-   JSON: `format_version`, `track`, `kind`, `provenance`, `analysis`,
+    `elevation_series`, `params` (`min_share`, `max_distance_m`),
+    `chance_range`, `activities_compared`, `climbs[]` (`index`,
+    `start_distance_m`, `end_distance_m`, `gain_m`,
+    `mean_gradient_percent`, `attempts[]`: `track_id`, `name`,
+    `started_at_utc`, `reference`, `effort`, `conditions`, `climb_index`,
+    `share`, `length_m`, `gain_m`, the times above), `left_out[]`,
+    `notes`. Distances along each track and times; never coordinates.
+-   Descriptive only: how long a walk took on a climb, not why.
 
 ## 8. Data quality
 
@@ -1614,8 +1676,8 @@ database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
 
 Backups (`alpha backup`): `<data dir>/backups/alpha-YYYYMMDD-HHMMSS-<reason>.db`
 (reason `manual`, `before-restore`, or `before-schema-<n>`), made with
-SQLite's online backup; original GPX files once each in
-`backups/files/<sha256>.gpx`. A restore checks the file (integrity, schema
+SQLite's online backup; original GPX and FIT files once each in
+`backups/files/<sha256>.gpx` (or `.fit`). A restore checks the file (integrity, schema
 not newer than this ALPHA), copies the current database first, and puts
 back the original files the restored database refers to.
 
@@ -1626,10 +1688,14 @@ back the original files the restored database refers to.
     `size_bytes`
 -   `creator`, `gpx_version`, `waypoint_count`, `parser_name`,
     `parser_version`, `warnings_json` (file-level), `imported_at_utc`
+-   FIT files (ADR-041): stored as `files/<sha256>.fit`; `creator` "FIT
+    (manufacturer)", `gpx_version` null, `waypoint_count` 0,
+    `parser_name` `alpha.fit`.
 
 ### `tracks`
 
--   `id`, `source_file_id` (cascade), `gpx_element` (`trk` | `rte`),
+-   `id`, `source_file_id` (cascade), `gpx_element` (`trk` | `rte` |
+    `fit`: a FIT activity file, ADR-041),
     `index_in_element`
 -   `name`, `activity_type`
 -   `kind`, `kind_inferred_by`, `elevation_source`,

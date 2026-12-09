@@ -160,7 +160,10 @@ class TrackRecord(Strict):
     id: int
     source_file_id: int
     source_filename: str
-    gpx_element: Literal["trk", "rte"]
+    gpx_element: Literal["trk", "rte", "fit"] = Field(
+        description="where the track came from: a GPX <trk> or <rte>, or a FIT "
+        "activity file (16.4)"
+    )
     index_in_element: int
     name: str | None
     activity_type: str | None
@@ -1078,6 +1081,32 @@ class ProgressSameLine(Strict):
     activities: list[ProgressSameLineActivity]
 
 
+class ClimbAttemptTimes(Strict):
+    """One walk up a climb (Phase 16.3, ADR-040)."""
+
+    climb_index: int = Field(description="the climb section's index in that walk")
+    share: float = Field(description="overlap with the climb, both ways")
+    length_m: float
+    gain_m: float
+    moving_time_s: float | None
+    elapsed_time_s: float | None
+    ascent_rate_m_h: float | None = Field(description="net gain per moving hour")
+    din_moving_s: float | None
+    speed_factor: float | None
+
+
+class ProgressClimbAttempt(ClimbAttemptTimes):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+
+
+class ProgressRepeatedClimb(Strict):
+    provenance: Literal["calculated"]
+    min_share: float
+    attempts: list[ProgressClimbAttempt]
+
+
 class ProgressLeftOut(Strict):
     track_id: int
     name: str | None
@@ -1097,6 +1126,7 @@ class Progress(Strict):
     years: list[ProgressYear]
     bests: list[ProgressBest]
     repeated_routes: list[ProgressRoute]
+    repeated_climbs: list[ProgressRepeatedClimb]
     same_line_routes: list[ProgressSameLine]
     left_out: list[ProgressLeftOut]
     notes: list[str]
@@ -1287,6 +1317,10 @@ class SameLineWalk(Strict):
     moving_time_s: float
     outside_moving_s: float
     outside_not_moving_s: float
+    start_distance_m: float | None = Field(
+        description="where on this line the walk began (16.1); null: not near it"
+    )
+    end_distance_m: float | None
     stretches: list[SameLineWalkStretch]
 
 
@@ -1304,6 +1338,48 @@ class SameLine(Strict):
     activities_compared: int
     stretches: list[SameLineStretch]
     walks: list[SameLineWalk]
+    left_out: list[ProgressLeftOut]
+    notes: list[str]
+
+
+# --- climb performance (Phase 16.3, ADR-040) --------------------------------------
+
+
+class ClimbAttempt(ClimbAttemptTimes):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    reference: bool
+    effort: str | None
+    conditions: list[str]
+    vs_reference_s: float | None = Field(
+        description="moving time minus this track's on the climb"
+    )
+    beyond_chance: bool | None
+
+
+class ClimbWalks(Strict):
+    index: int
+    start_distance_m: float
+    end_distance_m: float
+    gain_m: float
+    mean_gradient_percent: float
+    attempts: list[ClimbAttempt] = Field(description="this track's walk first")
+
+
+class Climbs(Strict):
+    """Each uphill climb of a track and every walk up the same climb."""
+
+    format_version: str
+    track: StoredRef
+    kind: str
+    provenance: Literal["calculated"]
+    analysis: AnalysisRef
+    elevation_series: ElevationSeries
+    params: dict[str, float]
+    chance_range: list[float]
+    activities_compared: int
+    climbs: list[ClimbWalks]
     left_out: list[ProgressLeftOut]
     notes: list[str]
 

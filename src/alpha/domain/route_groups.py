@@ -113,6 +113,13 @@ def _key(row: np.ndarray, col: np.ndarray) -> np.ndarray:
     return np.asarray((row << 32) + (col + (1 << 31)), dtype=np.int64)
 
 
+def _box(f: _Footprint) -> tuple[int, int, int, int]:
+    """Lowest and highest row and column of a footprint's samples."""
+    rows = f.samples >> 32
+    cols = (f.samples & 0xFFFFFFFF) - (1 << 31)
+    return int(rows.min()), int(rows.max()), int(cols.min()), int(cols.max())
+
+
 def _share_bound(a: _Footprint, b: _Footprint) -> float:
     """At least the share of a's samples within reach of b."""
     return float(np.isin(a.samples, b.near, assume_unique=False).mean())
@@ -126,9 +133,24 @@ def pair_scores(
     (score below ``min_share``, taken as 0)."""
     feet = _footprints(tracks, params)
     ordered = sorted(tracks, key=lambda it: it[0])
+    boxes = np.array(
+        [_box(feet[i]) if i in feet else (0, -1, 0, -1) for i, _ in ordered],
+        dtype=np.int64,
+    ).reshape(-1, 4)
     out: dict[tuple[int, int], float] = {}
     for k, (i, a) in enumerate(ordered):
-        for j, b in ordered[k + 1 :]:
+        if i not in feet:
+            continue
+        # Boxes more than one cell apart share nothing (cheap, before isin).
+        rest = boxes[k + 1 :]
+        near = (
+            (rest[:, 0] <= boxes[k, 1] + 1)
+            & (rest[:, 1] >= boxes[k, 0] - 1)
+            & (rest[:, 2] <= boxes[k, 3] + 1)
+            & (rest[:, 3] >= boxes[k, 2] - 1)
+        )
+        for m in np.flatnonzero(near):
+            j, b = ordered[k + 1 + int(m)]
             fa, fb = feet.get(i), feet.get(j)
             if fa is None or fb is None:
                 continue
@@ -174,23 +196,31 @@ def complete_linkage(
     ids: Sequence[int], scores: dict[tuple[int, int], float], min_share: float
 ) -> list[tuple[int, ...]]:
     """Groups of two or more IDs, each sorted, in order of their lowest ID."""
-    groups: list[tuple[int, ...]] = [(i,) for i in sorted(set(ids))]
+    group_of: dict[int, tuple[int, ...]] = {i: (i,) for i in set(ids)}
+    # Only groups joined by a match can reach min_share together.
+    matches = [pair for pair, s in scores.items() if s >= min_share]
     while True:
-        # Strongest weakest-match first; ties by the lower IDs (groups and
-        # the list of groups stay sorted, so the input order does not matter).
+        pairs = {
+            (min(a, b), max(a, b))
+            for i, j in matches
+            if i in group_of
+            and j in group_of
+            and (a := group_of[i]) != (b := group_of[j])
+        }
+        # Strongest weakest-match first; ties by the lower IDs (groups stay
+        # sorted, so the input order does not matter).
         candidates = [
             (-link, a, b)
-            for k, a in enumerate(groups)
-            for b in groups[k + 1 :]
+            for a, b in pairs
             if (link := _linkage(a, b, scores)) >= min_share
         ]
         if not candidates:
             break
         _, a, b = min(candidates)
-        groups = [g for g in groups if g not in (a, b)]
-        groups.append(tuple(sorted(a + b)))
-        groups.sort()
-    return [g for g in groups if len(g) >= 2]
+        merged = tuple(sorted(a + b))
+        for i in merged:
+            group_of[i] = merged
+    return sorted({g for g in group_of.values() if len(g) >= 2})
 
 
 def route_groups(

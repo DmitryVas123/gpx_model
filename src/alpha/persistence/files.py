@@ -1,4 +1,5 @@
-"""Storage of original GPX files, named by content hash (never modified)."""
+"""Storage of original GPX and FIT files, named by content hash (never
+modified)."""
 
 from pathlib import Path, PurePosixPath
 
@@ -13,9 +14,12 @@ class FileStore:
     def __init__(self, root: Path) -> None:
         self.root = root
 
-    def put(self, sha256: str, data: bytes) -> tuple[str, bool]:
-        """Store ``data``; return (relative path, whether a new file was written)."""
-        relative = PurePosixPath("files") / f"{sha256}.gpx"
+    def put(self, sha256: str, data: bytes, suffix: str = ".gpx") -> tuple[str, bool]:
+        """Store ``data``; return (relative path, whether a new file was written).
+        ``suffix`` names the format (".gpx" or ".fit", Phase 16.4)."""
+        if suffix not in (".gpx", ".fit"):
+            raise ValueError(f"unknown file suffix {suffix!r}")
+        relative = PurePosixPath("files") / f"{sha256}{suffix}"
         target = self.root / relative
         if target.exists():
             return str(relative), False

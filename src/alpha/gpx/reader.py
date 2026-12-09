@@ -39,10 +39,12 @@ class ReadErrorCode(StrEnum):
     DECODE_ERROR = "DECODE_ERROR"
     INVALID_XML = "INVALID_XML"
     INVALID_GPX = "INVALID_GPX"
+    INVALID_FIT = "INVALID_FIT"  # Phase 16.4: alpha.fit
 
 
 class GpxReadError(Exception):
-    """The file cannot be read at all. Partial problems are warnings instead."""
+    """The file cannot be read at all. Partial problems are warnings instead.
+    Raised for FIT files too (``alpha.fit``): one error for every source file."""
 
     def __init__(self, code: ReadErrorCode, message: str) -> None:
         super().__init__(f"{code}: {message}")
@@ -53,6 +55,7 @@ class GpxReadError(Exception):
 class SourceElement(StrEnum):
     TRK = "trk"
     RTE = "rte"
+    FIT = "fit"  # a FIT activity file (Phase 16.4, alpha.fit)
 
 
 @dataclass(frozen=True)

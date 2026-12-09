@@ -11,6 +11,7 @@ from alpha.application.backup import BackupInfo, BackupOutcome, RestoreOutcome
 from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
+from alpha.application.climbs import ClimbsView
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.export import PlanExport
 from alpha.application.pacing import PacingView
@@ -33,6 +34,7 @@ from alpha.application.tracks import (
 from alpha.application.weather import WeatherView
 from alpha.dem import DATASETS
 from alpha.domain.analysis import Analysis
+from alpha.domain.climb_performance import CLIMB_CHANCE, ClimbAttempt
 from alpha.domain.climbs import ClimbSection
 from alpha.domain.comparison import MetricDelta
 from alpha.domain.daylight import DaylightClock, light_at
@@ -1239,6 +1241,12 @@ def progress(v: ProgressView, out: TextIO) -> None:
                 f"{way[member.same_direction]}"
             )
         print(f"    {', '.join(parts)}", file=out)
+    print(f"  Climbs walked more than once, by shape: {len(v.climbs)}", file=out)
+    for rc in v.climbs:
+        print(
+            "    " + ", ".join(f"#{a.track_id} {_climb_times(a)}" for a in rc.attempts),
+            file=out,
+        )
     for x in v.left_out:
         print(f"  #{x.track_id} not included: {x.reason}", file=out)
     print(
@@ -1318,7 +1326,8 @@ def backup_created(o: BackupOutcome, out: TextIO) -> None:
         file=out,
     )
     print(
-        f"Original GPX files: {o.files_total}, {o.files_copied} new in backups/files/",
+        f"Original GPX and FIT files: {o.files_total}, {o.files_copied} new in "
+        "backups/files/",
         file=out,
     )
 
@@ -1396,7 +1405,7 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
             for record in result.tracks:
                 print(f"  {member}: {record_line(record)}", file=out)
     print(
-        f"{name}: {len(o.imported) + len(o.failed)} GPX files: {o.new} new, "
+        f"{name}: {len(o.imported) + len(o.failed)} GPX and FIT files: {o.new} new, "
         f"{o.known} already stored, {len(o.failed)} failed",
         file=out,
     )
@@ -1407,7 +1416,7 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
     if o.unsupported:
         kinds = ", ".join(f"{n} {k.upper()}" for k, n in sorted(o.unsupported.items()))
         print(
-            f"  not read: {kinds} files (ALPHA reads GPX only; export these "
+            f"  not read: {kinds} files (ALPHA reads GPX and FIT only; export these "
             "activities as GPX, e.g. from the activity's page)",
             file=out,
         )
@@ -1859,3 +1868,69 @@ def daylight_lines(d: DaylightClock, out: TextIO) -> None:
     print(file=out)
     print(f"  Daylight on {d.day.isoformat()} ({zone}): {events}", file=out)
     print(f"    {DAYLIGHT_NOTE}", file=out)
+
+
+def _climb_times(a: ClimbAttempt) -> str:
+    """Moving time and rate on a climb: "0:42 h, 430 m/h"."""
+    if a.moving_s is None:
+        return "no times"
+    rate = "" if a.rate_m_h is None else f", {a.rate_m_h:.0f} m/h"
+    return f"{hm(a.moving_s)}{rate}"
+
+
+def climbs(v: ClimbsView, out: TextIO) -> None:
+    """Each uphill climb of a track and every walk up the same climb."""
+    print(record_line(v.record), file=out)
+    p = v.params
+    if not v.climbs:
+        print("  No uphill climb section.", file=out)
+    series = "recorded" if v.dem is None else f"DEM {v.dem.dataset_id}"
+    low, high = CLIMB_CHANCE
+    for w in v.climbs:
+        c = w.climb
+        others = len(w.attempts) - 1
+        print(
+            f"  Climb at {c.start_distance_m / 1000:.1f}-"
+            f"{c.end_distance_m / 1000:.1f} km, +{c.elevation_change_m:.0f} m, "
+            f"{c.mean_gradient_percent:.0f} % (elevation: {series}): "
+            f"walked up on {others} other "
+            f"{'occasion' if others == 1 else 'occasions'}",
+            file=out,
+        )
+        first = w.attempts[0]
+        for a in w.attempts:
+            r = v.records[a.track_id]
+            date = (
+                "undated"
+                if r.started_at_utc is None
+                else f"{r.started_at_utc:%Y-%m-%d}"
+            )
+            role = "this track" if a is first else f"{a.score:.0%} shared"
+            factor = "" if a.speed_factor is None else f", x{a.speed_factor:.2f}"
+            elapsed = "" if a.elapsed_s is None else f", elapsed {hm(a.elapsed_s)}"
+            effort = "" if r.effort is None else f", effort {r.effort}"
+            vs = ""
+            if a is not first and a.moving_s is not None and first.moving_s:
+                minutes = round(a.moving_s / 60) - round(first.moving_s / 60)
+                vs = (
+                    "; same time"
+                    if minutes == 0
+                    else f"; {abs(minutes)} min {'slower' if minutes > 0 else 'faster'}"
+                )
+                if not low <= a.moving_s / first.moving_s <= high:
+                    vs += " (beyond chance)"
+            print(
+                f"    #{a.track_id} {r.name or '(no name)'} ({date}; {role}): "
+                f"{_climb_times(a)}{elapsed}{factor}{effort}{vs}",
+                file=out,
+            )
+    print(
+        f"  The same climb: an uphill climb section within {p.max_distance_m:g} m "
+        f"for at least {p.min_share:.0%} of both (checked "
+        f"{v.activities_compared} other activities). Moving time leaves out "
+        "stops; x = DIN 33466 standard time / moving time. Between walks by the "
+        f"same hiker, {low:.2f} to {high:.2f} times is day-to-day pace.",
+        file=out,
+    )
+    for lo in v.left_out:
+        print(f"  left out: #{lo.track_id} {lo.name or ''}: {lo.reason}", file=out)

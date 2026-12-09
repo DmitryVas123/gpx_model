@@ -233,3 +233,18 @@ def test_followers_are_the_lines_that_follow_the_reference_both_ways() -> None:
     found = followers(1, tracks, RouteGroupParams())
     assert [i for i, _ in found] == [2]
     assert found[0][1] == pytest.approx(1.0)
+
+
+def test_where_each_walk_began_and_ended_on_the_line() -> None:
+    """Phase 16.1: along the reference, the first and last matched bins."""
+    late = walk(line(4000, 9000))  # joined the line at km 4
+    back = walk(line(9000, 0))
+    c = compare_line(rec(1, walk(line())), [rec(2, late), rec(3, back)], THREE)
+    assert c is not None
+    ref, w_late, w_back = c.walks
+    assert ref.start_distance_m == pytest.approx(25, abs=30)
+    assert ref.end_distance_m == pytest.approx(9000, abs=30)
+    assert w_late.start_distance_m == pytest.approx(4000, abs=60)
+    assert w_late.end_distance_m == pytest.approx(9000, abs=60)
+    assert w_back.start_distance_m == pytest.approx(9000, abs=60)
+    assert w_back.end_distance_m == pytest.approx(0, abs=60)

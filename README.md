@@ -1,21 +1,22 @@
 # ALPHA --- Mountain Decision Intelligence
 
-ALPHA analyses GPX planned routes and recorded hikes on your own
-computer. It shows:
+ALPHA analyses planned routes (GPX) and recorded hikes (GPX, or FIT
+from a watch) on your own computer. It shows:
 
 -   distance, ascent, gradient, the climbs, and the steep sections of a
     route;
 -   how long a route may take and where the time goes, from assumptions
     you can see: published standard speeds or speeds fitted from your
     own activities;
--   how a hike went compared with its plan and with your other hikes;
+-   how a hike went compared with its plan, with your other walks of
+    the same line, and on the same climb;
 -   your progress over time, with your own notes on effort, conditions,
     and equipment.
 
 It explains its results in plain language, optionally reworded by a
 local language model.
 
-**Status:** release `0.2.0`; Phases 0–15 are done (13 to 15 not yet
+**Status:** release `0.2.0`; Phases 0–16 are done (13 to 16 not yet
 released):
 -   analysis, storage, comparison, duration scenarios, API and page;
 -   terrain models, personal speeds, and explanations;
@@ -26,7 +27,12 @@ released):
 -   folder and export-archive import, duplicate warnings, plan
     suggestions, editing many at once, a data check, backups (Phase 13);
 -   planning a hike: a timeline, plan against activity, routes side by
-    side, a printable sheet, and a GPX with estimated times (Phase 14).
+    side, a printable sheet, and a GPX with estimated times (Phase 14);
+-   repeats and pacing: walks of the same line, pace by gradient and
+    along the way; round trips, start and clock times, daylight, the
+    plan against an activity point by point (Phase 15);
+-   every walk up the same climb, FIT files from watches, and a page
+    that works on a phone (Phase 16).
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md), [Project_Backlog.md](Project_Backlog.md),
 and [CHANGELOG.md](CHANGELOG.md).
@@ -104,15 +110,17 @@ personal speed models against hikers who do not follow DIN 33466
 ### Import and look at tracks
 
 ``` bash
-alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings
+alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings (GPX or FIT)
 alpha analyse FILE.gpx        # analysis without storing; --json for the full report
 alpha import a.gpx b.gpx      # store; importing the same bytes again does nothing
-alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
+alpha import watch.fit        # a FIT activity file from a watch (position, elevation, time only)
+alpha import ~/exports/       # a folder: every *.gpx and *.fit inside, with one summary
 alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track, with time and m/h per climb
 alpha pacing 3 [--parts 4]    # where the time went: pace by gradient, first part against the last
 alpha same-line 3 [--stretches 5]  # the walks of this activity's line, stretch by stretch
+alpha climbs 3                # each climb and every walk up it, on any activity
 alpha delete 2                # shows what would be deleted; add --yes to delete
 ```
 
@@ -369,13 +377,16 @@ alpha serve --llm-model llama3.1:8b  # model behind "Reword with local model"
 ```
 
 The page can:
--   import files (button or drag and drop; a ZIP gets the command to use),
+-   import GPX and FIT files (button or drag and drop; a ZIP gets the
+    command to use),
     with a summary naming new tracks and likely duplicates;
 -   list, edit, and delete tracks; note effort, conditions, and
     equipment, one by one or for many at once; suggest the plan an
     activity followed;
 -   draw the elevation and gradient profile, the climbs with their time,
     and the track on a map (the two follow each other's pointer);
+-   list every walk up each climb, on any activity, with its time and
+    m/h;
 -   compare two tracks, and a plan with the activity that followed it;
 -   estimate durations with standard or personal speeds, with a timeline;
 -   put two to four routes side by side, print a plan sheet, and download
@@ -386,7 +397,8 @@ The page can:
 -   show your progress, your personal speeds with "what would help", and
     a data check.
 
-The page is in English or German (switch in the header, or `?lang=de` in
+On a phone, a track's details come first and the list opens from
+"Track list". The page is in English or German (switch in the header, or `?lang=de` in
 the address). ALPHA's own explanations are written in English; "Reword
 with local model" gives them in German, checked against the same
 numbers.

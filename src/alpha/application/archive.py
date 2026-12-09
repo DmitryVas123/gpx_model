@@ -4,8 +4,9 @@ Garmin send on "download your data".
 The archive is untrusted input. It is read in place (nothing is extracted to
 disk), names are only used as labels, every member is size-checked before
 and while it is read, and nested ZIPs (Garmin packs its files that way) are
-opened one level deep. GPX files are imported, also gzipped (Strava's
-``.gpx.gz``); FIT and TCX files are counted and reported, not read.
+opened one level deep. GPX and FIT files are imported, also gzipped
+(Strava's ``.gpx.gz`` and ``.fit.gz``); TCX files are counted and reported,
+not read.
 """
 
 import gzip
@@ -49,13 +50,14 @@ class ArchiveOutcome:
 
 
 def _kind(name: str) -> str | None:
-    """'gpx', 'gpx.gz', 'zip', or another track format; None for the rest."""
+    """'gpx', 'gpx.gz', 'fit', 'fit.gz', 'zip', or another track format; None
+    for the rest."""
     lower = name.lower()
     for suffix, kind in (
         (".gpx.gz", "gpx.gz"),
         (".gpx", "gpx"),
         (".zip", "zip"),
-        (".fit.gz", "fit"),
+        (".fit.gz", "fit.gz"),
         (".fit", "fit"),
         (".tcx.gz", "tcx"),
         (".tcx", "tcx"),
@@ -78,7 +80,8 @@ def _read_limited(stream: _Readable, limit: int) -> bytes:
 def _members(
     archive: zipfile.ZipFile, depth: int
 ) -> Iterator[tuple[str, str, bytes | None, str | None]]:
-    """(label, kind, GPX bytes or None, error or None) for every track file."""
+    """(label, kind, GPX or FIT bytes or None, error or None) for every track
+    file."""
     for info in archive.infolist():
         if info.is_dir():
             continue
@@ -102,15 +105,15 @@ def _members(
             except (zipfile.BadZipFile, OSError) as exc:
                 yield label, kind, None, f"not a readable archive ({exc})"
             continue
-        if kind not in ("gpx", "gpx.gz"):
+        if kind not in ("gpx", "gpx.gz", "fit", "fit.gz"):
             yield label, kind, None, None
             continue
-        if info.file_size > DEFAULT_MAX_BYTES and kind == "gpx":
-            yield label, kind, None, "larger than the GPX limit"
+        if info.file_size > DEFAULT_MAX_BYTES and kind in ("gpx", "fit"):
+            yield label, kind, None, "larger than the file limit"
             continue
         try:
             with archive.open(info) as raw:
-                if kind == "gpx.gz":
+                if kind.endswith(".gz"):
                     with gzip.GzipFile(fileobj=raw) as unzipped:
                         data = _read_limited(unzipped, DEFAULT_MAX_BYTES)
                 else:
@@ -122,7 +125,7 @@ def _members(
 
 
 def import_archive(ws: Workspace, path: Path) -> ArchiveOutcome:
-    """Import every GPX file of the archive; report what was skipped."""
+    """Import every GPX and FIT file of the archive; report what was skipped."""
     outcome = ArchiveOutcome()
     try:
         archive = zipfile.ZipFile(path)
@@ -137,7 +140,7 @@ def import_archive(ws: Workspace, path: Path) -> ArchiveOutcome:
             elif data is None:
                 outcome.unsupported[kind] += 1
             else:
-                name = label[:-3] if kind == "gpx.gz" else label
+                name = label[:-3] if kind.endswith(".gz") else label
                 try:
                     outcome.imported.append((name, import_file(ws, name, data)))
                 except GpxReadError as exc:
