@@ -64,7 +64,7 @@ export function renderTrackList(aside, selectedId, tab, onChanged) {
     bar.update();
     if (!shown.length) {
       list.append(el("li", { class: "list-foot" },
-        state.tracks.length ? t("No track matches.") : t("No tracks yet. Import GPX files with the button at the top.")));
+        state.tracks.length ? t("No track matches.") : t("No tracks yet. Import GPX or FIT files with the button at the top.")));
     }
     const guessed = state.tracks.some((i) => i.record.kind.inferred_by === "heuristic");
     foot.replaceChildren(t("{shown} of {all} tracks", { shown: shown.length, all: state.tracks.length })

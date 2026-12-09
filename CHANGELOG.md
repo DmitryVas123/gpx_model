@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **UX review (16.5):** the import button says "Import…" and the
+    welcome text names FIT; the climb table's columns say "Elapsed" and
+    "m/h (elapsed)" (stops included, unlike the walks' moving time); a
+    walk beyond chance says so in words; numbers in sideways-scrolling
+    tables no longer wrap on a phone.
 -   **FIT import (16.4):** FIT activity files from watches are imported
     like GPX (`alpha import`, folders, Strava and Garmin archives, the
     page): position, elevation, and time only; timer pauses split the

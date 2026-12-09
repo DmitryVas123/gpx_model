@@ -306,5 +306,6 @@ button.danger { color: var(--warn); border-color: var(--warn); }
 .walks table { width: auto; min-width: 100%; }
 .walks th:first-child, .walks td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
 .walks th, .walks td.num { white-space: nowrap; }
+.scroll td.num { white-space: nowrap; }
 .walks td:first-child { min-width: 9.5em; }
 .nowrap { white-space: nowrap; }

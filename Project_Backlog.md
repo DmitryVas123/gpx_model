@@ -36,13 +36,13 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **15.11 Elevation along the way for clothing and water planning**: The highest point, the time spent above, say, 2,000 m, and long stretches without much descent. This only uses existing data.
 - [x] **15.12 UX-Session**: Test for planning section of site. Check for overloading of GUI. Then confirmation of end of phase 15 after fixes.
 
-### Phase 16 --- Page fixes, climb performance, FIT import (planned)
+### Phase 16 --- Page fixes, climb performance, FIT import (done)
 
 - [x] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
 - [x] **16.2 The same climb, by shape** (any activity, ADR-040)
 - [x] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
 - [x] **16.4 FIT import** (synthetic fixtures first, ADR-041)
-- [ ] **16.5 UX review** of the changed views, then close the phase
+- [x] **16.5 UX review** of the changed views, then close the phase
 
 ## High Priority
 

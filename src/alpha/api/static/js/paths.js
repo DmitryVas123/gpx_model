@@ -73,9 +73,9 @@ export function climbTable(climbs, paths, others = null) {
   const top = (rows, total) => rows.slice(0, 2).map(([label, m]) => `${label} ${pct(m, total)}`).join(", ");
   const headers = [[t("Direction")], [t("From km"), true], [t("Length"), true], [t("Change"), true],
     [t("Mean"), true], [t("Steepest 50 m"), true]];
-  // Recorded activities: time on each climb (stops included) and its rate.
+  // Recorded activities: elapsed time on each climb (stops included) and its rate.
   const timed = climbs.some((c) => c.elapsed_s != null);
-  if (timed) headers.push([t("Time"), true], [t("m/h"), true]);
+  if (timed) headers.push([t("Elapsed"), true], [t("m/h (elapsed)"), true]);
   if (others) headers.push([t("Other walks"), true]);
   if (paths) headers.push([t("Path type (as mapped)")], [t("Surface (as mapped)")]);
   const rows = climbs.map((c) => {

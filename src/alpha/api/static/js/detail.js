@@ -39,7 +39,7 @@ export async function renderDetail(panel, id, tab, refresh) {
   if (id == null) {
     panel.replaceChildren(el("div", { class: "empty" },
       el("p", {}, state.tracks.length ? t("Select a track in the list.") : t("No tracks yet."))
-      , el("p", {}, t("Import GPX files with the button at the top, or drop them anywhere on this page."))));
+      , el("p", {}, t("Import GPX or FIT files with the button at the top, or drop them anywhere on this page."))));
     return;
   }
   const item = trackItem(id);

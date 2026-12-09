@@ -35,7 +35,7 @@ function versus(a, first) {
   const minutes = Math.round(a.moving_time_s / 60) - Math.round(first.moving_time_s / 60);
   const text = minutes === 0 ? t("same time")
     : t(minutes > 0 ? "{n} min slower" : "{n} min faster", { n: Math.abs(minutes) });
-  return a.beyond_chance ? el("strong", {}, text) : text;
+  return a.beyond_chance ? el("strong", {}, t("{text} (beyond chance)", { text })) : text;
 }
 
 function attemptsTable(climb, plan) {

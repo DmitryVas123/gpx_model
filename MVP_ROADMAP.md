@@ -28,8 +28,9 @@
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
+| 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
-Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
+Release `0.2.0` (CHANGELOG.md); Phases 13 to 16 are unreleased.
 Versions: algorithm `0.3.0`, report format `39`, database schema `7`.
 The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
@@ -62,7 +63,8 @@ Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 laptops: part 1 (repeats and pacing, 15.1–15.4) is merged (PR #12); part
 2 (round trips and planning, 15.5–15.12) is merged into it on the branch
 `ph-15`, renumbered (ADR-035 to ADR-039, report format 36). Phase 16
-(page fixes from the reviews, climb performance, FIT import) is planned.
+(page fixes from the reviews, climb performance, FIT import) is done on
+the branch `ph-16`.
 
 ## Open items
 
@@ -911,7 +913,7 @@ only, never advice; ALPHA does not choose a way (PROJECT_VISION.md).
     German for every new text; a new ADR for the return setting
     (ADR-035).
 
-### Phase 16 --- Page fixes, climb performance, FIT import (planned)
+### Phase 16 --- Page fixes, climb performance, FIT import (done, 2026-12-09)
 
 **Why:** both Phase 15 reviews left page items open; the same climb on
 different hikes is the most asked-for comparison not yet possible; and
@@ -1019,6 +1021,20 @@ list becomes a drawer.
     synthetic hike as GPX and as FIT gives the same analysis.
 -   **16.5 UX review (plan):** the changed views on a phone and in German
     (list drawer, climbs, FIT import), fixes, then the phase is closed.
+-   **16.5 done (2026-12-09):** a review in headless Edge (desktop and
+    390 px phone, English and German) on generated hikes with a climb
+    walked three times and a FIT twin of one hike uploaded through the
+    page. Fixed: the import button and the welcome text named GPX only
+    (now "Import…", recorded hikes as GPX or FIT); the climb table's
+    time and m/h include stops but were headed "Time" and "m/h", next
+    to the walks' m/h per moving hour (now "Elapsed" and "m/h
+    (elapsed)"); a walk beyond chance was marked by bold type only (now
+    "(beyond chance)" in words); numbers wrapped in the phone's climb
+    table. Seen working: the list drawer, the climb walks on Map &
+    profile and Progress, the FIT twin with the same times as its GPX
+    original, every text in German. Left: a FIT activity's kind is
+    still guessed ("activity?") and it has no name, as FIT files carry
+    none; on a phone the climb table scrolls sideways.
 -   **Not planned:** sensor data from FIT files; FIT course files as
     planned routes (later, if asked); naming climbs by hand; ranking
     climbs or hikes.
