@@ -17,6 +17,7 @@ from alpha.application.tracks import (
     InvalidEditError,
     TrackNotFoundError,
 )
+from alpha.application.trips import TripDayNotFoundError, TripNotFoundError
 from alpha.application.weather import WeatherNotPossibleError
 from alpha.dem import DemDownloadError, DemUnavailableError
 from alpha.domain.scenarios import ScenarioInputError
@@ -76,6 +77,8 @@ def error_response(
 # Exception type -> (status, code). Messages come from the exception.
 _MAPPED: tuple[tuple[type[Exception], int, str], ...] = (
     (TrackNotFoundError, 404, "TRACK_NOT_FOUND"),
+    (TripNotFoundError, 404, "TRIP_NOT_FOUND"),
+    (TripDayNotFoundError, 404, "TRIP_DAY_NOT_FOUND"),
     (ProfileError, 404, "PROFILE_NOT_FOUND"),
     (InvalidEditError, 409, "INVALID_EDIT"),
     (DemProfileMissingError, 409, "DEM_PROFILE_MISSING"),

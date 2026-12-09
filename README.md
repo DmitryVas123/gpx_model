@@ -234,6 +234,22 @@ alpha edit 8 --return none    # one way again
 
 On the page: "Way back" in a planned route's header.
 
+A hike of several days is a **trip**: one planned route per day (one GPX
+file each) and, afterwards, the activity of each day. ALPHA estimates
+every day with the same speeds and on its own (tiredness from earlier
+days is not in it), adds up the days, gives each day its date and
+daylight, and shows each day's plan beside what you walked.
+
+``` bash
+alpha trip create "Hut tour" --first-date 2027-07-10
+alpha trip add 1 --plan 15 --start 08:00     # day 1
+alpha trip add 1 --plan 16 --start 07:30     # day 2
+alpha trip add 1 --plan 17 --at 2            # insert as day 2
+alpha trip day 1 1 --activity 3              # after the hike: what you walked on day 1
+alpha trip show 1                            # every day and the totals (--personal: your speeds)
+alpha trip move 1 3 --to 1                   # reorder; 'remove', 'edit', 'delete --yes', 'list'
+```
+
 The exported GPX has the planned route and a waypoint at each timeline
 point, named with the estimated moving time, for a watch or a phone app.
 It contains the route's coordinates, like the original file. On the

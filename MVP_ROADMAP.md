@@ -31,7 +31,7 @@
 | 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
 Release `0.3.0` (CHANGELOG.md) has Phases 0 to 16.
-Versions: algorithm `0.3.0`, report format `40`, database schema `7`.
+Versions: algorithm `0.3.0`, report format `41`, database schema `8`.
 The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -1083,6 +1083,16 @@ no coordinates.
     algorithm and format versions. No coordinates, start or end places,
     or GPX text (a test checks every exported field); the original files
     stay in `alpha backup`. Local file only, nothing sent.
+-   **17.3 done (2026-12-09):** tables `trips` and `trip_days` (schema 8,
+    upgraded after a backup); `alpha trip list|create|show|edit|delete|
+    add|day|move|remove` and the `/trips` endpoints. Each day's plan is
+    estimated exactly as alone (tested), with the DIN standard or the
+    fitted speeds for all days (no fallback); dates from the first date,
+    daylight at each plan's start and the light at each scenario's end;
+    recorded values and the difference to the estimate per day; totals
+    with the number of days they cover; a missing DEM series named per
+    day. A deleted track empties its slot and keeps the day. Report format
+    41 (DATA_MODEL §7.20, ADR-042).
 -   **17.3 Trips (plan, ADR-042):** a trip has a name and ordered days;
     each day has a planned route, an activity, or both (the activity's
     followed plan when linked). New tables (schema 8, with a backup

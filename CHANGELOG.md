@@ -6,6 +6,13 @@ with each release.
 
 ## Unreleased
 
+-   **Trips (17.3, ADR-042):** a hike of several days as an ordered list
+    of days, each with a planned route, an activity, or both: `alpha trip
+    create/add/show/…` and `/trips`. Every day is estimated on its own
+    with the same speeds; dates, start and end times, and daylight per
+    day; totals; each day's plan beside its activity. Database schema `8`
+    (new tables `trips` and `trip_days`, upgraded automatically after a
+    backup); report format `41`.
 -   **Data export (17.2):** `alpha export-data --out DIR` (or `.zip`) and
     "Download all values" on Progress: one CSV row per track with your
     notes and its values, each track's JSON report, and a manifest with

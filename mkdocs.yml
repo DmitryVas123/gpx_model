@@ -106,4 +106,5 @@ nav:
       - adr/039-elevation-along-the-way.md
       - adr/040-the-same-climb-by-shape.md
       - adr/041-fit-activity-files.md
+      - adr/042-trips-of-several-days.md
   - For AI assistants: ai-assistants.md

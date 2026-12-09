@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `40`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `41`, schema `8`.
 
 ## 1. Modelling principles
 
@@ -636,6 +636,8 @@ Format history:
     activity file, ADR-041).
 -   40 (Phase 17.2): the data export (`alpha export-data`, `GET
     /export.zip`; §7.19).
+-   41 (Phase 17.3): the trip reports (`alpha trip list|show --json`, `GET
+    /trips`, `GET /trips/{id}`; §7.20, ADR-042).
 
 The report itself contains:
 
@@ -1598,6 +1600,38 @@ def compare_line(reference, others, params) -> LineComparison | None
 -   Never coordinates, places, or GPX text (tested on every exported
     file); the original files are kept by `alpha backup` (§10).
 
+### 7.20 Trips (Phase 17.3, ADR-042)
+
+-   A trip: a name, an optional first date, and days in order. A day has
+    a planned route (kind `planned`), an activity (kind `activity`), or
+    both, and an optional start time.
+-   `alpha trip show ID [--personal] [--json]` and `GET
+    /trips/{id}?assumptions=standard|personal`: every day's plan estimated
+    alone (as `alpha scenarios` for that plan) with the same assumptions;
+    personal speeds without a fit are an error, never the standard.
+-   Per day (`days[]`): `position`, `date` (first date + position − 1, or
+    null), `start_time`/`start_s`, `plan` and `activity` (`track_id`,
+    `name`), `estimate` (estimated: `distance_m`, `ascent_m`, `descent_m`,
+    `moving_s` and `duration_s` by scenario label, `end_clock_s` and
+    `end_light` with a start time, `elevation_series`, `extrapolation`
+    with personal speeds, `uncertainty_notes`), `estimate_problem`,
+    `daylight` (§7.2, at the plan's start on the day's date),
+    `recorded` (observed values of the activity), `recorded_problem`,
+    `follows_plan`, `recorded_minus_estimate_s` (recorded moving time
+    minus the baseline estimate).
+-   `totals`: `days`; `estimated` (`days`, `distance_m`, `ascent_m`,
+    `descent_m` as `{value, days}`, `moving_s` and `duration_s` by
+    label); `recorded` (`days`, the same values as `{value, days}`). A
+    total adds the days that have the value and says how many.
+-   Top level: `format_version`, `trip` (`id`, `name`, `first_date`,
+    `days`, `created_at_utc`), `elevation`, `assumptions`, `personal`
+    (without `extrapolation`, which is per day), `notes`.
+-   `alpha trip list --json` and `GET /trips`: `trips[]` with the same
+    `trip` fields and `day_tracks[]` (`position`, `planned_track_id`,
+    `activity_track_id`).
+-   Each day on its own: no tiredness or recovery across days. Never
+    coordinates.
+
 ## 8. Data quality
 
 ### 8.1 Read errors (`alpha.gpx.reader.GpxReadError`)
@@ -1695,11 +1729,13 @@ source_files 1 ── * tracks 1 ── * track_points
                     tracks 1 ── 0..1 track_weather    (archive lookup, ADR-029)
                     tracks (planned) 1 ── 0..1 plan_returns ── 0..1 tracks (planned)
                     tracks (activity) * ── 0..1 tracks (planned)   via planned_track_id
+                    trips 1 ── * trip_days ── 0..1 tracks (planned), 0..1 tracks (activity)
 ```
 
 Schema history: 1 (Phase 3); 2 added `dem_profiles`; 3 added
 `terrain_slopes`; 4 added `track_annotations`; 5 added `track_tags`; 6
-added `track_weather`; 7 added `plan_returns`. Each upgrade only adds
+added `track_weather`; 7 added `plan_returns`; 8 added `trips` and
+`trip_days`. Each upgrade only adds
 tables and runs automatically on first use (ADR-002), after a copy of the
 database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
 
@@ -1808,6 +1844,15 @@ user edits the track's kind or elevation source.
     `return_track_id` (nullable, cascade: deleting the second plan removes
     the way back), `updated_at_utc`.
 -   Set only by `alpha edit --return` or `PATCH /tracks/{id}`.
+
+### `trips`, `trip_days` (schema 8; ADR-042)
+
+-   `trips`: `id`, `name`, `first_date` (nullable), `created_at_utc`.
+-   `trip_days`: `id`, `trip_id` (cascade), `position` (1, 2, …; unique
+    per trip), `planned_track_id` and `activity_track_id` (nullable, `SET
+    NULL` when the track is deleted: the day stays), `start_s` (seconds
+    after local midnight, nullable).
+-   Written only by `alpha trip …` and the `/trips` endpoints.
 
 DEM tiles themselves are cached as files in `<data dir>/dem/<dataset>/`
 with a JSON sidecar (bounds, retrieval time). Local tiles (`BY_DGM1`) are
