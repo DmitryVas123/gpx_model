@@ -1,4 +1,4 @@
-# ADR-036: Elevation along the way: height bands and climbing stretches
+# ADR-039: Elevation along the way: height bands and climbing stretches
 
 **Status:** Accepted
 **Date:** 2026-12-06
@@ -9,7 +9,7 @@
 
 ## Context
 
-Phase 15.7 helps plan clothing and water: how long the hike stays high,
+Phase 15.11 helps plan clothing and water: how long the hike stays high,
 and where it climbs for a long time without a break downhill. Everything
 needed is in the analysis already (the 50 m profile bins) and in the
 scenario method (the timeline's moving time up to each point, 14.1).
@@ -17,7 +17,7 @@ scenario method (the timeline's moving time up to each point, 14.1).
 Options considered for the heights:
 
 -   **Time above one threshold the user types** ("above 2,000 m"): one
-    more input on a page that already has several (15.8 checks for
+    more input on a page that already has several (15.12 checks for
     crowding).
 -   **Bands relative to the route** (lowest third, middle, top): the edges
     would be odd numbers that change from route to route.
@@ -58,6 +58,6 @@ Options considered for the heights:
 -   The tunables live in `HeightParams`, recorded in the report's
     `params`; they do not change analyses, so `ALGORITHM_VERSION` is
     unchanged.
--   With a way back (ADR-032) the bands cover the whole hike.
+-   With a way back (ADR-035) the bands cover the whole hike.
 -   The note says what this is not: nothing about weather, snow, or
     conditions at that height.

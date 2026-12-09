@@ -86,7 +86,7 @@ def export_plan(
     timeline, and ``BaselineNotFittedError`` for personal speeds that are
     not fitted (never a silent fallback to DIN).
 
-    With ``start_s`` (Phase 15.4) the names carry the estimated clock time
+    With ``start_s`` (Phase 15.8) the names carry the estimated clock time
     ("Top of climb 1, about 12:55"), with ``break_s`` of breaks spread along
     the route in proportion to the moving time."""
     p = params or AnalysisParams()

@@ -129,7 +129,7 @@ def personal_baseline(
     )
 
 
-# Winter conditions (Phase 15.3): what slows a winter hike is mainly snow or
+# Winter conditions (Phase 15.7): what slows a winter hike is mainly snow or
 # ice underfoot, and the user notes one or the other. They enter the fit as
 # one note, so a few hikes with either count together (ADR-030 gates).
 WINTER_CONDITIONS = frozenset({Condition.SNOW, Condition.ICE})

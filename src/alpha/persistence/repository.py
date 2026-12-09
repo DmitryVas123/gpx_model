@@ -123,7 +123,7 @@ class TrackRecord:
     # Meteorological season of the start (Phase 12): from the start time and
     # the hemisphere of the first point, which is not kept on the record.
     season: Season | None = None
-    # How a planned route comes back to its start (Phase 15, ADR-032).
+    # How a planned route comes back to its start (Phase 15, ADR-035).
     return_way: ReturnWay | None = None
     return_track_id: int | None = None  # with ReturnWay.PLAN
 

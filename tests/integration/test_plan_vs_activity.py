@@ -83,7 +83,7 @@ def test_report_cli_and_api(tmp_path: Path) -> None:
 
 
 def test_times_at_the_plans_points(tmp_path: Path) -> None:
-    """Phase 15.6: the straight 2 km climb has a start and an end point; the
+    """Phase 15.10: the straight 2 km climb has a start and an end point; the
     walk passes both, at 1 m/s, so 2000 s from start to end."""
     p, a, _ = build(tmp_path)
     ws = Workspace(tmp_path)

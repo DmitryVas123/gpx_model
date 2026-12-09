@@ -292,5 +292,13 @@ button.danger { color: var(--warn); border-color: var(--warn); }
   th, td { padding: 2px 6px; }
 }
 
-/* Daylight tag beside a clock time (Phase 15.5). */
+/* Daylight tag beside a clock time (Phase 15.9). */
 .tag.light { margin-left: 6px; }
+
+/* walks of the same line (Phase 15.3): names stay in view while the table
+   scrolls sideways; short cells do not wrap */
+.walks table { width: auto; min-width: 100%; }
+.walks th:first-child, .walks td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); }
+.walks th, .walks td.num { white-space: nowrap; }
+.walks td:first-child { min-width: 9.5em; }
+.nowrap { white-space: nowrap; }

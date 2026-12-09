@@ -37,10 +37,11 @@ def time_metrics(
     normally the jitter-filtered distance; it is only used to report
     ``distance_while_stopped_m``.
     """
-    steps = _steps(track, gap_threshold_s, window_s, min_speed_m_s)
+    steps = step_states(track, gap_threshold_s, window_s, min_speed_m_s)
     if steps is None:
         return None
-    dt, gap, moving = steps
+    moving, gap = steps
+    dt = np.diff(track.time_utc_s)
     stopped = ~gap & ~moving
 
     return TimeMetrics(
@@ -51,6 +52,22 @@ def time_metrics(
         stop_count=_count_runs(stopped, dt, stop_min_duration_s),
         distance_while_stopped_m=float(step_distance_m[stopped].sum()),
     )
+
+
+def step_states(
+    track: Track, gap_threshold_s: float, window_s: float, min_speed_m_s: float
+) -> tuple[BoolArray, BoolArray] | None:
+    """Per step (length n-1): (moving, recording gap). A step that is neither
+    is stopped. ``None`` under the same conditions as ``time_metrics``."""
+    if not track.has_timestamps or track.point_count < 2:
+        return None
+    dt = np.diff(track.time_utc_s)
+    if np.any(dt < 0):
+        return None
+    gap = ~within_segment(track) | (dt > gap_threshold_s)
+    speed = windowed_speed_m_s(track, gap, window_s)
+    moving = ~gap & (speed[:-1] > min_speed_m_s)
+    return moving, gap
 
 
 def windowed_speed_m_s(track: Track, gap: BoolArray, window_s: float) -> FloatArray:
@@ -106,24 +123,10 @@ def cumulative_moving_s(
 ) -> FloatArray | None:
     """Moving time from the first point to each point (length n), by the same
     rule as ``time_metrics`` (its last value equals ``moving_time_s``).
-    ``None`` when time is unknown, as there (Phase 15.6)."""
-    steps = _steps(track, gap_threshold_s, window_s, min_speed_m_s)
+    ``None`` when time is unknown, as there (Phase 15.10)."""
+    steps = step_states(track, gap_threshold_s, window_s, min_speed_m_s)
     if steps is None:
         return None
-    dt, _, moving = steps
-    return np.concatenate([[0.0], np.cumsum(np.where(moving, dt, 0.0))])
-
-
-def _steps(
-    track: Track, gap_threshold_s: float, window_s: float, min_speed_m_s: float
-) -> tuple[FloatArray, BoolArray, BoolArray] | None:
-    """Per step (length n-1): duration, recording gap, moving. ``None`` unless
-    every point has a timestamp and time never runs backwards."""
-    if not track.has_timestamps or track.point_count < 2:
-        return None
+    moving, _ = steps
     dt = np.diff(track.time_utc_s)
-    if np.any(dt < 0):
-        return None
-    gap = ~within_segment(track) | (dt > gap_threshold_s)
-    speed = windowed_speed_m_s(track, gap, window_s)
-    return dt, gap, ~gap & (speed[:-1] > min_speed_m_s)
+    return np.concatenate([[0.0], np.cumsum(np.where(moving, dt, 0.0))])

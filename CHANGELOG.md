@@ -6,44 +6,101 @@ with each release.
 
 ## Unreleased
 
--   **Planning views reviewed (15.8):** start time, date, breaks, and the
+-   **Planning views reviewed (15.12):** start time, date, breaks, and the
     choice of speeds re-estimate at once on the Scenarios tab; the form
     is in two rows and hides the speed fields with personal speeds;
     fitted rates are rounded; a plan's overview shows one "Times" tile
     linking to the estimates; time cells and Compare's per-point table
     fit a phone; the sheet's GPX links share one row.
--   **Elevation along the way (15.7):** the Scenarios tab ("Elevation
+-   **Elevation along the way (15.11):** the Scenarios tab ("Elevation
     along the way", folded), the printable sheet, and `alpha scenarios`
     show the distance and estimated moving time in each 500 m height
     band, and the longest climbs without a descent of more than 50 m
-    (report format `35`, ADR-036).
--   **Plan against activity per point (15.6):** comparing a plan with an
+    (report format `36`, ADR-039).
+-   **Plan against activity per point (15.10):** comparing a plan with an
     activity (`alpha compare`, Compare on the page) now shows, at each
     point of the plan's timeline (tops, bottoms, turnaround, end), the
     estimated moving time beside the recorded moving and elapsed time to
-    where the activity passed it, or "not passed" (report format `34`,
-    ADR-035).
--   **Daylight (15.5):** with a start time or a date (`alpha scenarios ID
+    where the activity passed it, or "not passed" (report format `36`,
+    ADR-038).
+-   **Daylight (15.9):** with a start time or a date (`alpha scenarios ID
     --start 10:00 --date 2026-12-20`, "Date" on the Scenarios tab and the
     sheet), civil dawn, sunrise, sunset, and civil dusk at the route's
     start, computed offline in this computer's time zone; timeline points
-    after sunset are tagged (report format `33`, ADR-034).
--   **Start time (15.4):** a start time (`alpha scenarios ID --start
+    after sunset are tagged (report format `36`, ADR-037).
+-   **Start time (15.8):** a start time (`alpha scenarios ID --start
     10:00`, "Start time" on the Scenarios tab and the printable sheet)
     adds estimated clock times to the timeline and the estimated end;
     breaks are spread in proportion to the moving time. `alpha export-plan
     --start 10:00 [--break-min 45]` names the waypoints with clock times
-    (report format `32`, ADR-033).
--   **Snow or ice (15.3):** in the context factors, snow and ice count as
+    (report format `36`, ADR-036).
+-   **Snow or ice (15.7):** in the context factors, snow and ice count as
     one note, "snow or ice"; still descriptive and gated (ADR-030).
--   **Way back of a plan (15.1, 15.2):** a one-way planned route can come
+-   **Way back of a plan (15.5, 15.6):** a one-way planned route can come
     back the same way (`alpha edit ID --return same`) or by another
     planned route (`--return ID`), chosen by you; "Way back" on the page.
     Values, timeline ("turnaround", "back at the start"), estimates,
     Compare, the sheet, the map, and the GPX export cover the whole hike;
     each leg's own values are shown too. A gap between two plans is not
     counted. Database schema `7` (new table `plan_returns`, upgraded
-    automatically after a backup), report format `31` (ADR-032).
+    automatically after a backup), report format `36` (ADR-035).
+-   **Phase 15 UX review:** two independent reviewer agents worked
+    through the Phase 15 features on demo data (English at 1400 px,
+    German at 900 px in dark mode). Changes from their findings:
+    -   **Walk comparison:** a speed factor for every walk; the difference
+        to this activity in words ("4 min slower") and computed from the
+        times as shown; bold when outside the range chance alone gives.
+        "0:00 h" instead of "–" for no time outside. The name column stays
+        in view while the table scrolls sideways, and stretch headers take
+        two short lines. An empty result shows only its message. The
+        comparison stays open for a track and has an address
+        (`#/track/ID/overview/walks`).
+    -   **Pacing:** a line saying whether last against first is within the
+        range chance alone gives; readable chart labels and a "×1
+        standard" line.
+    -   **Plans:** each suggested activity shows its direction. One linked
+        to another plan offers "Move link here from #N" and asks first. A
+        confirmation follows each link, and the activities linked to the
+        plan are listed.
+    -   **Progress:** "Linked to the same plan", named by the plan; same-line
+        groups named after their first walk, with "Compare these walks".
+    -   Notes without internal references, "×" for factors, and German
+        wording ("Teil", "Pausenzeit", "Gehzeit").
+    -   Report format `35`.
+-   **Activities that follow a plan (15.4):** a planned route's page lists
+    the stored activities that seem to have followed it, with "Link" for
+    each. The command is `alpha suggest-activities PLAN [--json]`, and the
+    API is `GET /tracks/{id}/activity-suggestions` (report format `34`).
+    It is the reverse of the 13.3 suggestion, with the same 60 % both ways.
+    Nothing is linked automatically.
+-   **Walks of the same line (15.3):** `alpha same-line ID [--stretches
+    N]`, `GET /tracks/{id}/same-line`, and "Walks of this line" on an
+    activity's Overview put the activities that follow its line side by
+    side. Each walk is aligned to the line bin by bin, the same way or
+    the other way round, begun anywhere on a loop. Per stretch it shows
+    the moving and not-moving time, how much of the stretch was covered,
+    the speed factor for the walk's direction, and for walks the same way
+    the difference to this activity. Time off the line counts as outside.
+    Descriptive only, with its synthetic noise floor stated (about
+    0.90–1.12 per stretch; ADR-034; report format `33`).
+    `scripts/eval_line_comparison.py` measures it.
+-   **Pacing (15.2):** `alpha pacing ID [--parts N]`, `GET
+    /tracks/{id}/pacing`, and an activity's Overview show where the time
+    went: moving and not-moving time, speed, and vertical rate per gradient
+    band, and the hike in equal parts, each against the DIN 33466 standard
+    for its own terrain, with the last part against the first. Descriptive
+    only, with its synthetic noise floor stated (about 0.82–1.07; ADR-033).
+    The analysis is unchanged (report format `32`).
+    `scripts/synthetic_hikes.py --fatigue F` writes hikes with a known
+    slowdown; `scripts/eval_pacing.py` measures the ratio against it.
+-   **Same line, by shape (15.1):** Progress (`alpha progress`, the page)
+    groups activities that follow the same line, linked to a plan or not,
+    with the direction of each walk (same way, other way round, unclear).
+    Each member follows every other by at least 80 %, which is provisional
+    and was checked on synthetic walks (ADR-032). Calculated and
+    descriptive: the personal models still group routes by the linked plan
+    (report format `31`). `scripts/synthetic_hikes.py --invented
+    --variants ...` walks each invented loop several ways.
 -   **Plan as GPX with times (14.5):** `alpha export-plan ID --out FILE`
     and the page's download links (Scenarios tab, printable sheet) write
     a planned route with a waypoint at each timeline point, named with

@@ -245,7 +245,7 @@ def test_context_factors_in_the_baseline_report_cli_and_api(tmp_path: Path) -> N
 
 
 def test_snow_and_ice_are_one_winter_note(tmp_path: Path) -> None:
-    """Phase 15.3: snow on some hikes and ice on others are fitted together
+    """Phase 15.7: snow on some hikes and ice on others are fitted together
     as "snow or ice"; other notes keep their own keys."""
     from alpha.application.baseline import WINTER_NOTE, personal_baseline, record_notes
     from alpha.cli import render

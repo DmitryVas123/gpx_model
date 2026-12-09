@@ -146,7 +146,7 @@ function minutesDiff(s) {
   return t("{sign}{min} min", { sign: min > 0 ? "+" : min < 0 ? "−" : "±", min: Math.abs(min) });
 }
 
-// Phase 15.6: the plan's timeline points where the activity passed them, folded
+// Phase 15.10: the plan's timeline points where the activity passed them, folded
 // away so the comparison stays short.
 function planPoints(p) {
   if (!p.points?.length) return [];

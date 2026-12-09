@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `33`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `36`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -586,16 +586,33 @@ Format history:
 -   29 added `plan_against_activity` to comparison reports (Phase 14.2).
 -   30 added the alternatives report (`alpha alternatives --json`,
     `GET /alternatives?ids=`; Phase 14.3).
--   31 added `return_way` and `return_track_id` to track records, `route`
-    to the stored track report (`alpha show --json`, `GET /tracks/{id}`),
-    and the timeline kinds `turnaround` and `back` (§7.15, ADR-032).
--   32 added `start_time`, `clock_note`, and `points[].clock_s` to the
-    scenario timeline (null without a start time; §7.2, ADR-033).
--   33 added `daylight` to scenario reports and `points[].light` to the
-    timeline (null without a start time or a date; §7.2, ADR-034).
--   35 added `heights` to scenario reports (§7.2, ADR-036).
--   34 added `points`, `start_passed`, and `points_note` to
-    `plan_against_activity` in comparison reports (ADR-035).
+-   31 added `same_line_routes` and the `same_line_min_share` /
+    `same_line_max_distance_m` params to the progress report (§7.9,
+    ADR-032).
+-   32 added the pacing report (`alpha pacing --json`,
+    `GET /tracks/{id}/pacing`; §7.15, ADR-033).
+-   33 added the same-line report (`alpha same-line --json`,
+    `GET /tracks/{id}/same-line`; §7.16, ADR-034).
+-   34 added the activity-suggestions report (`alpha suggest-activities
+    --json`, `GET /tracks/{id}/activity-suggestions`; §7.12).
+-   35 (Phase 15 UX review):
+    -   pacing gained `last_to_first_beyond_chance` and `chance_range`;
+    -   same-line gained `chance_range`, and per walk stretch
+        `vs_reference_min` and `beyond_chance`;
+    -   activity suggestions gained `direction`;
+    -   the pacing, same-line, and progress notes were reworded without
+        internal references.
+-   36 (Phase 15, planning, steps 15.5–15.12):
+    -   `return_way` and `return_track_id` in track records, `route` in the
+        stored track report (`alpha show --json`, `GET /tracks/{id}`), and
+        the timeline kinds `turnaround` and `back` (§7.17, ADR-035);
+    -   `start_time`, `clock_note`, and `points[].clock_s` in the scenario
+        timeline (null without a start time; §7.2, ADR-036);
+    -   `daylight` in scenario reports and `points[].light` in the timeline
+        (null without a start time or a date; §7.2, ADR-037);
+    -   `points`, `start_passed`, and `points_note` in
+        `plan_against_activity` of comparison reports (ADR-038);
+    -   `heights` in scenario reports (§7.2, ADR-039).
 
 The report itself contains:
 
@@ -772,7 +789,7 @@ class TimelinePoint:
     distance_m: float                 # along the profile
     elevation_m: float | None
     kind: str                         # start | top | bottom | highest |
-                                      # turnaround | end | back (§7.15)
+                                      # turnaround | end | back (§7.17)
     moving_s: tuple[float, ...]       # one per speed multiplier
 ```
 
@@ -783,12 +800,12 @@ to a point come from the profile bins, scaled so their totals equal the
 route's (hysteresis ascent), so the last point equals the scenario's moving
 time exactly. Breaks and delay are not placed along the route. A route
 with a way back adds `turnaround` at the end of the first leg and, when the
-end lies within 200 m of the start, names the end `back` (§7.15); each
+end lies within 200 m of the start, names the end `back` (§7.17); each
 takes the place of a point named in the same bin. JSON:
 `timeline` with `provenance` `estimated`, `note`, and `points[]`
 (`distance_m`, `elevation_m`, `kind`, `moving_s` by scenario label).
 
-**Clock times** (Phase 15.4, ADR-033): with a start time (`HH:MM`,
+**Clock times** (Phase 15.8, ADR-036): with a start time (`HH:MM`,
 `parse_start_time` -> seconds after midnight), `clock_times(result,
 start_s)` gives per point and scenario start + moving time + (breaks +
 delay) x moving time so far / moving time of the route; the end equals
@@ -798,7 +815,7 @@ midnight of the start day, rounded to 60 s; above 86400 on the next day);
 all null without a start time. CLI `alpha scenarios ID --start HH:MM`; API
 `start=HH:MM` (422 when malformed).
 
-**Elevation along the way** (Phase 15.7, ADR-036,
+**Elevation along the way** (Phase 15.11, ADR-039,
 `alpha.domain.heights`): the scenario report's `heights` (provenance
 `estimated`; null without a complete elevation profile). `bands[]`, highest
 first, only those the route enters: `from_m`, `to_m` (edges at multiples
@@ -814,7 +831,7 @@ below the highest point so far and a net gain of at least
 `from_elevation_m`, `to_elevation_m`, `ascent_m`, `descent_m` (the dips
 inside), `moving_s`. `params` and `note`.
 
-**Daylight** (Phase 15.5, ADR-034): `alpha.domain.daylight.daylight(day,
+**Daylight** (Phase 15.9, ADR-037): `alpha.domain.daylight.daylight(day,
 lat, lon)` (NOAA approximation; sea-level horizon, zenith 90.833 degrees,
 civil 96 degrees) at the route's first point, converted by
 `application.daylight.daylight_at_start` with this computer's time zone at
@@ -836,7 +853,7 @@ comparison report carries `plan_against_activity`: `plan_id`,
 faster/slower range with the DIN 33466 standard and, when a personal model
 is fitted, with the personal speeds (`source` `preset` or `fitted`). No
 breaks; null for two activities or two plans, or without elevation.
-Per timeline point (Phase 15.6, ADR-035), `points[]`: `kind`,
+Per timeline point (Phase 15.10, ADR-038), `points[]`: `kind`,
 `distance_m` along the plan, `estimated_s[]` (baseline moving time from the
 start, one per estimate, in the order of `estimates`), `recorded` (moving
 and elapsed time from where the activity passed the plan's start to where
@@ -1195,12 +1212,33 @@ class ProgressParams:             # not part of AnalysisParams or its hash
     go to the earlier activity.
 -   Repeated routes: route groups with two or more activities, in date
     order.
+-   Same line, by shape (calculated, ADR-032): groups of activities that
+    each follow every other member's line by at least `min_share` (the
+    smaller `overlap` share, both ways; complete linkage). Members are in
+    date order; `direction` is relative to the first: `same`, `reversed`,
+    or `unclear` (out-and-back, or too little in common). `route` is the
+    plan grouping above. Descriptive only: not used by the personal models.
+
+``` python
+@dataclass(frozen=True)
+class RouteGroupParams:           # not part of AnalysisParams; provisional
+    max_distance_m: float = 50.0  # reach, as plan suggestions
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # (0, 1]; both ways
+    direction_share: float = 0.7  # (0.5, 1]; steps that go one way
+    direction_min_steps: int = 4  # >= 1; fewer: unclear
+```
+
 -   JSON (`alpha progress --json`, `GET /progress`): `format_version`,
-    `synthetic_data`, `params`, `reference`, `fitted` (model 1's status,
-    effort, counts, factor, 95 % intervals), `activities[]`, `months[]`,
-    `years[]`,
+    `synthetic_data`, `params` (`min_climb_gain_m`,
+    `same_line_min_share`, `same_line_max_distance_m`), `reference`,
+    `fitted` (model 1's status, effort, counts, factor, 95 % intervals),
+    `activities[]`, `months[]`, `years[]`,
     `bests[]` (with `climb` for the fastest climb), `repeated_routes[]`,
-    `left_out[]` with reasons, and `notes`. No trend is stated.
+    `same_line_routes[]` (`provenance`, `min_share` = weakest match,
+    `activities[]` with `direction`, `route`, `moving_time_s`,
+    `speed_factor`), `left_out[]` with reasons, and `notes`. No trend is
+    stated.
 
 ### 7.10 Context factors (Phase 12.4, ADR-030)
 
@@ -1216,7 +1254,7 @@ def fit_context_factors(samples: list[ContextSample], params, baseline) -> Conte
 ```
 
 -   Notes as keys `condition:<value>` / `equipment:<value>`; snow and ice
-    are one key, `condition:snow_or_ice` (Phase 15.3); the season is not a
+    are one key, `condition:snow_or_ice` (Phase 15.7); the season is not a
     note in the fit.
 -   Model: `ln k_i = ln k + sum_j b_j x_ij`, least squares on model 1's
     fitted activities; factor `exp(b_j)` = pace with / without the note
@@ -1266,7 +1304,7 @@ def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
     `hourly[]` (the window with an hour on each side), and `notes`. No
     coordinates.
 
-### 7.12 Suggested plan (Phase 13.3)
+### 7.12 Suggested plan (Phase 13.3) and suggested activities (Phase 15.4)
 
 ``` python
 @dataclass(frozen=True)
@@ -1289,6 +1327,18 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
     (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
     `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
+-   `suggest_activities` (Phase 15.4): the same from a planned route. Every
+    stored activity with both shares at least `min_share`, linked to this
+    plan, to another, or to none; all of them (a plan can be walked many
+    times), best `score` first (to 3 decimals), then by date. Only for
+    planned routes (409 otherwise). Nothing is linked; the page's "Link"
+    sets the activity's plan, also when it was linked to another.
+-   JSON (`alpha suggest-activities PLAN --json`, `GET
+    /tracks/{id}/activity-suggestions`): `plan_id`, `activities_compared`,
+    `provenance` (`calculated`), `params`, `suggestions[]` (`track_id`,
+    `name`, `started_at_utc`, `activity_on_plan`, `plan_walked`,
+    `linked_plan_id`, `direction` `same` / `reversed` / `unclear` against
+    the plan, as ADR-032). No coordinates.
 
 ### 7.13 Data check (Phase 13.5)
 
@@ -1313,7 +1363,7 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   GPX 1.1, creator `ALPHA (alpha-gpx)`: the track's points as read
     (`ele_raw_m`, no `<time>`), one `<trkseg>` per source segment, and a
     `<wpt>` per timeline point after the start (§7.2: `top`, `bottom`,
-    `highest`, `turnaround`, `end`, `back`). With a way back (§7.15) the
+    `highest`, `turnaround`, `end`, `back`). With a way back (§7.17) the
     track is the whole route as walked.
 -   Waypoint position: `positions_at(track, distances_m, min_step_m)`,
     linear between the neighbouring points at the timeline's
@@ -1324,7 +1374,7 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     start, rounded to 5 min). `desc`: the time to the minute, the range
     (fastest to slowest scenario), the assumptions, km, elevation of the
     analysis series, "An estimate, not a schedule."
--   With a start time (`--start HH:MM`, `start=`; ADR-033) and optional
+-   With a start time (`--start HH:MM`, `start=`; ADR-036) and optional
     breaks (`--break-min`, `break_min=`): names carry the clock time
     (", about HH:MM", rounded to 5 min, "+1 d" on the next day), the
     description the clock range and the moving time.
@@ -1334,7 +1384,95 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
     (`application/gpx+xml`, attachment
     `alpha_plan_{id}[_personal]_times.gpx`).
 
-### 7.15 Way back of a planned route (Phase 15, ADR-032)
+### 7.15 Pacing (Phase 15.2, ADR-033)
+
+``` python
+@dataclass(frozen=True)
+class PacingParams:               # not part of AnalysisParams or its hash
+    parts: int = 3                # 2-10 equal stretches of distance
+
+def pacing(track, analysis, params) -> Pacing | None   # None: no usable time
+```
+
+-   Moving seconds per profile bin: the moving steps of ADR-007
+    (`timing.step_states`) as a cumulative clock, interpolated along the
+    bins' distance axis per source segment (as `elapsed_s` in §5.3).
+    `not_moving_s` = `elapsed_s` − moving, at least 0: stops and recording
+    gaps inside a source segment.
+-   Bands: every gradient band of §5.6 plus `unknown`, in band order,
+    empty ones included. `speed_m_s` = distance / moving time;
+    `vertical_m_h` = Σ |elevation change| of its bins / moving hours; null
+    when the moving time is 0 or the elevation is unknown.
+-   Parts: bins by midpoint into `parts` equal stretches (fewer when the
+    track has fewer bins). `ascent_m` / `descent_m` = the bins' positive /
+    negative changes, scaled to the activity's ascent / descent;
+    `din_moving_s` = DIN 33466 standard for the part's distance, ascent, and
+    descent; `speed_factor` = `din_moving_s` / `moving_s`. Null without
+    elevation.
+-   `last_to_first` = speed factor of the last part / of the first; null
+    if either is unknown or there are fewer than two parts. Descriptive,
+    no cause is stated; synthetic noise floor about 0.82–1.07
+    (`LAST_TO_FIRST_CHANCE`, for 3 parts). `last_to_first_beyond_chance`:
+    outside that range; null when the ratio is unknown or `parts` is not
+    3 (`chance_range` is then null too).
+-   JSON (`alpha pacing ID --json`, `GET /tracks/{id}/pacing?parts=`):
+    `format_version`, `track`, `provenance` (`calculated`), `analysis`,
+    `elevation_series`, `params`, `unknown_reason` (planned route or no
+    usable timestamps; then `bands` and `parts` are empty),
+    `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`,
+    `last_to_first_beyond_chance`, `chance_range`, `notes`. No
+    coordinates.
+
+### 7.16 Walks of the same line (Phase 15.3, ADR-034)
+
+``` python
+@dataclass(frozen=True)
+class LineComparisonParams:       # not part of AnalysisParams or its hash
+    stretches: int = 5            # 2-20 equal stretches of the reference
+    max_distance_m: float = 50.0  # as ADR-032
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # members: both ways, as ADR-032
+    max_skip_bins: int = 3        # reference bins one walk bin may move on
+    min_coverage: float = 0.8     # of a stretch, for a factor or difference
+
+def compare_line(reference, others, params) -> LineComparison | None
+```
+
+-   Members: `route_groups.followers`, the activities whose line and the
+    reference's follow each other by at least `min_share` (overlap score,
+    §7.12), ordered by date after the reference.
+-   Alignment: each walk's profile bins to the reference's bins at their
+    midpoints; the monotone path with the smallest summed distance, each
+    capped at `max_distance_m`, at most `max_skip_bins` per step, wrapping
+    on a loop, resuming anywhere after a recording gap. Reversed when the
+    fit against the reversed reference is less than half as far off.
+-   Stretches: the reference's bins by midpoint into `stretches` equal
+    stretches; `ascent_m` / `descent_m` scaled as in §7.15.
+-   Per walk and stretch: `moving_s` and `not_moving_s` of the bins
+    matched to it (moving clock of §7.15); `coverage` = share of the
+    stretch's reference bins within `max_distance_m` of the walk's bins;
+    `din_moving_s` for the stretch in the walk's direction (ascent and
+    descent swapped when reversed) and `speed_factor` = `din_moving_s` /
+    `moving_s`, null below `min_coverage`; `vs_reference_s` = moving time
+    minus the reference's, walks the same way only, null below
+    `min_coverage` in either; `vs_reference_min` = the difference of the
+    two times in whole minutes as shown (half up), so a page's cells add
+    up; `beyond_chance` = the ratio to the reference's time is outside
+    `STRETCH_CHANCE` for this number of stretches (measured for 3, 5, and
+    10; null otherwise, and for walks without a difference). Bins farther than `max_distance_m` from
+    their matched bin count as `outside_moving_s` / `outside_not_moving_s`.
+-   JSON (`alpha same-line ID --json`, `GET
+    /tracks/{id}/same-line?stretches=`): `format_version`, `track`,
+    `provenance` (`calculated`), `analysis`, `elevation_series`, `params`,
+    `chance_range`, `unknown_reason` (planned route, no usable
+    timestamps, or no other activity follows its line),
+    `activities_compared`, `stretches[]`,
+    `walks[]` (the reference first, `reference`, `direction` `same` /
+    `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
+    `left_out[]` (followers without timestamps or without the DEM series),
+    `notes`. Distances along the reference and times only; no coordinates.
+
+### 7.17 Way back of a planned route (Phase 15, ADR-035)
 
 -   `ReturnWay` (`alpha.domain.track`): `same` (the route reversed) or
     `plan` (another planned route, `return_track_id`). Set by the user
@@ -1569,7 +1707,7 @@ user edits the track's kind or elevation source.
 -   Written only by `alpha weather ID --yes` or `POST
     /tracks/{id}/weather`. The location that was sent is not stored.
 
-### `plan_returns` (schema 7; ADR-032)
+### `plan_returns` (schema 7; ADR-035)
 
 -   Primary key `track_id` (cascade); `way` (`same` | `plan`),
     `return_track_id` (nullable, cascade: deleting the second plan removes

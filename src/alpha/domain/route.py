@@ -1,7 +1,7 @@
-"""A planned route with its way back (Phase 15, ADR-032).
+"""A planned route with its way back (Phase 15, ADR-035).
 
-The way back is the route itself reversed (15.1) or another planned route
-the user chose (15.2). The result is one ``Track`` that the analysis treats
+The way back is the route itself reversed (15.5) or another planned route
+the user chose (15.6). The result is one ``Track`` that the analysis treats
 like any other, so the profile, climb sections, timeline, and scenarios
 cover the whole hike.
 

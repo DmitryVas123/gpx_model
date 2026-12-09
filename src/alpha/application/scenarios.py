@@ -218,7 +218,7 @@ class PlanTime:
 
 @dataclass(frozen=True)
 class PlanPointTime:
-    """A timeline point of the plan, found on the activity (Phase 15.6).
+    """A timeline point of the plan, found on the activity (Phase 15.10).
     Times are from the plan's start point; recorded ones from where the
     activity passed it (or from the activity's start if it did not)."""
 
@@ -240,7 +240,7 @@ class PlanAgainstActivity:
     recorded_moving_s: float | None
     recorded_elapsed_s: float | None
     estimates: tuple[PlanTime, ...]  # DIN standard, then personal if fitted
-    points: tuple[PlanPointTime, ...] = ()  # Phase 15.6; empty without times
+    points: tuple[PlanPointTime, ...] = ()  # Phase 15.10; empty without times
     start_passed: bool = True  # the activity passed the plan's start point
 
 

@@ -39,7 +39,7 @@ def comparison(a: int, b: int, ws: WorkspaceDep, params: ParamsDep) -> dict[str,
 
 StartQuery = Annotated[
     str | None,
-    Query(description="start time HH:MM: adds estimated clock times (Phase 15.4)"),
+    Query(description="start time HH:MM: adds estimated clock times (Phase 15.8)"),
 ]
 
 
@@ -88,7 +88,7 @@ def scenarios(
         date | None,
         Query(
             alias="date",
-            description="YYYY-MM-DD for daylight at the start (Phase 15.5); "
+            description="YYYY-MM-DD for daylight at the start (Phase 15.9); "
             "default today when a start time is given",
         ),
     ] = None,

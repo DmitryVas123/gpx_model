@@ -3,7 +3,7 @@
 // them and states no trend.
 
 import { api, state } from "./api.js";
-import { activities, el, hm, km, metres, metric, showError, svgEl, table, num } from "./dom.js";
+import { activities, el, hm, km, metres, metric, showError, svgEl, table, num, trackName } from "./dom.js";
 import { CONDITIONS, EQUIPMENT, SEASONS, contextText, seasonColour } from "./context.js";
 import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
@@ -50,8 +50,11 @@ export async function renderProgress(container) {
     el("h3", {}, t("Personal bests") + " ", el("span", { class: "tag observed" }, t("observed"))),
     bests(r),
     volume(r),
-    el("h3", {}, t("Repeated routes")),
+    el("h3", {}, t("Linked to the same plan")),
     repeated(r),
+    // `same_line_routes` came with report format 31 (ADR-032).
+    r.same_line_routes ? el("h3", {}, t("Same line, by shape") + " ", el("span", { class: "tag" }, t("calculated"))) : null,
+    r.same_line_routes ? sameLine(r) : null,
     r.left_out.length ? el("h3", {}, t("Not included")) : null,
     r.left_out.length ? el("ul", { class: "notes" }, ...r.left_out.map((x) =>
       el("li", {}, `#${x.track_id} ${x.name || t("(unnamed)")}: ${x.reason}`))) : null,
@@ -312,15 +315,50 @@ function monthBars(months, [, value, fmt, knownKey]) {
   return svg;
 }
 
+// --- same line, by shape (ADR-032) -------------------------------------------------------
+const DIRECTION = { same: "same way", reversed: "other way round", unclear: "unclear" };
+
+function sameLine(r) {
+  const share = num(100 * r.params.same_line_min_share, 0);
+  const intro = el("p", { class: "muted" }, t("Activities that each follow the other's line for at least {p} %, "
+    + "linked to a plan or not. The direction is relative to the first activity.", { p: share }));
+  if (!r.same_line_routes.length) return el("div", {}, intro, el("p", { class: "muted" }, t("None found.")));
+  return el("div", {}, intro, ...r.same_line_routes.map((group) => el("div", {},
+    el("p", {}, el("strong", {}, groupName(group)), " · ", activities(group.activities.length), " · ",
+      t("lowest match {p} %", { p: num(100 * group.min_share, 0) }), " · ",
+      el("a", { href: `#/track/${group.activities[0].track_id}/overview/walks` }, t("Compare these walks"))),
+    el("div", { class: "scroll" }, table(
+      [[t("Activity")], [t("Date")], [t("Direction")], [t("Followed plan")], [t("Moving time"), true], [t("Speed factor"), true]],
+      group.activities.map((a) => el("tr", {},
+        el("td", {}, el("a", { href: `#/track/${a.track_id}/overview` }, `#${a.track_id} ${a.name || t("(unnamed)")}`)),
+        el("td", {}, a.started_at_utc ? a.started_at_utc.slice(0, 10) : t("undated")),
+        el("td", {}, t(DIRECTION[a.direction])),
+        el("td", {}, a.route === a.track_id ? "–" : el("a", { href: `#/track/${a.route}/overview` }, `#${a.route}`)),
+        el("td", { class: "num" }, hm(a.moving_time_s)),
+        el("td", { class: "num" }, a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2)))))))));
+}
+
+// A same-line group is named after its first walk; a plan by its name.
+function groupName(group) {
+  const first = group.activities[0];
+  return t("The line of #{id} {name}", { id: first.track_id, name: first.name || t("(unnamed)") });
+}
+
+function planName(id) {
+  const plan = state.tracks.find((i) => i.record.id === id)?.record;
+  return plan ? trackName(plan) : t("Route #{id}", { id });
+}
+
 // --- repeated routes ---------------------------------------------------------------------
 function repeated(r) {
   if (!r.repeated_routes.length) {
     return el("p", { class: "muted" }, t("None yet. Link activities to the planned route they followed "
-      + "(Followed plan, in a track's header) to see them side by side here."));
+      + "(Followed plan, in a track's header) to see them side by side here. Walks of the same line found "
+      + "by their shape are below, linked or not."));
   }
   const byId = new Map(r.activities.map((a) => [a.track_id, a]));
   return el("div", {}, ...r.repeated_routes.map((route) => el("div", {},
-    el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, t("Route #{id}", { id: route.route })),
+    el("p", {}, el("a", { href: `#/track/${route.route}/overview` }, planName(route.route)),
       " · ", activities(route.activities.length)),
     el("div", { class: "scroll" }, table(
       [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Speed factor"), true], [t("Notes")]],

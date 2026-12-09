@@ -23,12 +23,12 @@ class OverlapParams:
     sample_spacing_m: float = 25.0
     min_share: float = 0.6  # both shares at least this: a suggestion
     # A plan's timeline point counts as passed within this distance of an
-    # activity point (Phase 15.6): plan points sit on the drawn line, the
+    # activity point (Phase 15.10): plan points sit on the drawn line, the
     # recording a few metres off it, at its own point spacing.
     point_distance_m: float = 100.0
     # Between two passes the activity covers at least this share of the
     # plan's distance between the points: the end of a round trip is not
-    # "passed" at the start (Phase 15.6).
+    # "passed" at the start (Phase 15.10).
     min_along_share: float = 0.5
 
     def __post_init__(self) -> None:
@@ -86,6 +86,24 @@ def _samples(
     return parts
 
 
+def sample_positions(track: Track, spacing: float) -> tuple[FloatArray, FloatArray]:
+    """The samples ``overlap`` uses (projected on the track's own centre), as
+    latitude and longitude in degrees; empty without points."""
+    if track.point_count == 0:
+        empty = np.zeros(0, dtype=np.float64)
+        return empty, empty
+    lat0 = float(np.nanmean(track.lat_deg))
+    lon0 = float(np.nanmean(track.lon_deg))
+    parts = _samples(track, lat0, lon0, spacing)
+    if not parts:
+        empty = np.zeros(0, dtype=np.float64)
+        return empty, empty
+    xy = np.vstack(parts)
+    lat = lat0 + np.degrees(xy[:, 1] / EARTH_RADIUS_M)
+    lon = lon0 + np.degrees(xy[:, 0] / (EARTH_RADIUS_M * np.cos(np.radians(lat0))))
+    return lat, lon
+
+
 def _within(points: FloatArray, lines: list[FloatArray], limit: float) -> np.ndarray:
     """For each point: is it within ``limit`` of any piece of ``lines``?"""
     hit = np.zeros(len(points), dtype=bool)
@@ -112,16 +130,18 @@ def _share(a: list[FloatArray], b: list[FloatArray], limit: float) -> float:
     return float(_within(points, b, limit).mean())
 
 
-def overlap(a: Track, b: Track, params: OverlapParams | None = None) -> Overlap:
-    p = params or OverlapParams()
+def _both_samples(
+    a: Track, b: Track, p: OverlapParams
+) -> tuple[list[FloatArray], list[FloatArray]] | None:
+    """Samples of both lines in one projection; None when they cannot meet."""
     if a.point_count == 0 or b.point_count == 0:
-        return Overlap(0.0, 0.0)
+        return None
     lat0 = float(np.nanmean(a.lat_deg))
     lon0 = float(np.nanmean(a.lon_deg))
     sa = _samples(a, lat0, lon0, p.sample_spacing_m)
     sb = _samples(b, lat0, lon0, p.sample_spacing_m)
     if not sa or not sb:
-        return Overlap(0.0, 0.0)
+        return None
     # Far apart: no work (box distance larger than the limit).
     pa, pb = np.vstack(sa), np.vstack(sb)
     gap = np.maximum(
@@ -129,8 +149,73 @@ def overlap(a: Track, b: Track, params: OverlapParams | None = None) -> Overlap:
         np.maximum(pa.min(axis=0) - pb.max(axis=0), pb.min(axis=0) - pa.max(axis=0)),
     )
     if float(np.hypot(*gap)) > p.max_distance_m:
+        return None
+    return sa, sb
+
+
+def overlap(a: Track, b: Track, params: OverlapParams | None = None) -> Overlap:
+    p = params or OverlapParams()
+    both = _both_samples(a, b, p)
+    if both is None:
         return Overlap(0.0, 0.0)
+    sa, sb = both
     return Overlap(_share(sa, sb, p.max_distance_m), _share(sb, sa, p.max_distance_m))
+
+
+def _doubled_share(points: FloatArray, p: OverlapParams) -> float:
+    """Share of samples within reach of a part of the same line that is more
+    than twice the reach away along it (walked twice, as an out-and-back)."""
+    apart = int(np.ceil(2 * p.max_distance_m / p.sample_spacing_m)) + 1
+    index = np.arange(len(points))
+    doubled = np.zeros(len(points), dtype=bool)
+    for begin in range(0, len(points), 256):  # bounded memory
+        chunk = points[begin : begin + 256]
+        d = np.hypot(*(chunk[:, None, :] - points[None, :, :]).T).T
+        far = np.abs(index[begin : begin + 256, None] - index[None, :]) > apart
+        doubled[begin : begin + 256] = ((d <= p.max_distance_m) & far).any(axis=1)
+    return float(doubled.mean()) if len(points) else 0.0
+
+
+def same_direction(
+    a: Track,
+    b: Track,
+    params: OverlapParams | None = None,
+    *,
+    share: float = 0.7,
+    min_steps: int = 4,
+) -> bool | None:
+    """Does ``a`` follow ``b`` in the same direction? ``None``: unclear (too
+    little in common, or both ways along the same line, as an out-and-back).
+
+    Each sample of ``a`` within reach of ``b`` takes the position of its
+    nearest sample of ``b`` (in walking order, source segments in order).
+    At least ``share`` of the ``min_steps`` or more steps between those
+    positions must go the same way. A loop started elsewhere wraps once,
+    which costs one step; a line walked both ways stays unclear.
+    """
+    p = params or OverlapParams()
+    both = _both_samples(a, b, p)
+    if both is None:
+        return None
+    pa, pb = np.vstack(both[0]), np.vstack(both[1])
+    if _doubled_share(pb, p) > 1 - share:
+        return None  # b runs along itself (out-and-back): either way fits
+    nearest = np.empty(len(pa), dtype=np.int64)
+    distance = np.empty(len(pa), dtype=np.float64)
+    for begin in range(0, len(pa), 256):  # bounded memory
+        d = np.hypot(*(pa[begin : begin + 256, None, :] - pb[None, :, :]).T).T
+        nearest[begin : begin + 256] = d.argmin(axis=1)
+        distance[begin : begin + 256] = d.min(axis=1)
+    steps = np.diff(nearest[distance <= p.max_distance_m])
+    forward, backward = int((steps > 0).sum()), int((steps < 0).sum())
+    moved = forward + backward
+    if moved < min_steps:
+        return None
+    if forward >= share * moved:
+        return True
+    if backward >= share * moved:
+        return False
+    return None
 
 
 @dataclass(frozen=True)
@@ -145,15 +230,15 @@ def first_passes(
     max_distance_m: float,
     min_along_m: tuple[float, ...] | None = None,
 ) -> tuple[Passage | None, ...]:
-    """Where ``track`` passes each place (lat, lon), in order (Phase 15.6).
+    """Where ``track`` passes each place (lat, lon), in order (Phase 15.10).
 
     For each place, the search starts where the activity has covered
     ``min_along_m[k]`` metres since the previous place's passage (0 if not
     given, less ``max_distance_m``); the first run of points within
     ``max_distance_m`` is the pass, and its nearest point is taken. So the
     start and the end of a round trip, or a top passed twice, are told apart
-    by their order. Distance
-    along the activity is not counted across source-segment boundaries.
+    by their order. Distance along the activity is not counted across
+    source-segment boundaries.
     None: not passed (the search for the next place continues from the
     last passage).
     """

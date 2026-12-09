@@ -14,7 +14,7 @@ export const TIMELINE_KINDS = {
 };
 
 // Kept while the page is open, so switching tracks keeps your inputs. The
-// start time and breaks are shared with the printable sheet (Phase 15.4).
+// start time and breaks are shared with the printable sheet (Phase 15.8).
 const form = { source: "standard", h: "", up: "", down: "", breakMin: "0", start: "", date: "" };
 export const planInputs = form;
 
@@ -27,7 +27,7 @@ export function planQuery() {
   return q;
 }
 
-// Daylight at a clock time (Phase 15.5): a neutral tag, never a verdict.
+// Daylight at a clock time (Phase 15.9): a neutral tag, never a verdict.
 const LIGHT = { dawn: "before sunrise", dusk: "after sunset", dark: "dark" };
 
 // A time cell: moving time, and with a start time the clock time too.
@@ -40,7 +40,7 @@ export function timeCell(point, label) {
       light && light !== "day" ? el("span", { class: "tag light" }, t(LIGHT[light])) : null));
 }
 
-// Sunrise and sunset at the start (Phase 15.5); times only.
+// Sunrise and sunset at the start (Phase 15.9); times only.
 export function daylightLine(d) {
   if (!d) return null;
   const events = d.polar === "day" ? t("the sun does not set")
@@ -69,7 +69,7 @@ export function endLine(timeline, labels) {
     lo: clock(Math.min(...times)), hi: clock(Math.max(...times)) }));
 }
 
-// Phase 15.7: distance and estimated moving time per height band (highest
+// Phase 15.11: distance and estimated moving time per height band (highest
 // first), and the longest climbs without a real descent. Folded on the
 // Scenarios tab; open on the printed sheet.
 export function heightsBlock(h, folded, speeds = null) {
@@ -102,7 +102,7 @@ export function renderScenarios(box, id) {
   const input = (key, step, placeholder) => {
     const field = el("input", { type: "number", step, placeholder, value: form[key] });
     field.addEventListener("input", () => { form[key] = field.value; });
-    field.addEventListener("change", run); // the results never lag behind the fields (UX 15.8)
+    field.addEventListener("change", run); // the results never lag behind the fields (UX 15.12)
     return field;
   };
   const source = el("select", { "aria-label": t("Assumptions") },
@@ -144,7 +144,7 @@ export function gpxLink(id, personal, note = true) {
     t("Times as waypoints for a watch or an app; the file contains the route's coordinates.")) : null);
 }
 
-// The optional start time (Phase 15.4), shared with the printable sheet.
+// The optional start time (Phase 15.8), shared with the printable sheet.
 export function startInput(onChange) {
   const field = el("input", { type: "time", value: form.start, "aria-label": t("Start time") });
   field.addEventListener("change", () => { form.start = field.value; if (onChange) onChange(); });

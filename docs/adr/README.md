@@ -35,11 +35,14 @@ text); a reversed decision gets a new ADR that supersedes it.
 | [029](029-historical-weather-archive.md) | Weather of a past activity from the Open-Meteo archive, on request, location on a 0.1° grid | 12 | Accepted |
 | [030](030-context-factors.md) | Context factors from the user's notes, gated by a simulation study (8 activities on 5 routes) | 12 | Accepted |
 | [031](031-plan-export-with-times.md) | A planned route as GPX with estimated times as waypoints; coordinates in a file the user asks for | 14 | Accepted |
-| [032](032-way-back-of-a-plan.md) | The way back of a planned route: the same way reversed or another plan, chosen by the user; never routed by ALPHA | 15 | Accepted |
-| [033](033-clock-times-from-a-start-time.md) | Clock times from a start time; breaks spread in proportion to the moving time | 15 | Accepted |
-| [034](034-daylight-at-the-start.md) | Sunrise, sunset, and civil twilight at a plan's start, offline, in this computer's time zone; neutral tags only | 15 | Accepted |
-| [035](035-plan-points-on-an-activity.md) | A plan's timeline points found in order along the activity, with estimated and recorded times per point | 15 | Accepted |
-| [036](036-elevation-along-the-way.md) | Distance and estimated time per 500 m height band, and the longest climbs without a real descent | 15 | Accepted |
+| [032](032-same-line-groups.md) | Repeated routes by shape: complete linkage at 0.8 both ways, direction, descriptive only | 15 | Accepted |
+| [033](033-pacing.md) | Pacing by gradient band and part on moving time; last against first, descriptive, with its synthetic noise floor | 15 | Accepted |
+| [034](034-same-line-comparison.md) | Walks of one line side by side: monotone bin-by-bin alignment, equal stretches, coverage, synthetic noise floor | 15 | Accepted |
+| [035](035-way-back-of-a-plan.md) | The way back of a planned route: the same way reversed or another plan, chosen by the user; never routed by ALPHA | 15 | Accepted |
+| [036](036-clock-times-from-a-start-time.md) | Clock times from a start time; breaks spread in proportion to the moving time | 15 | Accepted |
+| [037](037-daylight-at-the-start.md) | Sunrise, sunset, and civil twilight at a plan's start, offline, in this computer's time zone; neutral tags only | 15 | Accepted |
+| [038](038-plan-points-on-an-activity.md) | A plan's timeline points found in order along the activity, with estimated and recorded times per point | 15 | Accepted |
+| [039](039-elevation-along-the-way.md) | Distance and estimated time per 500 m height band, and the longest climbs without a real descent | 15 | Accepted |
 
 Numbers not in the table were reserved during planning and never
 written:

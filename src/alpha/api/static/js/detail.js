@@ -8,6 +8,8 @@ import { explainBlock } from "./explain.js";
 import { icon } from "./icons.js";
 import { climbStrip, gradientHistogram, timeSplit } from "./infographics.js";
 import { t } from "./i18n.js";
+import { pacingBlock } from "./pacing.js";
+import { sameLineBlock } from "./same_line.js";
 import { climbTable, colourMap, loadPaths, renderPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote, wayBackPicker } from "./route.js";
@@ -122,6 +124,56 @@ function planSuggestion(record, save) {
   return box;
 }
 
+// The same question from the plan (Phase 15.4): activities that seem to have
+// followed it and are not linked to it, each with "Link"; nothing is linked
+// automatically. One linked to another plan says so, and moving its link is
+// asked first. The activities linked to the plan are listed too.
+let justLinked = null; // {plan, track}: shown once after the header is redrawn
+function activitySuggestions(record, refresh) {
+  if (!state.tracks.some((i) => i.record.kind.value === "activity")) return null;
+  const box = el("div", { class: "suggestion" });
+  const linked = state.tracks.filter((i) => i.record.planned_track_id === record.id).map((i) => i.record);
+  const done = justLinked?.plan === record.id ? justLinked.track : null;
+  justLinked = null;
+  if (done != null) box.append(el("span", {}, "✓ " + t("#{id} is now linked to this plan.", { id: done })));
+  if (linked.length) {
+    box.append(el("span", { class: "muted" }, t("Linked to this plan:") + " "),
+      ...linked.flatMap((r, k) => [k ? ", " : "", el("a", { href: `#/track/${r.id}/overview` }, trackName(r))]));
+  }
+  api(`/tracks/${record.id}/activity-suggestions`).then((r) => {
+    const open = r.suggestions.filter((s) => s.linked_plan_id !== record.id);
+    if (!open.length) return;
+    const link = async (s) => {
+      if (s.linked_plan_id != null && !confirm(t("#{id} is linked to plan #{from}. Move its link to this plan?",
+        { id: s.track_id, from: s.linked_plan_id }))) return;
+      try {
+        await patchTrack(s.track_id, { planned_track_id: record.id });
+        justLinked = { plan: record.id, track: s.track_id };
+        invalidateDetail();
+        await loadTracks();
+        refresh();
+      } catch (e) { alert(e.message); }
+    };
+    const way = { same: "same way", reversed: "other way round", unclear: "direction unclear" };
+    box.append(el("div", { style: "width:100%" }, icon("compare"), " ",
+      t("Activities that seem to have followed this plan:")),
+    el("ul", { class: "notes", style: "width:100%;margin:0" }, ...open.map((s) => el("li", {},
+      el("a", { href: `#/track/${s.track_id}/overview` }, `#${s.track_id} ${s.name || t("(unnamed)")}`),
+      " ", el("span", { class: "muted" }, [
+        s.started_at_utc ? s.started_at_utc.slice(0, 10) : t("undated"),
+        // `direction` came with report format 35.
+        s.direction ? t(way[s.direction]) : null,
+        t("{a} % of it on the plan, {b} % of the plan walked",
+          { a: Math.round(s.activity_on_plan * 100), b: Math.round(s.plan_walked * 100) }),
+        s.linked_plan_id == null ? null : t("linked to plan #{id} now", { id: s.linked_plan_id }),
+      ].filter(Boolean).join(" · ")),
+      " ", s.linked_plan_id == null
+        ? button(t("Link"), () => link(s), {}, "check")
+        : button(t("Move link here from #{id}", { id: s.linked_plan_id }), () => link(s), {}, "check")))));
+  }).catch(() => {}); // a suggestion is optional
+  return box;
+}
+
 // UX review 2 (F1): delete from the page. Shows what the GPX file holds first
 // (a file can contain several tracks); the server deletes only after OK.
 async function deleteTrack(record) {
@@ -214,6 +266,7 @@ function header(record, analysis, refresh) {
       ...links),
     el("div", { class: "row", style: "margin-top:8px" }, ...edits),
     record.kind.value === "activity" && !record.planned_track_id ? planSuggestion(record, save) : null,
+    record.kind.value === "planned" ? activitySuggestions(record, refresh) : null,
     record.kind.value === "activity" ? contextPicker(record, saveNotes, { status: noteStatus(record.id) }) : null);
 }
 
@@ -228,7 +281,7 @@ function overview(body, item, analysis) {
   const warnings = [...item.record.read_warnings, ...analysis.warnings];
   const planned = item.record.kind.value === "planned";
   // A plan has no times: one tile pointing to the estimates instead of three
-  // "unknown" ones (UX 15.8).
+  // "unknown" ones (UX 15.12).
   const planTimes = metric(t("Times"), t("unknown"), true);
   planTimes.append(el("div", { class: "label" },
     el("a", { href: `#/track/${item.record.id}/scenarios` }, t("estimated in Scenarios"))));
@@ -248,6 +301,8 @@ function overview(body, item, analysis) {
       ? t("All values calculated from the GPX file; a planned route has no times.")
       : t("All values calculated from the GPX file.")),
     ...pictures(analysis),
+    ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [pacingBlock(item.record.id)] : []),
+    ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [sameLineBlock(item.record.id)] : []),
     ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [weatherBlock(item.record)] : []),
     explainBlock(`/tracks/${item.record.id}/explanation`,
       new URLSearchParams({ topic: "track", elevation: state.elevation }), t("Explain this track")),

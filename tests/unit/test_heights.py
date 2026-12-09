@@ -1,4 +1,4 @@
-"""Height bands and climbing stretches (Phase 15.7): hand-made profiles
+"""Height bands and climbing stretches (Phase 15.11): hand-made profiles
 whose shares are known."""
 
 from collections.abc import Sequence

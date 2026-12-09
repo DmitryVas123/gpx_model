@@ -1,4 +1,4 @@
-"""Daylight at the start of a route for a date (Phase 15.5, ADR-034).
+"""Daylight at the start of a route for a date (Phase 15.9, ADR-037).
 
 The start point is read here and used for the calculation only; it never
 leaves this module. Times are converted with this computer's time zone for

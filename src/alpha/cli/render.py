@@ -13,14 +13,16 @@ from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.export import PlanExport
+from alpha.application.pacing import PacingView
 from alpha.application.paths import (
     OfflineOsmPlan,
     OsmResult,
     PathComparisonView,
     PathView,
 )
-from alpha.application.plans import PlanSuggestions
+from alpha.application.plans import ActivitySuggestions, PlanSuggestions
 from alpha.application.progress import ProgressView
+from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
 from alpha.application.tracks import (
     LikelyDuplicate,
@@ -520,7 +522,7 @@ def scenarios(
 
 
 def height_lines(h: HeightProfile, out: TextIO) -> None:
-    """Phase 15.7: height bands (highest first) and climbing stretches."""
+    """Phase 15.11: height bands (highest first) and climbing stretches."""
     print(file=out)
     print(
         "  Elevation along the way (estimated moving time, baseline, no breaks):",
@@ -1220,6 +1222,23 @@ def progress(v: ProgressView, out: TextIO) -> None:
             for a in r.activities
         )
         print(f"    route #{r.route}: {times}", file=out)
+    print(
+        f"  Same line, by shape: {len(v.same_line)} "
+        f"(each follows the other by at least "
+        f"{v.route_group_params.min_share:.0%})",
+        file=out,
+    )
+    moving_s = {a.track_id: a.moving_time_s for a in v.points}
+    way = {True: "", False: " (reversed)", None: " (direction unclear)"}
+    for g in v.same_line:
+        parts = []
+        for member in g.members:
+            t = moving_s[member.track_id]
+            parts.append(
+                f"#{member.track_id} {'-' if t is None else hm(t)}"
+                f"{way[member.same_direction]}"
+            )
+        print(f"    {', '.join(parts)}", file=out)
     for x in v.left_out:
         print(f"  #{x.track_id} not included: {x.reason}", file=out)
     print(
@@ -1394,6 +1413,157 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
         )
 
 
+def pacing(v: PacingView, out: TextIO) -> None:
+    """Pace by gradient band and along the way (ADR-033)."""
+    print(record_line(v.record), file=out)
+    p = v.pacing
+    if p is None:
+        print(f"  Pacing unknown: {v.unknown_reason}.", file=out)
+        return
+    series = "recorded" if v.dem is None else f"DEM {v.dem.dataset_id}"
+    print(
+        f"  Pacing (calculated; elevation: {series}); moving {hm(p.moving_s)}",
+        file=out,
+    )
+    print(
+        "  By gradient (%):   distance    moving  not moving     speed  vertical",
+        file=out,
+    )
+    for b in p.bands:
+        if b.distance_m <= 0:
+            continue
+        speed = "-" if b.speed_m_s is None else f"{b.speed_m_s * 3.6:.1f} km/h"
+        vertical = "-" if b.vertical_m_h is None else f"{b.vertical_m_h:.0f} m/h"
+        print(
+            f"    {b.band:<12} {b.distance_m / 1000:8.2f} km  {hm(b.moving_s):>8}"
+            f"  {hm(b.not_moving_s):>10}  {speed:>8}  {vertical:>8}",
+            file=out,
+        )
+    print(f"  Along the way ({len(p.parts)} parts of distance):", file=out)
+    for x in p.parts:
+        updown = (
+            "-"
+            if x.ascent_m is None or x.descent_m is None
+            else f"+{x.ascent_m:.0f} m / -{x.descent_m:.0f} m"
+        )
+        factor = "-" if x.speed_factor is None else f"x{x.speed_factor:.2f}"
+        print(
+            f"    {x.index + 1}  {x.start_distance_m / 1000:5.1f}-"
+            f"{x.end_distance_m / 1000:.1f} km  {updown:>17}  moving "
+            f"{hm(x.moving_s)}, not moving {hm(x.not_moving_s)}, DIN standard "
+            f"{hm(x.din_moving_s)}  {factor}",
+            file=out,
+        )
+    ratio = p.last_to_first
+    if ratio is not None:
+        print(
+            f"  Last part against the first, for its terrain: x{ratio:.2f} "
+            "(descriptive: it does not say why).",
+            file=out,
+        )
+        beyond = p.last_to_first_beyond_chance
+        if beyond is not None:
+            print(
+                "  "
+                + (
+                    "Outside the range chance alone gives (0.82-1.07)."
+                    if beyond
+                    else "Within the range chance alone gives (0.82-1.07): "
+                    "no difference ALPHA can tell apart from chance."
+                ),
+                file=out,
+            )
+    print(
+        "  Speed factor: DIN 33466 standard moving time / recorded moving time; "
+        "above 1 is faster than the standard hiker.",
+        file=out,
+    )
+
+
+def _climb(metres: float, sign: str) -> str:
+    """Whole metres with a sign, never "-0"."""
+    m = round(metres)
+    return f"{sign}{m}" if m else "0"
+
+
+def same_line(v: SameLineView, out: TextIO) -> None:
+    """An activity and the walks of its line, stretch by stretch (ADR-034)."""
+    print(record_line(v.record), file=out)
+    c, lp = v.comparison, v.params
+    if c is None or len(c.walks) < 2:
+        print(
+            f"  No comparison: {v.unknown_reason} (checked "
+            f"{v.activities_compared} other activities; both ways at least "
+            f"{lp.min_share:.0%} within {lp.max_distance_m:g} m).",
+            file=out,
+        )
+    if c is not None and len(c.walks) >= 2:
+        series = "recorded" if v.dem is None else f"DEM {v.dem.dataset_id}"
+        print(
+            f"  Walks of this line (calculated; elevation: {series}), "
+            f"{len(c.stretches)} stretches:",
+            file=out,
+        )
+        for st in c.stretches:
+            updown = (
+                "-"
+                if st.ascent_m is None or st.descent_m is None
+                else f"{_climb(st.ascent_m, '+')} / {_climb(st.descent_m, '-')} m"
+            )
+            print(
+                f"    {st.index + 1}  {st.start_distance_m / 1000:5.1f}-"
+                f"{st.end_distance_m / 1000:.1f} km  {updown}",
+                file=out,
+            )
+        ref_moving = {x.index: x.moving_s for x in c.walks[0].stretches}
+        for w in c.walks:
+            r = v.walks[w.track_id]
+            date = (
+                "undated"
+                if r.started_at_utc is None
+                else f"{r.started_at_utc:%Y-%m-%d}"
+            )
+            role = (
+                "this activity"
+                if w.track_id == v.record.id
+                else f"{'other way round' if w.reversed else 'same way'}, "
+                f"{w.score:.0%} shared"
+            )
+            print(
+                f"  #{w.track_id} {r.name or '(no name)'} ({date}; {role}): "
+                f"moving {hm(w.moving_s)}, outside the line {hm(w.outside_moving_s)}",
+                file=out,
+            )
+            for x in w.stretches:
+                factor = "-" if x.speed_factor is None else f"x{x.speed_factor:.2f}"
+                vs = ""
+                if x.vs_reference_s is not None:
+                    # From the times as shown (hm), so the difference adds up.
+                    ref = ref_moving[x.index]
+                    minutes = round(x.moving_s / 60) - round(ref / 60)
+                    vs = (
+                        "  same time as this activity"
+                        if minutes == 0
+                        else f"  {abs(minutes)} min "
+                        f"{'slower' if minutes > 0 else 'faster'} than this activity"
+                    )
+                    if x.beyond_chance:
+                        vs += " (beyond chance)"
+                print(
+                    f"    {x.index + 1}  moving {hm(x.moving_s):>6}, not moving "
+                    f"{hm(x.not_moving_s):>6}, covered {x.coverage:4.0%}  {factor}{vs}",
+                    file=out,
+                )
+        print(
+            "  Speed factor: DIN 33466 standard moving time for the stretch in the "
+            "walk's direction / its moving time; unknown below "
+            f"{lp.min_coverage:.0%} covered. It shows where, not why.",
+            file=out,
+        )
+    for lo in v.left_out:
+        print(f"  left out: #{lo.track_id} {lo.name or ''}: {lo.reason}", file=out)
+
+
 def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:
     p = v.params
     if not v.suggestions:
@@ -1416,6 +1586,38 @@ def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:
     if not best.linked:
         print(
             f"Link it with: alpha edit {v.track_id} --planned-track {best.plan_id}",
+            file=out,
+        )
+
+
+def activity_suggestions(v: ActivitySuggestions, out: TextIO) -> None:
+    p = v.params
+    if not v.suggestions:
+        print(
+            f"No stored activity follows plan #{v.plan_id} (compared "
+            f"{v.activities_compared} activities; both ways at least "
+            f"{p.min_share:.0%} within {p.max_distance_m:g} m).",
+            file=out,
+        )
+        return
+    print(f"Activities that seem to have followed plan #{v.plan_id}:", file=out)
+    for s in v.suggestions:
+        date = "undated" if s.started_at_utc is None else f"{s.started_at_utc:%Y-%m-%d}"
+        if s.linked_plan_id == v.plan_id:
+            note = "  (already linked)"
+        elif s.linked_plan_id is not None:
+            note = f"  (linked to plan #{s.linked_plan_id})"
+        else:
+            note = ""
+        print(
+            f"  #{s.track_id} {s.name or '(unnamed)'} ({date}): "
+            f"{s.activity_on_plan:.0%} of the activity on the plan, "
+            f"{s.plan_walked:.0%} of the plan walked{note}",
+            file=out,
+        )
+    if any(s.linked_plan_id is None for s in v.suggestions):
+        print(
+            f"Link one with: alpha edit ID --planned-track {v.plan_id}",
             file=out,
         )
 
@@ -1637,7 +1839,7 @@ _LIGHT = {"dawn": "before sunrise", "dusk": "after sunset", "dark": "dark"}
 
 
 def daylight_lines(d: DaylightClock, out: TextIO) -> None:
-    """Sunrise and sunset at the start (Phase 15.5): times only."""
+    """Sunrise and sunset at the start (Phase 15.9): times only."""
     sign = "-" if d.utc_offset_s < 0 else "+"
     zone = f"UTC{sign}{format_clock(abs(d.utc_offset_s))}"
     if d.polar == "day":

@@ -1,4 +1,4 @@
-"""Estimated clock times from a start time (Phase 15.4)."""
+"""Estimated clock times from a start time (Phase 15.8)."""
 
 import pytest
 

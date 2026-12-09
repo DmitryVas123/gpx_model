@@ -1,4 +1,4 @@
-# ADR-034: Daylight at the start of a plan
+# ADR-037: Daylight at the start of a plan
 
 **Status:** Accepted
 **Date:** 2026-12-06
@@ -10,8 +10,8 @@
 
 ## Context
 
-With a start time (ADR-033) the timeline says when the hike should end.
-Whether that is before dark depends on the date and the place (Phase 15.5).
+With a start time (ADR-036) the timeline says when the hike should end.
+Whether that is before dark depends on the date and the place (Phase 15.9).
 ALPHA must stay offline and must not judge: it can state when the sun sets,
 not whether a plan is "too late".
 
@@ -26,13 +26,13 @@ Options:
     zenith of the event, refined at the event's own time. Within about one
     minute of almanac tables at mid latitudes, which the tests check.
 
-Time zone: the clock times have none (ADR-033). Deriving the zone from
+Time zone: the clock times have none (ADR-036). Deriving the zone from
 coordinates needs a zone map (a large dependency). The user plans on this
 computer, usually in its own zone.
 
 ## Decision
 
--   Events at the route's first point (with a way back, ADR-032, the same
+-   Events at the route's first point (with a way back, ADR-035, the same
     start): civil dawn, sunrise, sunset, civil dusk; sea-level horizon
     (zenith 90.833 degrees; civil twilight 96 degrees). Midnight sun and
     polar night are reported as such.

@@ -1,4 +1,4 @@
-"""A planned route with its way back (Phase 15, ADR-032)."""
+"""A planned route with its way back (Phase 15, ADR-035)."""
 
 import io
 import sqlite3
@@ -238,7 +238,7 @@ def test_version_6_database_gains_the_way_back_table(tmp_path: Path) -> None:
 
 
 def test_start_time_gives_clock_times(tmp_path: Path) -> None:
-    """Phase 15.4: a start time adds clock times to the timeline, the CLI,
+    """Phase 15.8: a start time adds clock times to the timeline, the CLI,
     and the exported waypoints; breaks are spread along."""
     ws = Workspace(tmp_path)
     p = plan(ws, "up.gpx", up())
@@ -281,7 +281,7 @@ def test_start_time_gives_clock_times(tmp_path: Path) -> None:
 
 
 def test_daylight_at_the_start(tmp_path: Path) -> None:
-    """Phase 15.5: sunrise and sunset at the route's start for a date, and
+    """Phase 15.9: sunrise and sunset at the route's start for a date, and
     timeline points tagged with the light at their clock time."""
     from datetime import date
 

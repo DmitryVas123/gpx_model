@@ -10,8 +10,10 @@ from alpha.api.context import ContextDep, ParamsDep, WorkspaceDep
 from alpha.api.errors import ERROR_RESPONSES, ApiError, invalid_params
 from alpha.application.alternatives import compare_alternatives
 from alpha.application.check import check_data
+from alpha.application.pacing import pacing_of
 from alpha.application.paths import path_comparison, path_view
-from alpha.application.plans import suggest_plans
+from alpha.application.plans import suggest_activities, suggest_plans
+from alpha.application.same_line import same_line_of
 from alpha.application.tracks import (
     delete_source_of_track,
     edit_track,
@@ -21,18 +23,23 @@ from alpha.application.tracks import (
     profile_previews,
     show_track,
 )
+from alpha.domain.line_comparison import LineComparisonParams
+from alpha.domain.pacing import PacingParams
 from alpha.domain.paths import PathParams
 from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
+    activity_suggestions_report,
     alternatives_report,
     data_check_report,
     geometry_report,
     list_item_report,
+    pacing_report,
     path_comparison_report,
     path_report,
     plan_suggestions_report,
     previews_report,
     record_report,
+    same_line_report,
     stored_track_ref,
     stored_track_report,
 )
@@ -91,6 +98,49 @@ async def upload(
 )
 def plan_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
     return plan_suggestions_report(suggest_plans(ws, track_id))
+
+
+@router.get(
+    "/tracks/{track_id}/activity-suggestions",
+    response_model=schemas.ActivitySuggestions,
+    responses=ERROR_RESPONSES,
+    summary="Activities that seem to have followed this plan (nothing is linked)",
+)
+def activity_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
+    return activity_suggestions_report(suggest_activities(ws, track_id))
+
+
+@router.get(
+    "/tracks/{track_id}/pacing",
+    response_model=schemas.Pacing,
+    responses=ERROR_RESPONSES,
+    summary="Pace by gradient band and along the way (ADR-033); descriptive",
+)
+def track_pacing(
+    track_id: int, ws: WorkspaceDep, params: ParamsDep, parts: int = 3
+) -> dict[str, Any]:
+    try:
+        pacing_params = PacingParams(parts=parts)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    return pacing_report(pacing_of(ws, track_id, params, pacing_params))
+
+
+@router.get(
+    "/tracks/{track_id}/same-line",
+    response_model=schemas.SameLine,
+    responses=ERROR_RESPONSES,
+    summary="This activity and the walks of its line, stretch by stretch "
+    "(ADR-034); descriptive",
+)
+def track_same_line(
+    track_id: int, ws: WorkspaceDep, params: ParamsDep, stretches: int = 5
+) -> dict[str, Any]:
+    try:
+        line_params = LineComparisonParams(stretches=stretches)
+    except ValueError as exc:
+        raise invalid_params(str(exc)) from exc
+    return same_line_report(same_line_of(ws, track_id, params, line_params))
 
 
 @router.get(

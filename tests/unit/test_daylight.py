@@ -1,4 +1,4 @@
-"""Sunrise, sunset, and civil twilight (Phase 15.5). Expected values from
+"""Sunrise, sunset, and civil twilight (Phase 15.9). Expected values from
 published almanac tables, to the minute (the method is within about one
 minute at mid latitudes)."""
 

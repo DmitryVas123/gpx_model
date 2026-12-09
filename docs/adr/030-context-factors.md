@@ -100,7 +100,7 @@ the truth, interval excludes 1 ("detected").
     about 8 noted activities on 5 routes; notes set consistently (every
     muddy hike marked) matter as much as the count.
 
-## Amendment (Phase 15.3, 2026-12-06): snow or ice as one note
+## Amendment (Phase 15.7, 2026-12-06): snow or ice as one note
 
 What slows a winter hike is mainly snow or ice underfoot, not the date,
 and users note one or the other. In the fit, `condition:snow` and

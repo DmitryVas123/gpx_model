@@ -1,4 +1,4 @@
-# ADR-035: A plan's timeline points on the activity that followed it
+# ADR-038: A plan's timeline points on the activity that followed it
 
 **Status:** Accepted
 **Date:** 2026-12-06
@@ -11,10 +11,10 @@
 ## Context
 
 Phase 14.2 put the plan's estimated moving time next to the activity's
-recorded one, for the whole hike. Phase 15.6 asks where the time went:
+recorded one, for the whole hike. Phase 15.10 asks where the time went:
 which part of the hike took longer or shorter than estimated.
 
-The plan's timeline (14.1, with the way back of ADR-032) already has the
+The plan's timeline (14.1, with the way back of ADR-035) already has the
 points worth comparing: the start, the top of each climb, the bottom of
 each descent, the highest point, the turnaround, the end. The question is
 where the activity was at each of them.

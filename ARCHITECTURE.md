@@ -83,7 +83,7 @@ gpx_model/
 │   │   ├── geodesy.py             # step distances, jitter filter
 │   │   ├── elevation.py           # hysteresis ascent/descent
 │   │   ├── profile.py             # profile bins, gradient, distribution
-│   │   ├── timing.py              # elapsed / moving / stopped / gaps
+│   │   ├── timing.py              # elapsed / moving / stopped / gaps, step states
 │   │   ├── climbs.py              # climb sections
 │   │   ├── analysis.py            # AnalysisParams, analyse(), ALGORITHM_VERSION
 │   │   ├── comparison.py          # compare(a, b) -> ComparisonResult
@@ -93,10 +93,15 @@ gpx_model/
 │   │   ├── geometry.py            # simplified geometry for the map (ADR-022),
 │   │   │                          #   positions at a distance (14.5)
 │   │   ├── paths.py               # path type and surface matching (ADR-025)
-│   │   ├── overlap.py             # how far two lines follow each other (13.3); plan points on an activity (15.6)
-│   │   ├── route.py               # a plan with its way back (ADR-032)
-│   │   ├── daylight.py            # sunrise, sunset, civil twilight (ADR-034)
-│   │   ├── heights.py             # height bands, climbing stretches (ADR-036)
+│   │   ├── overlap.py             # how far two lines follow each other (13.3),
+│   │   │                          #   in which direction (15.1), and
+│   │   │                          #   plan points on an activity (15.10)
+│   │   ├── route_groups.py        # activities on the same line (ADR-032)
+│   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
+│   │   ├── line_comparison.py     # walks of one line, aligned bin by bin (ADR-034)
+│   │   ├── route.py               # a plan with its way back (ADR-035)
+│   │   ├── daylight.py            # sunrise, sunset, civil twilight (ADR-037)
+│   │   ├── heights.py             # height bands, climbing stretches (ADR-039)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -122,7 +127,7 @@ gpx_model/
 │   │   └── diagnostics.py         # trend checks, extrapolation (ADR-024)
 │   ├── application/
 │   │   ├── tracks.py              # Workspace; import/list/show/compare/edit/delete;
-│   │   │                          #   the analysed route with its way back (ADR-032)
+│   │   │                          #   the analysed route with its way back (ADR-035)
 │   │   ├── scenarios.py           # estimate_duration, estimate_personal
 │   │   ├── elevation.py           # enrich_track, elevation_check, get_tiles
 │   │   ├── baseline.py            # personal_baseline, personal_assumptions
@@ -131,7 +136,10 @@ gpx_model/
 │   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
-│   │   ├── plans.py               # suggest_plans: the plan an activity followed
+│   │   ├── plans.py               # suggest_plans: the plan an activity followed;
+│   │   │                          #   suggest_activities: the reverse (15.4)
+│   │   ├── pacing.py              # pacing_of: where an activity's time went
+│   │   ├── same_line.py           # same_line_of: walks of an activity's line
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
@@ -184,6 +192,9 @@ gpx_model/
 │   ├── simulate_misspecification.py # the models under other time models (ADR-024)
 │   ├── synthetic_hikes.py         # synthetic GPX hikes with a known pace (ADR-021)
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
+│   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
+│   ├── eval_pacing.py             # pacing ratio against a known slowdown (ADR-033)
+│   ├── eval_line_comparison.py    # same-line alignment and noise floor (ADR-034)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml

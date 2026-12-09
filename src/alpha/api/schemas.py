@@ -219,7 +219,7 @@ class RouteLeg(Strict):
 
 
 class Route(Strict):
-    """A planned route's way back (Phase 15, ADR-032). Distances only."""
+    """A planned route's way back (Phase 15, ADR-035). Distances only."""
 
     return_way: ReturnWay | None
     return_track_id: int | None
@@ -476,10 +476,10 @@ class Scenarios(Strict):
     uncertainty_notes: list[str]
     timeline: "Timeline"
     daylight: "Daylight | None" = Field(
-        description="with a start time or a date: at the route's start (15.5)"
+        description="with a start time or a date: at the route's start (15.9)"
     )
     heights: "Heights | None" = Field(
-        description="height bands and climbing stretches (15.7); null without "
+        description="height bands and climbing stretches (15.11); null without "
         "a complete elevation profile"
     )
     elevation_series: ElevationSeries
@@ -512,7 +512,7 @@ class HeightParams(Strict):
 
 
 class Heights(Strict):
-    """Phase 15.7 (ADR-036): bands highest first, stretches in route order."""
+    """Phase 15.11 (ADR-039): bands highest first, stretches in route order."""
 
     provenance: Literal["estimated"]
     band_m: float
@@ -523,7 +523,7 @@ class Heights(Strict):
 
 
 class Daylight(Strict):
-    """Phase 15.5 (ADR-034): seconds after local midnight of ``date``, in
+    """Phase 15.9 (ADR-037): seconds after local midnight of ``date``, in
     this computer's time zone; null when it does not happen that day."""
 
     provenance: Literal["calculated"]
@@ -544,17 +544,17 @@ class TimelinePoint(Strict):
     moving_s: dict[str, float] = Field(description="per scenario label")
     clock_s: dict[str, float] | None = Field(
         description="with a start time: seconds after midnight of the start day, "
-        "per scenario label (Phase 15.4)"
+        "per scenario label (Phase 15.8)"
     )
     light: dict[str, Literal["day", "dawn", "dusk", "dark"]] | None = Field(
-        description="with a start time: daylight at the clock time (Phase 15.5)"
+        description="with a start time: daylight at the clock time (Phase 15.9)"
     )
 
 
 class Timeline(Strict):
     provenance: Literal["estimated"]
     note: str
-    start_time: str | None = Field(description="HH:MM given by the user (15.4)")
+    start_time: str | None = Field(description="HH:MM given by the user (15.8)")
     clock_note: str | None
     points: list[TimelinePoint] = Field(description="empty without complete elevation")
 
@@ -1062,6 +1062,22 @@ class ProgressRoute(Strict):
     activities: list[ProgressRouteActivity]
 
 
+class ProgressSameLineActivity(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    direction: Literal["same", "reversed", "unclear"]
+    route: int
+    moving_time_s: float | None
+    speed_factor: float | None
+
+
+class ProgressSameLine(Strict):
+    provenance: Literal["calculated"]
+    min_share: float
+    activities: list[ProgressSameLineActivity]
+
+
 class ProgressLeftOut(Strict):
     track_id: int
     name: str | None
@@ -1081,6 +1097,7 @@ class Progress(Strict):
     years: list[ProgressYear]
     bests: list[ProgressBest]
     repeated_routes: list[ProgressRoute]
+    same_line_routes: list[ProgressSameLine]
     left_out: list[ProgressLeftOut]
     notes: list[str]
 
@@ -1165,6 +1182,130 @@ class PlanSuggestions(Strict):
     provenance: Literal["calculated"]
     params: PlanSuggestionParams
     suggestions: list[PlanSuggestionItem]
+
+
+class ActivitySuggestionItem(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    activity_on_plan: float = Field(description="share of the activity near the plan")
+    plan_walked: float = Field(description="share of the plan near the activity")
+    linked_plan_id: int | None = Field(description="the plan it is linked to now")
+    direction: Literal["same", "reversed", "unclear"]
+
+
+class ActivitySuggestions(Strict):
+    """Activities that seem to have followed a plan (Phase 15.4); nothing is
+    linked."""
+
+    format_version: str
+    plan_id: int
+    activities_compared: int
+    provenance: Literal["calculated"]
+    params: PlanSuggestionParams
+    suggestions: list[ActivitySuggestionItem]
+
+
+# --- pacing (Phase 15.2, ADR-033) -------------------------------------------------
+
+
+class PacingBand(Strict):
+    band: str
+    distance_m: float
+    climb_m: float | None
+    moving_s: float
+    not_moving_s: float = Field(description="stops and recording gaps")
+    speed_m_s: float | None
+    vertical_m_h: float | None
+
+
+class PacingPart(Strict):
+    index: int
+    start_distance_m: float
+    end_distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+    moving_s: float
+    not_moving_s: float
+    din_moving_s: float | None
+    speed_factor: float | None
+
+
+class Pacing(Strict):
+    """Where an activity's time went; descriptive, not a fatigue estimate."""
+
+    format_version: str
+    track: StoredRef
+    provenance: Literal["calculated"]
+    analysis: AnalysisRef
+    elevation_series: ElevationSeries
+    params: dict[str, int]
+    unknown_reason: str | None
+    moving_time_s: float | None
+    bands: list[PacingBand]
+    parts: list[PacingPart]
+    last_to_first: float | None
+    last_to_first_beyond_chance: bool | None
+    chance_range: list[float] | None
+    notes: list[str]
+
+
+# --- walks of the same line (Phase 15.3, ADR-034) ---------------------------------
+
+
+class SameLineStretch(Strict):
+    index: int
+    start_distance_m: float
+    end_distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+
+
+class SameLineWalkStretch(Strict):
+    index: int
+    moving_s: float
+    not_moving_s: float
+    coverage: float = Field(description="share of the stretch near the walk")
+    din_moving_s: float | None
+    speed_factor: float | None
+    vs_reference_s: float | None = Field(
+        description="moving time minus the reference's; walks the same way only"
+    )
+    vs_reference_min: int | None = Field(
+        description="the same in whole minutes, from the times as shown"
+    )
+    beyond_chance: bool | None
+
+
+class SameLineWalk(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    reference: bool
+    direction: Literal["same", "reversed"]
+    share: float
+    moving_time_s: float
+    outside_moving_s: float
+    outside_not_moving_s: float
+    stretches: list[SameLineWalkStretch]
+
+
+class SameLine(Strict):
+    """An activity and the walks of its line, stretch by stretch; descriptive."""
+
+    format_version: str
+    track: StoredRef
+    provenance: Literal["calculated"]
+    analysis: AnalysisRef
+    elevation_series: ElevationSeries
+    params: dict[str, int | float]
+    chance_range: list[float] | None
+    unknown_reason: str | None
+    activities_compared: int
+    stretches: list[SameLineStretch]
+    walks: list[SameLineWalk]
+    left_out: list[ProgressLeftOut]
+    notes: list[str]
 
 
 # --- data check (Phase 13.5) ------------------------------------------------------

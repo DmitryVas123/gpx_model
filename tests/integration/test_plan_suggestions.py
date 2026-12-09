@@ -1,4 +1,5 @@
-"""Suggesting the plan an activity followed (Phase 13.3)."""
+"""Suggesting the plan an activity followed (Phase 13.3), and the activities
+that followed a plan (Phase 15.4)."""
 
 import io
 import json
@@ -9,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from alpha.api import create_app
-from alpha.application.plans import suggest_plans
+from alpha.application.plans import suggest_activities, suggest_plans
 from alpha.application.tracks import (
     InvalidEditError,
     Workspace,
@@ -105,3 +106,59 @@ def test_cli_and_api(tmp_path: Path) -> None:
         assert r.status_code == 200, r.text
         assert r.json()["suggestions"][0]["plan_id"] == same
         assert client.get(f"/tracks/{same}/plan-suggestions").status_code == 409
+
+
+def test_the_activities_that_followed_a_plan(ws: Workspace) -> None:
+    p = _store(ws, "p", plan("Plan", 2000, east_m=15), TrackKind.PLANNED)
+    other = _store(ws, "o", plan("Other", 2000), TrackKind.PLANNED)
+    first = _store(ws, "a", hike("A", 2000), TrackKind.ACTIVITY)
+    second = _store(ws, "b", hike("B", 2000), TrackKind.ACTIVITY)
+    half = _store(ws, "half", hike("Half", 1000), TrackKind.ACTIVITY)
+    edit_track(ws, second, planned_track_id=other)
+
+    view = suggest_activities(ws, p)
+    assert view.plan_id == p and view.activities_compared == 3
+    # All that follow it, best first, then by date; half the plan is too little.
+    ids = [s.track_id for s in view.suggestions]
+    assert ids == [first, second] and half not in ids
+    a, b = view.suggestions
+    assert a.activity_on_plan == 1.0 and a.plan_walked > 0.95
+    assert a.linked_plan_id is None and b.linked_plan_id == other
+    assert a.same_direction is True  # both walk north, as the plan
+
+    edit_track(ws, first, planned_track_id=p)
+    assert suggest_activities(ws, p).suggestions[0].linked_plan_id == p
+    with pytest.raises(InvalidEditError, match="planned routes"):
+        suggest_activities(ws, first)
+
+
+def test_activities_cli_and_api(tmp_path: Path) -> None:
+    ws = Workspace(tmp_path)
+    activity = _store(ws, "walk", hike("Walk", 2000), TrackKind.ACTIVITY)
+    same = _store(ws, "same", plan("Same line", 2000), TrackKind.PLANNED)
+    alone = _store(ws, "alone", plan("Alone", 2000, east_m=500), TrackKind.PLANNED)
+    ws.close()
+    argv = ["--data-dir", str(tmp_path), "suggest-activities"]
+    out = io.StringIO()
+    assert main([*argv, str(same)], out=out) == EXIT_OK
+    text = out.getvalue()
+    assert f"#{activity} Walk" in text and "100% of the activity on the plan" in text
+    assert f"alpha edit ID --planned-track {same}" in text
+    out = io.StringIO()
+    assert main([*argv, str(alone)], out=out) == EXIT_OK
+    assert f"No stored activity follows plan #{alone}" in out.getvalue()
+    out = io.StringIO()
+    main([*argv, str(same), "--json"], out=out)
+    report = json.loads(out.getvalue())
+    assert report["format_version"] == "36"
+    assert report["suggestions"][0]["track_id"] == activity
+    assert '"lat' not in out.getvalue() and "46.0" not in out.getvalue()
+
+    with TestClient(create_app(tmp_path)) as client:
+        r = client.get(f"/tracks/{same}/activity-suggestions")
+        assert r.status_code == 200, r.text
+        assert r.json()["suggestions"][0]["linked_plan_id"] is None
+        assert r.json()["suggestions"][0]["direction"] == "same"
+        r = client.get(f"/tracks/{activity}/activity-suggestions")
+        assert r.status_code == 409
+        assert client.get("/tracks/99/activity-suggestions").status_code == 404

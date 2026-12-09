@@ -116,7 +116,7 @@ class Track:
 
 
 class ReturnWay(StrEnum):
-    """How a planned route comes back to its start (Phase 15, ADR-032). Set
+    """How a planned route comes back to its start (Phase 15, ADR-035). Set
     by the user only; ALPHA never chooses a way."""
 
     SAME = "same"  # the route itself, reversed

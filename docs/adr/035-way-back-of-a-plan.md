@@ -1,4 +1,4 @@
-# ADR-032: The way back of a planned route
+# ADR-035: The way back of a planned route
 
 **Status:** Accepted
 **Date:** 2026-12-06
@@ -74,4 +74,4 @@ Options considered:
 -   Plan suggestions for an activity (Phase 13.3) still compare the
     activity with the stored line of each plan.
 -   Season and conditions do not enter the estimate; a descriptive winter
-    conditions factor is Phase 15.3 (ADR-030 gates).
+    conditions factor is Phase 15.7 (ADR-030 gates).

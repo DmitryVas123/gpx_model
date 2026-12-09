@@ -256,7 +256,7 @@ class TrackWeatherRow(Base):
 
 
 class PlanReturnRow(Base):
-    """How a planned route comes back to its start (Phase 15, ADR-032): the
+    """How a planned route comes back to its start (Phase 15, ADR-035): the
     same way reversed, or another planned route. Set by the user only; the
     stored points of either route are never changed."""
 

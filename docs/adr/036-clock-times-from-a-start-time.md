@@ -1,4 +1,4 @@
-# ADR-033: Clock times from a start time
+# ADR-036: Clock times from a start time
 
 **Status:** Accepted
 **Date:** 2026-12-06
@@ -12,7 +12,7 @@
 
 The timeline (Phase 14.1) gives moving time from the start. Before a
 hike the question is often "if we start at 10:00, when are we at the top,
-and when back?" (Phase 15.4). That needs a start time and a decision on
+and when back?" (Phase 15.8). That needs a start time and a decision on
 where the breaks go.
 
 Options for breaks:
@@ -27,7 +27,7 @@ Options for breaks:
 
 Options for the start time:
 
--   **Stored on the plan** (like the way back, ADR-032): a schema change
+-   **Stored on the plan** (like the way back, ADR-035): a schema change
     for a value that changes with every trip.
 -   **A request option** (chosen), like the break minutes: `--start HH:MM`
     in the CLI, `start=HH:MM` in the API, and a field on the page shared

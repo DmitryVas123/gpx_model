@@ -6,6 +6,7 @@ Floats are rounded here, at the boundary, never inside calculations.
 
 import hashlib
 import json
+import math
 from collections.abc import Sequence
 from dataclasses import fields
 from datetime import UTC, datetime
@@ -15,10 +16,12 @@ from alpha.application.alternatives import Alternatives
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView
+from alpha.application.pacing import PacingView
 from alpha.application.paths import PathComparisonView, PathView
-from alpha.application.plans import PlanSuggestions
+from alpha.application.plans import ActivitySuggestions, PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
+from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import ObservedTime, PlanAgainstActivity
 from alpha.application.tracks import ProfilePreview, RouteInfo, TrackView
 from alpha.application.weather import WeatherView
@@ -33,6 +36,8 @@ from alpha.domain.comparison import ComparisonResult
 from alpha.domain.daylight import DaylightClock, light_at
 from alpha.domain.geometry import TrackGeometry
 from alpha.domain.heights import HeightProfile
+from alpha.domain.line_comparison import STRETCH_CHANCE
+from alpha.domain.pacing import LAST_TO_FIRST_CHANCE
 from alpha.domain.paths import PathDifference, PathSummary, surface_group
 from alpha.domain.profile import ProfileBin
 from alpha.domain.quality import QualityWarning
@@ -70,7 +75,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "35"
+REPORT_FORMAT_VERSION = "36"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -416,7 +421,7 @@ def scenario_report(
     daylight: DaylightClock | None = None,
 ) -> dict[str, Any]:
     """Scenario estimates with their assumptions, plus observed times. With
-    ``start_s`` (seconds after midnight, Phase 15.4) the timeline carries
+    ``start_s`` (seconds after midnight, Phase 15.8) the timeline carries
     estimated clock times."""
     a = result.assumptions
     clocks = None if start_s is None else clock_times(result, start_s)
@@ -487,14 +492,14 @@ def scenario_report(
                         s.label: round(m, 0)
                         for s, m in zip(result.scenarios, p.moving_s, strict=True)
                     },
-                    # Seconds after midnight of the start day (Phase 15.4).
+                    # Seconds after midnight of the start day (Phase 15.8).
                     "clock_s": None
                     if clocks is None
                     else {
                         s.label: round(c / 60) * 60
                         for s, c in zip(result.scenarios, clocks[i], strict=True)
                     },
-                    # Daylight at that clock time (Phase 15.5).
+                    # Daylight at that clock time (Phase 15.9).
                     "light": None
                     if clocks is None or daylight is None
                     else {
@@ -523,7 +528,7 @@ HEIGHTS_NOTE = (
 
 
 def heights_report(h: HeightProfile | None) -> dict[str, Any] | None:
-    """Phase 15.7: height bands and climbing stretches, estimated."""
+    """Phase 15.11: height bands and climbing stretches, estimated."""
     if h is None:
         return None
     p = h.params
@@ -570,7 +575,7 @@ DAYLIGHT_NOTE = (
 
 
 def daylight_report(d: DaylightClock | None) -> dict[str, Any] | None:
-    """Phase 15.5: times only, never the place they were computed for."""
+    """Phase 15.9: times only, never the place they were computed for."""
     if d is None:
         return None
     sign = "-" if d.utc_offset_s < 0 else "+"
@@ -1184,7 +1189,7 @@ def stored_track_report(view: TrackView) -> dict[str, Any]:
 
 
 def route_report(route: RouteInfo | None) -> dict[str, Any] | None:
-    """A planned route's way back (Phase 15, ADR-032); null for other
+    """A planned route's way back (Phase 15, ADR-035); null for other
     tracks. Distances only, never coordinates."""
     if route is None:
         return None
@@ -1224,7 +1229,15 @@ PROGRESS_NOTES = (
     "Seasons are meteorological (whole months; winter is December to February "
     "in the northern hemisphere, June to August in the southern one). "
     "Conditions and equipment are your own notes; ALPHA does not judge them.",
+    "Same line: activities that each follow the other's line for at least the "
+    "share shown, recognised by their shape (provisional thresholds). "
+    "Calculated, not linked: your personal speeds still group routes by the "
+    "linked plan.",
 )
+
+
+# Relative to the first activity of a same-line group (ADR-032).
+_DIRECTION = {True: "same", False: "reversed", None: "unclear"}
 
 
 def progress_report(view: ProgressView) -> dict[str, Any]:
@@ -1242,6 +1255,7 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
             "started_at_utc": _iso(a.started_at_utc),
         }
 
+    points = {a.track_id: a for a in view.points}
     notes = list(PROGRESS_NOTES)
     undated = sum(1 for a in view.points if a.started_at_utc is None)
     if undated:
@@ -1260,7 +1274,11 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
     return {
         "format_version": REPORT_FORMAT_VERSION,
         "synthetic_data": view.baseline.synthetic_data,
-        "params": {"min_climb_gain_m": view.params.min_climb_gain_m},
+        "params": {
+            "min_climb_gain_m": view.params.min_climb_gain_m,
+            "same_line_min_share": view.route_group_params.min_share,
+            "same_line_max_distance_m": view.route_group_params.max_distance_m,
+        },
         "reference": f.reference.label,
         "fitted": {
             "status": str(f.status),
@@ -1344,6 +1362,23 @@ def progress_report(view: ProgressView) -> dict[str, Any]:
                 ],
             }
             for r in view.repeated
+        ],
+        "same_line_routes": [
+            {
+                "provenance": "calculated",
+                "min_share": round(g.min_score, 3),
+                "activities": [
+                    {
+                        **who(points[m.track_id]),
+                        "direction": _DIRECTION[m.same_direction],
+                        "route": points[m.track_id].route,
+                        "moving_time_s": _round(points[m.track_id].moving_time_s, 0),
+                        "speed_factor": _round(points[m.track_id].speed_factor, 3),
+                    }
+                    for m in g.members
+                ],
+            }
+            for g in view.same_line
         ],
         "left_out": [
             {"track_id": x.track_id, "name": x.name, "reason": x.reason}
@@ -1448,6 +1483,188 @@ def weather_report(view: WeatherView) -> dict[str, Any]:
     }
 
 
+# --- pacing (Phase 15.2, ADR-033) ----------------------------------------------
+
+PACING_NOTES = (
+    "Pacing is calculated from your recording: moving time for every 50 m of "
+    "the way, with stops and recording gaps counted apart as not moving.",
+    "The speed factor of a part is the time a standard hiker (DIN 33466) needs "
+    "for its distance, ascent, and descent, divided by your moving time there: "
+    "above 1 is faster than the standard hiker. Last against first compares "
+    "the two for their terrain; it does not say why one was slower "
+    "(tiredness, path surface, weather, or a short stop not recognised as one "
+    "all look the same).",
+    "On generated hikes without any slowdown, last against first ranged from "
+    "about 0.82 to 1.07 in three parts: a single hike in that range shows no "
+    "difference ALPHA can tell apart from chance.",
+)
+
+
+def pacing_report(view: PacingView) -> dict[str, Any]:
+    """Pace by gradient band and by part of an activity. Descriptive only."""
+    r, p = view.record, view.pacing
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+        "provenance": "calculated",
+        "analysis": {
+            "algorithm_version": view.analysis.algorithm_version,
+            "params_hash": view.analysis.params_hash,
+        },
+        "elevation_series": elevation_series_report(view.dem),
+        "params": {"parts": view.params.parts},
+        "unknown_reason": view.unknown_reason,
+        "moving_time_s": None if p is None else round(p.moving_s, 0),
+        "bands": []
+        if p is None
+        else [
+            {
+                "band": b.band,
+                "distance_m": round(b.distance_m, 1),
+                "climb_m": _round(b.climb_m, 1),
+                "moving_s": round(b.moving_s, 0),
+                "not_moving_s": round(b.not_moving_s, 0),
+                "speed_m_s": _round(b.speed_m_s, 3),
+                "vertical_m_h": _round(b.vertical_m_h, 0),
+            }
+            for b in p.bands
+        ],
+        "parts": []
+        if p is None
+        else [
+            {
+                "index": x.index,
+                "start_distance_m": round(x.start_distance_m, 1),
+                "end_distance_m": round(x.end_distance_m, 1),
+                "ascent_m": _round(x.ascent_m, 1),
+                "descent_m": _round(x.descent_m, 1),
+                "moving_s": round(x.moving_s, 0),
+                "not_moving_s": round(x.not_moving_s, 0),
+                "din_moving_s": _round(x.din_moving_s, 0),
+                "speed_factor": _round(x.speed_factor, 3),
+            }
+            for x in p.parts
+        ],
+        "last_to_first": None if p is None else _round(p.last_to_first, 3),
+        "last_to_first_beyond_chance": None
+        if p is None
+        else p.last_to_first_beyond_chance,
+        "chance_range": list(LAST_TO_FIRST_CHANCE) if view.params.parts == 3 else None,
+        "notes": list(PACING_NOTES),
+    }
+
+
+# --- walks of the same line (Phase 15.3, ADR-034) --------------------------------
+
+SAME_LINE_NOTES = (
+    "Each walk is matched to this activity's line every 50 m; its moving and "
+    "not-moving time go to the stretch of the line it was on. Time more than "
+    "50 m from the line counts as outside the line.",
+    "The speed factor of a stretch is the time a standard hiker (DIN 33466) "
+    "needs for the stretch in the walk's direction, divided by the walk's "
+    "moving time there; unknown where the walk covered less than 80 % of the "
+    "stretch. The minutes compare a walk the same way round with this "
+    "activity. It shows where a walk took longer, not why.",
+    "On generated repeats by the same hiker, a stretch's moving time against "
+    "this activity's ranged from about 0.90 to 1.12 times in five stretches "
+    "(0.92 to 1.08 in three, 0.85 to 1.16 in ten): a difference in that range "
+    "is not distinguishable from chance. Differences outside it are marked.",
+)
+
+
+def _shown_minutes(seconds: float) -> int:
+    """Whole minutes as the page and the CLI show a time (half up)."""
+    return math.floor(round(seconds, 0) / 60 + 0.5)
+
+
+def _minutes_apart(
+    moving_s: float, reference_s: float, difference_s: float | None
+) -> int | None:
+    """The difference of the two times as shown, so it adds up on the page."""
+    if difference_s is None:
+        return None
+    return _shown_minutes(moving_s) - _shown_minutes(reference_s)
+
+
+def same_line_report(view: SameLineView) -> dict[str, Any]:
+    """One activity and the walks that follow its line, stretch by stretch.
+    Distances along the line and times; no coordinates."""
+    r, c, lp = view.record, view.comparison, view.params
+    ref_moving = (
+        {} if c is None else {x.index: x.moving_s for x in c.walks[0].stretches}
+    )
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+        "provenance": "calculated",
+        "analysis": {
+            "algorithm_version": view.analysis.algorithm_version,
+            "params_hash": view.analysis.params_hash,
+        },
+        "elevation_series": elevation_series_report(view.dem),
+        "params": {
+            "stretches": lp.stretches,
+            "max_distance_m": lp.max_distance_m,
+            "min_share": lp.min_share,
+            "min_coverage": lp.min_coverage,
+        },
+        "chance_range": None
+        if lp.stretches not in STRETCH_CHANCE
+        else list(STRETCH_CHANCE[lp.stretches]),
+        "unknown_reason": view.unknown_reason,
+        "activities_compared": view.activities_compared,
+        "stretches": []
+        if c is None
+        else [
+            {
+                "index": x.index,
+                "start_distance_m": round(x.start_distance_m, 1),
+                "end_distance_m": round(x.end_distance_m, 1),
+                "ascent_m": _round(x.ascent_m, 1),
+                "descent_m": _round(x.descent_m, 1),
+            }
+            for x in c.stretches
+        ],
+        "walks": []
+        if c is None
+        else [
+            {
+                "track_id": w.track_id,
+                "name": view.walks[w.track_id].name,
+                "started_at_utc": _iso(view.walks[w.track_id].started_at_utc),
+                "reference": w.track_id == r.id,
+                "direction": "reversed" if w.reversed else "same",
+                "share": round(w.score, 3),
+                "moving_time_s": round(w.moving_s, 0),
+                "outside_moving_s": round(w.outside_moving_s, 0),
+                "outside_not_moving_s": round(w.outside_not_moving_s, 0),
+                "stretches": [
+                    {
+                        "index": x.index,
+                        "moving_s": round(x.moving_s, 0),
+                        "not_moving_s": round(x.not_moving_s, 0),
+                        "coverage": round(x.coverage, 3),
+                        "din_moving_s": _round(x.din_moving_s, 0),
+                        "speed_factor": _round(x.speed_factor, 3),
+                        "vs_reference_s": _round(x.vs_reference_s, 0),
+                        "vs_reference_min": _minutes_apart(
+                            x.moving_s, ref_moving[x.index], x.vs_reference_s
+                        ),
+                        "beyond_chance": x.beyond_chance,
+                    }
+                    for x in w.stretches
+                ],
+            }
+            for w in c.walks
+        ],
+        "left_out": [
+            {"track_id": x.track_id, "name": x.name, "reason": x.reason}
+            for x in view.left_out
+        ],
+        "notes": list(SAME_LINE_NOTES),
+    }
+
+
 # --- suggested plan (Phase 13.3) ------------------------------------------------
 
 
@@ -1471,6 +1688,34 @@ def plan_suggestions_report(v: PlanSuggestions) -> dict[str, Any]:
                 "activity_on_plan": round(s.activity_on_plan, 3),
                 "plan_walked": round(s.plan_walked, 3),
                 "linked": s.linked,
+            }
+            for s in v.suggestions
+        ],
+    }
+
+
+def activity_suggestions_report(v: ActivitySuggestions) -> dict[str, Any]:
+    """Activities that seem to have followed the plan (Phase 15.4); shares,
+    no coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "plan_id": v.plan_id,
+        "activities_compared": v.activities_compared,
+        "provenance": "calculated",
+        "params": {
+            "max_distance_m": v.params.max_distance_m,
+            "sample_spacing_m": v.params.sample_spacing_m,
+            "min_share": v.params.min_share,
+        },
+        "suggestions": [
+            {
+                "track_id": s.track_id,
+                "name": s.name,
+                "started_at_utc": _iso(s.started_at_utc),
+                "activity_on_plan": round(s.activity_on_plan, 3),
+                "plan_walked": round(s.plan_walked, 3),
+                "linked_plan_id": s.linked_plan_id,
+                "direction": _DIRECTION[s.same_direction],
             }
             for s in v.suggestions
         ],

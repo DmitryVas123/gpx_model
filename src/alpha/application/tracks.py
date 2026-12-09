@@ -52,7 +52,7 @@ from alpha.persistence import (
 )
 
 DATABASE_FILENAME = "alpha.db"
-# Way back (Phase 15, ADR-032). A second plan must start or end within this
+# Way back (Phase 15, ADR-035). A second plan must start or end within this
 # straight-line distance of the route's end: the gap is not walked in the
 # estimate, so a larger one would hide part of the hike.
 MAX_RETURN_GAP_M = 1000.0
@@ -264,7 +264,7 @@ def stored_series(repo: Repository, track_id: int, params: AnalysisParams) -> Tr
 def joined_route(
     repo: Repository, record: TrackRecord, params: AnalysisParams | None
 ) -> JoinedRoute | None:
-    """A planned route followed by its way back (Phase 15, ADR-032), or None
+    """A planned route followed by its way back (Phase 15, ADR-035), or None
     without one. ``params`` selects the elevation series of both legs (no
     fallback: a DEM series needs a DEM profile of both); None reads the
     recorded points (for the map and the GPX export)."""
@@ -363,7 +363,7 @@ class RouteLeg:
 
 @dataclass(frozen=True)
 class RouteInfo:
-    """A planned route's way back (Phase 15, ADR-032). Distances only, never
+    """A planned route's way back (Phase 15, ADR-035). Distances only, never
     coordinates."""
 
     return_way: ReturnWay | None
@@ -503,7 +503,7 @@ def edit_track(
     route (after applying ``kind``). Cached analyses are dropped when kind or
     elevation source change, because their warnings mention the old values.
 
-    The way back (Phase 15, ADR-032) applies to planned routes: the same way
+    The way back (Phase 15, ADR-035) applies to planned routes: the same way
     reversed, or another planned route (``return_track_id``) starting or
     ending within ``MAX_RETURN_GAP_M`` of this route's end. Changing it drops
     the cached analyses; a track that stops being a plan loses its way back,

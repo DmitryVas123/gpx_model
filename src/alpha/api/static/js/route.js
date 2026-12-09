@@ -1,4 +1,4 @@
-// A planned route's way back (Phase 15, ADR-032): the same way reversed, or
+// A planned route's way back (Phase 15, ADR-035): the same way reversed, or
 // another planned route the user chose. ALPHA never chooses a way itself.
 
 import { loadPreviews, state } from "./api.js";

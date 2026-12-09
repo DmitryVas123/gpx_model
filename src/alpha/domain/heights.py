@@ -1,4 +1,4 @@
-"""Elevation along the way (Phase 15.7, ADR-036): how much of the route,
+"""Elevation along the way (Phase 15.11, ADR-039): how much of the route,
 and how much estimated moving time, lies in each height band, and the
 longest stretches that climb without a real descent.
 

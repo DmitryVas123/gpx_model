@@ -1,5 +1,5 @@
-"""Sunrise, sunset, and civil twilight for a place and a date (Phase 15.5,
-ADR-034).
+"""Sunrise, sunset, and civil twilight for a place and a date (Phase 15.9,
+ADR-037).
 
 The NOAA solar-position approximation (equation of time and declination
 from the fractional year), refined once at each event's own time; within

@@ -110,7 +110,7 @@ class ScenarioResult:
     scenarios: tuple[DurationScenario, ...]  # ordered as the multipliers given
     uncertainty_notes: tuple[str, ...]
     timeline: tuple[TimelinePoint, ...] = ()  # empty without a usable profile
-    # Height bands and climbing stretches, baseline scenario (Phase 15.7);
+    # Height bands and climbing stretches, baseline scenario (Phase 15.11);
     # None without a usable profile.
     heights: HeightProfile | None = None
 
@@ -322,7 +322,7 @@ def heights(
     breakdown: Callable[..., ScenarioBreakdown] | None = None,
     params: HeightParams | None = None,
 ) -> HeightProfile | None:
-    """Height bands and climbing stretches (Phase 15.7) with the method's
+    """Height bands and climbing stretches (Phase 15.11) with the method's
     moving time up to each bin boundary, as in the timeline."""
     calc = breakdown or din33466_breakdown
     scaled = _scales(analysis)
@@ -428,7 +428,7 @@ def din_assumptions(
     )
 
 
-# --- clock times from a start time (Phase 15.4) -------------------------------------
+# --- clock times from a start time (Phase 15.8) -------------------------------------
 
 DAY_S = 86_400.0
 
