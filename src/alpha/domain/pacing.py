@@ -198,6 +198,30 @@ def _bands(
     return tuple(out)
 
 
+def equal_parts(bins: tuple[ProfileBin, ...], parts: int) -> np.ndarray:
+    """Index of the equal stretch of distance each bin is in, by its midpoint."""
+    starts = np.array([b.start_distance_m for b in bins])
+    ends = np.array([b.end_distance_m for b in bins])
+    at = (starts + ends) / 2 / float(ends[-1]) * parts
+    return np.asarray(np.minimum(at, parts - 1), dtype=np.int64)
+
+
+def scaled_up_down(
+    change: FloatArray | None, analysis: Analysis
+) -> tuple[FloatArray, FloatArray] | None:
+    """Ascent and descent per bin, scaled so they add up to the activity's
+    ascent and descent (as the timeline, Phase 14.1); None without them."""
+    s = analysis.summary
+    if change is None or s.ascent_m is None or s.descent_m is None:
+        return None
+    up, down = np.maximum(change, 0.0), np.maximum(-change, 0.0)
+    total_up, total_down = float(up.sum()), float(down.sum())
+    return (
+        up * (s.ascent_m / total_up if total_up > 0 else 0.0),
+        down * (s.descent_m / total_down if total_down > 0 else 0.0),
+    )
+
+
 def _parts(
     bins: tuple[ProfileBin, ...],
     moving: FloatArray,
@@ -206,18 +230,10 @@ def _parts(
     analysis: Analysis,
     pp: PacingParams,
 ) -> tuple[PartPace, ...]:
-    s = analysis.summary
     starts = np.array([b.start_distance_m for b in bins])
     ends = np.array([b.end_distance_m for b in bins])
-    total = float(ends[-1])
-    part_of = np.minimum((starts + ends) / 2 / total * pp.parts, pp.parts - 1)
-    part_of = part_of.astype(np.int64)
-
-    scale_up = scale_down = None
-    if change is not None and s.ascent_m is not None and s.descent_m is not None:
-        ups, downs = np.maximum(change, 0).sum(), np.maximum(-change, 0).sum()
-        scale_up = s.ascent_m / ups if ups > 0 else 0.0
-        scale_down = s.descent_m / downs if downs > 0 else 0.0
+    part_of = equal_parts(bins, pp.parts)
+    up_down = scaled_up_down(change, analysis)
 
     out = []
     for k in range(pp.parts):
@@ -225,9 +241,9 @@ def _parts(
         if not m.any():  # fewer bins than parts: a very short activity
             continue
         ascent = descent = din = None
-        if change is not None and scale_up is not None and scale_down is not None:
-            ascent = float(np.maximum(change[m], 0).sum()) * scale_up
-            descent = float(np.maximum(-change[m], 0).sum()) * scale_down
+        if up_down is not None:
+            ascent = float(up_down[0][m].sum())
+            descent = float(up_down[1][m].sum())
             distance = float((ends[m] - starts[m]).sum())
             din = din33466_breakdown(
                 ScenarioInputs(distance, ascent, descent), DIN_33466_STANDARD

@@ -50,10 +50,10 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
     different hikes.
   - **Partly there:** time and m/h per climb section (UX review 2) and the
     fastest climb. Recognising the same climb needs the overlap on sections.
-- [ ] **Matched Activity Comparison**
+- [x] **Matched Activity Comparison** (Phase 15.3, ADR-034)
   - **Summary:** Side-by-side performance of activities on the same route.
-  - **Partly there:** Compare and the repeated-routes table.
-  - **Depends on:** Automatic Repeated Route Detection.
+  - **Done:** `alpha same-line` and "Walks of this line" on an activity's
+    Overview; stretch by stretch, descriptive only.
 - [ ] **Exportable Activity Reports**
   - **Summary:** One page per activity to print or save as PDF.
   - **Do together with:** the printable plan sheet (Phase 14).

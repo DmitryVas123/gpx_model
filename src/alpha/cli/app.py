@@ -41,6 +41,7 @@ from alpha.application.profiles import (
     open_profile,
 )
 from alpha.application.progress import progress
+from alpha.application.same_line import same_line_of
 from alpha.application.scenarios import (
     estimate_duration,
     estimate_personal,
@@ -79,6 +80,7 @@ from alpha.dem import (
     open_dem,
 )
 from alpha.domain.analysis import AnalysisParams, analyse
+from alpha.domain.line_comparison import LineComparisonParams
 from alpha.domain.pacing import PacingParams
 from alpha.domain.paths import PathParams
 from alpha.domain.progress import ProgressParams
@@ -113,6 +115,7 @@ from alpha.report import (
     path_report,
     plan_suggestions_report,
     progress_report,
+    same_line_report,
     scenario_report,
     stored_track_ref,
     stored_track_report,
@@ -601,6 +604,21 @@ def _parser() -> argparse.ArgumentParser:
     _add_analysis_options(sub)
 
     sub = command(
+        "same-line",
+        "an activity and the walks of its line, stretch by stretch: where one "
+        "took longer than another",
+        _same_line,
+    )
+    sub.add_argument("track_id", type=int)
+    sub.add_argument(
+        "--stretches",
+        type=int,
+        default=5,
+        help="equal stretches of the line's distance (2-20)",
+    )
+    _add_analysis_options(sub)
+
+    sub = command(
         "suggest-plan",
         "which stored planned route an activity seems to have followed "
         "(nothing is linked)",
@@ -839,6 +857,25 @@ def _pacing(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(pacing_report(view)))
         else:
             render.pacing(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _same_line(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+        line_params = LineComparisonParams(stretches=args.stretches)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        view = same_line_of(ws, args.track_id, params, line_params)
+        if args.json:
+            out.write(to_json(same_line_report(view)))
+        else:
+            render.same_line(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

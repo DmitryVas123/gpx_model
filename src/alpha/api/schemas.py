@@ -1113,6 +1113,59 @@ class Pacing(Strict):
     notes: list[str]
 
 
+# --- walks of the same line (Phase 15.3, ADR-034) ---------------------------------
+
+
+class SameLineStretch(Strict):
+    index: int
+    start_distance_m: float
+    end_distance_m: float
+    ascent_m: float | None
+    descent_m: float | None
+
+
+class SameLineWalkStretch(Strict):
+    index: int
+    moving_s: float
+    not_moving_s: float
+    coverage: float = Field(description="share of the stretch near the walk")
+    din_moving_s: float | None
+    speed_factor: float | None
+    vs_reference_s: float | None = Field(
+        description="moving time minus the reference's; walks the same way only"
+    )
+
+
+class SameLineWalk(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    reference: bool
+    direction: Literal["same", "reversed"]
+    share: float
+    moving_time_s: float
+    outside_moving_s: float
+    outside_not_moving_s: float
+    stretches: list[SameLineWalkStretch]
+
+
+class SameLine(Strict):
+    """An activity and the walks of its line, stretch by stretch; descriptive."""
+
+    format_version: str
+    track: StoredRef
+    provenance: Literal["calculated"]
+    analysis: AnalysisRef
+    elevation_series: ElevationSeries
+    params: dict[str, int | float]
+    unknown_reason: str | None
+    activities_compared: int
+    stretches: list[SameLineStretch]
+    walks: list[SameLineWalk]
+    left_out: list[ProgressLeftOut]
+    notes: list[str]
+
+
 # --- data check (Phase 13.5) ------------------------------------------------------
 
 

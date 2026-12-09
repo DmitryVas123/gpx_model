@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `32`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `33`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -591,6 +591,8 @@ Format history:
     ADR-032).
 -   32 added the pacing report (`alpha pacing --json`,
     `GET /tracks/{id}/pacing`; §7.15, ADR-033).
+-   33 added the same-line report (`alpha same-line --json`,
+    `GET /tracks/{id}/same-line`; §7.16, ADR-034).
 
 The report itself contains:
 
@@ -1322,6 +1324,50 @@ def pacing(track, analysis, params) -> Pacing | None   # None: no usable time
     usable timestamps; then `bands` and `parts` are empty),
     `moving_time_s`, `bands[]`, `parts[]`, `last_to_first`, `notes`. No
     coordinates.
+
+### 7.16 Walks of the same line (Phase 15.3, ADR-034)
+
+``` python
+@dataclass(frozen=True)
+class LineComparisonParams:       # not part of AnalysisParams or its hash
+    stretches: int = 5            # 2-20 equal stretches of the reference
+    max_distance_m: float = 50.0  # as ADR-032
+    sample_spacing_m: float = 25.0
+    min_share: float = 0.8        # members: both ways, as ADR-032
+    max_skip_bins: int = 3        # reference bins one walk bin may move on
+    min_coverage: float = 0.8     # of a stretch, for a factor or difference
+
+def compare_line(reference, others, params) -> LineComparison | None
+```
+
+-   Members: `route_groups.followers`, the activities whose line and the
+    reference's follow each other by at least `min_share` (overlap score,
+    §7.12), ordered by date after the reference.
+-   Alignment: each walk's profile bins to the reference's bins at their
+    midpoints; the monotone path with the smallest summed distance, each
+    capped at `max_distance_m`, at most `max_skip_bins` per step, wrapping
+    on a loop, resuming anywhere after a recording gap. Reversed when the
+    fit against the reversed reference is less than half as far off.
+-   Stretches: the reference's bins by midpoint into `stretches` equal
+    stretches; `ascent_m` / `descent_m` scaled as in §7.15.
+-   Per walk and stretch: `moving_s` and `not_moving_s` of the bins
+    matched to it (moving clock of §7.15); `coverage` = share of the
+    stretch's reference bins within `max_distance_m` of the walk's bins;
+    `din_moving_s` for the stretch in the walk's direction (ascent and
+    descent swapped when reversed) and `speed_factor` = `din_moving_s` /
+    `moving_s`, null below `min_coverage`; `vs_reference_s` = moving time
+    minus the reference's, walks the same way only, null below
+    `min_coverage` in either. Bins farther than `max_distance_m` from
+    their matched bin count as `outside_moving_s` / `outside_not_moving_s`.
+-   JSON (`alpha same-line ID --json`, `GET
+    /tracks/{id}/same-line?stretches=`): `format_version`, `track`,
+    `provenance` (`calculated`), `analysis`, `elevation_series`, `params`,
+    `unknown_reason` (planned route, no usable timestamps, or no other
+    activity follows its line), `activities_compared`, `stretches[]`,
+    `walks[]` (the reference first, `reference`, `direction` `same` /
+    `reversed`, `share`, `moving_time_s`, outside times, `stretches[]`),
+    `left_out[]` (followers without timestamps or without the DEM series),
+    `notes`. Distances along the reference and times only; no coordinates.
 
 ## 8. Data quality
 

@@ -6,6 +6,17 @@ with each release.
 
 ## Unreleased
 
+-   **Walks of the same line (15.3):** `alpha same-line ID [--stretches
+    N]`, `GET /tracks/{id}/same-line`, and "Walks of this line" on an
+    activity's Overview put the activities that follow its line side by
+    side. Each walk is aligned to the line bin by bin, the same way or
+    the other way round, begun anywhere on a loop. Per stretch it shows
+    the moving and not-moving time, how much of the stretch was covered,
+    the speed factor for the walk's direction, and for walks the same way
+    the difference to this activity. Time off the line counts as outside.
+    Descriptive only, with its synthetic noise floor stated (about
+    0.90–1.12 per stretch; ADR-034; report format `33`).
+    `scripts/eval_line_comparison.py` measures it.
 -   **Pacing (15.2):** `alpha pacing ID [--parts N]`, `GET
     /tracks/{id}/pacing`, and an activity's Overview show where the time
     went: moving and not-moving time, speed, and vertical rate per gradient

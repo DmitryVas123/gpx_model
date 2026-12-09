@@ -22,6 +22,7 @@ from alpha.application.paths import (
 )
 from alpha.application.plans import PlanSuggestions
 from alpha.application.progress import ProgressView
+from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import PlanAgainstActivity, ScenarioView
 from alpha.application.tracks import LikelyDuplicate, TrackComparison, TrackListItem
 from alpha.application.weather import WeatherView
@@ -1387,6 +1388,77 @@ def pacing(v: PacingView, out: TextIO) -> None:
         "above 1 is faster than the standard hiker.",
         file=out,
     )
+
+
+def same_line(v: SameLineView, out: TextIO) -> None:
+    """An activity and the walks of its line, stretch by stretch (ADR-034)."""
+    print(record_line(v.record), file=out)
+    c, lp = v.comparison, v.params
+    if c is None or len(c.walks) < 2:
+        print(
+            f"  No comparison: {v.unknown_reason} (checked "
+            f"{v.activities_compared} other activities; both ways at least "
+            f"{lp.min_share:.0%} within {lp.max_distance_m:g} m).",
+            file=out,
+        )
+    if c is not None and len(c.walks) >= 2:
+        series = "recorded" if v.dem is None else f"DEM {v.dem.dataset_id}"
+        print(
+            f"  Walks of this line (calculated; elevation: {series}), "
+            f"{len(c.stretches)} stretches:",
+            file=out,
+        )
+        for st in c.stretches:
+            updown = (
+                "-"
+                if st.ascent_m is None or st.descent_m is None
+                else f"+{st.ascent_m:.0f} m / -{st.descent_m:.0f} m"
+            )
+            print(
+                f"    {st.index + 1}  {st.start_distance_m / 1000:5.1f}-"
+                f"{st.end_distance_m / 1000:.1f} km  {updown}",
+                file=out,
+            )
+        for w in c.walks:
+            r = v.walks[w.track_id]
+            date = (
+                "undated"
+                if r.started_at_utc is None
+                else f"{r.started_at_utc:%Y-%m-%d}"
+            )
+            role = (
+                "this activity"
+                if w.track_id == v.record.id
+                else f"{'other way round' if w.reversed else 'same way'}, "
+                f"{w.score:.0%} shared"
+            )
+            print(
+                f"  #{w.track_id} {r.name or '(no name)'} ({date}; {role}): "
+                f"moving {hm(w.moving_s)}, outside the line {hm(w.outside_moving_s)}",
+                file=out,
+            )
+            for x in w.stretches:
+                factor = "-" if x.speed_factor is None else f"x{x.speed_factor:.2f}"
+                vs = ""
+                if x.vs_reference_s is not None:
+                    minutes = round(x.vs_reference_s / 60)  # sign after rounding
+                    vs = (
+                        f"  {'+' if minutes >= 0 else '-'}{hm(abs(minutes) * 60)}"
+                        " against this activity"
+                    )
+                print(
+                    f"    {x.index + 1}  moving {hm(x.moving_s):>6}, not moving "
+                    f"{hm(x.not_moving_s):>6}, covered {x.coverage:4.0%}  {factor}{vs}",
+                    file=out,
+                )
+        print(
+            "  Speed factor: DIN 33466 standard moving time for the stretch in the "
+            "walk's direction / its moving time; unknown below "
+            f"{lp.min_coverage:.0%} covered. It shows where, not why.",
+            file=out,
+        )
+    for lo in v.left_out:
+        print(f"  left out: #{lo.track_id} {lo.name or ''}: {lo.reason}", file=out)
 
 
 def plan_suggestions(v: PlanSuggestions, out: TextIO) -> None:

@@ -139,6 +139,31 @@ def pair_scores(
     return out
 
 
+def followers(
+    reference_id: int,
+    tracks: Sequence[tuple[int, Track]],
+    params: RouteGroupParams,
+) -> list[tuple[int, float]]:
+    """The other tracks that follow the reference's line, and that it follows,
+    by at least ``min_share``, with their score, by ID (Phase 15.3)."""
+    feet = _footprints(tracks, params)
+    by_id = dict(tracks)
+    ref = feet.get(reference_id)
+    if ref is None:
+        return []
+    out: list[tuple[int, float]] = []
+    for i, track in sorted(tracks, key=lambda it: it[0]):
+        other = feet.get(i)
+        if i == reference_id or other is None:
+            continue
+        if min(_share_bound(ref, other), _share_bound(other, ref)) < params.min_share:
+            continue
+        score = overlap(by_id[reference_id], track, params.overlap_params).score
+        if score >= params.min_share:
+            out.append((i, score))
+    return out
+
+
 def _linkage(
     a: tuple[int, ...], b: tuple[int, ...], scores: dict[tuple[int, int], float]
 ) -> float:

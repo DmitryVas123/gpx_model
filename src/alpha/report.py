@@ -20,6 +20,7 @@ from alpha.application.paths import PathComparisonView, PathView
 from alpha.application.plans import PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
+from alpha.application.same_line import SameLineView
 from alpha.application.scenarios import ObservedTime, PlanAgainstActivity
 from alpha.application.tracks import ProfilePreview, TrackView
 from alpha.application.weather import WeatherView
@@ -64,7 +65,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "32"
+REPORT_FORMAT_VERSION = "33"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1371,6 +1372,94 @@ def pacing_report(view: PacingView) -> dict[str, Any]:
         ],
         "last_to_first": None if p is None else _round(p.last_to_first, 3),
         "notes": list(PACING_NOTES),
+    }
+
+
+# --- walks of the same line (Phase 15.3, ADR-034) --------------------------------
+
+SAME_LINE_NOTES = (
+    "Each walk is matched to this activity's line bin by bin (50 m); its "
+    "moving and not-moving time go to the stretch of the line it was on. Time "
+    "more than 50 m from the line counts as outside.",
+    "The speed factor of a stretch is its DIN 33466 standard moving time, for "
+    "the stretch's distance, ascent, and descent in the walk's direction, "
+    "divided by the walk's moving time there; unknown where the walk covered "
+    "less than 80 % of the stretch. Against this activity: moving time minus "
+    "this activity's, for walks the same way round. It shows where a walk "
+    "took longer, not why.",
+    "On generated repeats by the same hiker, a stretch's moving time against "
+    "the reference's ranged from about 0.90 to 1.12 in five stretches, wider "
+    "in more (ADR-034): a difference in that range is not distinguishable "
+    "from chance.",
+)
+
+
+def same_line_report(view: SameLineView) -> dict[str, Any]:
+    """One activity and the walks that follow its line, stretch by stretch.
+    Distances along the line and times; no coordinates."""
+    r, c, lp = view.record, view.comparison, view.params
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "track": stored_track_ref(r.id, r.source_filename, r.planned_track_id),
+        "provenance": "calculated",
+        "analysis": {
+            "algorithm_version": view.analysis.algorithm_version,
+            "params_hash": view.analysis.params_hash,
+        },
+        "elevation_series": elevation_series_report(view.dem),
+        "params": {
+            "stretches": lp.stretches,
+            "max_distance_m": lp.max_distance_m,
+            "min_share": lp.min_share,
+            "min_coverage": lp.min_coverage,
+        },
+        "unknown_reason": view.unknown_reason,
+        "activities_compared": view.activities_compared,
+        "stretches": []
+        if c is None
+        else [
+            {
+                "index": x.index,
+                "start_distance_m": round(x.start_distance_m, 1),
+                "end_distance_m": round(x.end_distance_m, 1),
+                "ascent_m": _round(x.ascent_m, 1),
+                "descent_m": _round(x.descent_m, 1),
+            }
+            for x in c.stretches
+        ],
+        "walks": []
+        if c is None
+        else [
+            {
+                "track_id": w.track_id,
+                "name": view.walks[w.track_id].name,
+                "started_at_utc": _iso(view.walks[w.track_id].started_at_utc),
+                "reference": w.track_id == r.id,
+                "direction": "reversed" if w.reversed else "same",
+                "share": round(w.score, 3),
+                "moving_time_s": round(w.moving_s, 0),
+                "outside_moving_s": round(w.outside_moving_s, 0),
+                "outside_not_moving_s": round(w.outside_not_moving_s, 0),
+                "stretches": [
+                    {
+                        "index": x.index,
+                        "moving_s": round(x.moving_s, 0),
+                        "not_moving_s": round(x.not_moving_s, 0),
+                        "coverage": round(x.coverage, 3),
+                        "din_moving_s": _round(x.din_moving_s, 0),
+                        "speed_factor": _round(x.speed_factor, 3),
+                        "vs_reference_s": _round(x.vs_reference_s, 0),
+                    }
+                    for x in w.stretches
+                ],
+            }
+            for w in c.walks
+        ],
+        "left_out": [
+            {"track_id": x.track_id, "name": x.name, "reason": x.reason}
+            for x in view.left_out
+        ],
+        "notes": list(SAME_LINE_NOTES),
     }
 
 

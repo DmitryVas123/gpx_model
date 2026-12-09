@@ -112,6 +112,7 @@ alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track, with time and m/h per climb
 alpha pacing 3 [--parts 4]    # where the time went: pace by gradient, first part against the last
+alpha same-line 3 [--stretches 5]  # the walks of this activity's line, stretch by stretch
 alpha delete 2                # shows what would be deleted; add --yes to delete
 ```
 

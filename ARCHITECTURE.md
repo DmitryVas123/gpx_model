@@ -97,6 +97,7 @@ gpx_model/
 │   │   │                          #   and in which direction (15.1)
 │   │   ├── route_groups.py        # activities on the same line (ADR-032)
 │   │   ├── pacing.py              # pace by gradient band and part (ADR-033)
+│   │   ├── line_comparison.py     # walks of one line, aligned bin by bin (ADR-034)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
@@ -132,6 +133,7 @@ gpx_model/
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
 │   │   ├── plans.py               # suggest_plans: the plan an activity followed
 │   │   ├── pacing.py              # pacing_of: where an activity's time went
+│   │   ├── same_line.py           # same_line_of: walks of an activity's line
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet
 │   │   ├── alternatives.py        # compare_alternatives: routes side by side
 │   │   ├── export.py              # export_plan: a plan as GPX with times (ADR-031)
@@ -185,6 +187,7 @@ gpx_model/
 │   ├── simulate_context.py        # simulation study of context factors (ADR-030)
 │   ├── eval_route_groups.py       # same-line groups on invented loops (ADR-032)
 │   ├── eval_pacing.py             # pacing ratio against a known slowdown (ADR-033)
+│   ├── eval_line_comparison.py    # same-line alignment and noise floor (ADR-034)
 │   ├── vendor_map_assets.py       # recreates api/static/vendor from pinned sources (ADR-022)
 │   └── build_site_docs.py         # collects the docs for the site (mkdocs.yml)
 ├── mkdocs.yml                     # documentation site; deployed by .github/workflows/docs.yml

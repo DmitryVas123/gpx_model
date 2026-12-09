@@ -27,11 +27,11 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Repeats and pacing | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview) | 032, 033 |
+| 15 Repeats and pacing | 15.1–15.3 ✅, 15.4 planned | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview) | 032–034 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `32`, database schema `6`.
-The test suite has about 1,435 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `33`, database schema `6`.
+The test suite has about 1,540 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -110,6 +110,9 @@ Phase 13 (easier data, clearer feedback) is merged (PR #10). Phase 14
     -   Done (2026-12-09, Phase 15.1): repeated routes by shape, for
         activities not linked to a plan (ADR-032). Thresholds checked on
         synthetic walks only; recheck on real repeats.
+    -   Done (2026-12-09, Phase 15.3): the walks of an activity's line,
+        stretch by stretch (ADR-034). Noise floor from synthetic walks
+        only; recheck on real repeats. Page not checked in a browser.
 -   Map: hillshade from the stored terrain tiles (Phase 9, optional).
     Needs a browser check.
 -   Ollama's GPU backend fails now and then with a CUDA error. ALPHA then
@@ -692,7 +695,7 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Repeated routes and pacing (done, 2026-12-09)
+### Phase 15 --- Repeated routes and pacing (15.1–15.3 done, 2026-12-09)
 
 **Why:** most hikes have no linked plan, so repeats go unseen, and an
 activity shows its totals but not where along the way the time went.
@@ -723,6 +726,27 @@ answers can test them before real data arrives.
     along the way; every value is labelled; German for every new text.
     Met on synthetic data; both thresholds and the pacing noise floor need
     a recheck on real activities.
+-   **15.3 built (2026-12-09): walks of the same line, side by side**
+    (`domain.line_comparison`, ADR-034; backlog "Matched Activity
+    Comparison"). For one activity, the activities that follow its line
+    both ways by at least 80 % (as 15.1). Each is aligned to its line bin by
+    bin along a monotone path, the same way or the other way round, and
+    begun anywhere on a loop. The line is cut into equal stretches
+    (default 5). Per walk and stretch: the moving and not-moving time, how
+    much of the stretch it covered, the speed factor for the stretch's
+    terrain in the walk's direction, and for walks the same way the moving
+    time against the activity's own. A report of its own (format 33,
+    `alpha same-line`, `GET /tracks/{id}/same-line`, a button on the
+    activity's Overview). Only distances along the line and times, no
+    coordinates. Measured with `scripts/eval_line_comparison.py` on
+    generated repeats:
+    -   every walk was found and aligned the right way round;
+    -   its time landed in the right stretch to within about ±2 %;
+    -   between walks without a slowdown, the noise floor was 0.90–1.12
+        per stretch, which comes from the generator's pace noise.
+-   **15.4 planned: activities that follow a plan, on the plan's page**
+    (backlog, UX review 2): the reverse of the 13.3 suggestion, with
+    "Link".
 -   **Next, gated:** normalise pacing with the fitted flat/vertical model
     once it is fitted on real data (removes the bias above; ADR-033).
 
