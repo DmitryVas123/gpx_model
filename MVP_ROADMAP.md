@@ -63,8 +63,9 @@ Phase 13 (easier data, clearer feedback) is merged (PR #10), and Phase 14
 laptops: part 1 (repeats and pacing, 15.1–15.4) is merged (PR #12); part
 2 (round trips and planning, 15.5–15.12) is merged into it on the branch
 `ph-15`, renumbered (ADR-035 to ADR-039, report format 36). Phase 16
-(page fixes from the reviews, climb performance, FIT import) is done on
-the branch `ph-16`.
+(page fixes from the reviews, climb performance, FIT import) is merged (PR #14).
+Phase 17 (release 0.3.0, data export, multi-day trips, activity sheet)
+is planned.
 
 ## Open items
 
@@ -1044,6 +1045,62 @@ list becomes a drawer.
     attempt with labelled values; a synthetic FIT hike imports and
     analyses like its GPX twin; the review's findings are fixed; English
     and German for every new text; ADR-040 and ADR-041.
+
+### Phase 17 --- Release, data export, multi-day trips, activity sheet (planned)
+
+**Why:** Phases 13 to 16 are unreleased; there is no way to take the
+analysed data out except a database backup; hut-to-hut hikes are
+planned and walked over several days, but ALPHA sees each day alone; and
+an activity has no printable summary like the plan sheet. Decisions
+(2026-12-09): release 0.3.0 first; a trip is an ordered list of days, one
+GPX or FIT file per day (no splitting of one long route); exports carry
+no coordinates.
+
+-   **17.1 Release 0.3.0 (plan):** version `0.3.0` in `pyproject.toml`
+    and `alpha.__version__`; CHANGELOG section from "Unreleased";
+    a clean clone installed and tested; a 0.2.0 database upgraded to
+    schema 7 with its backup (rehearsal as for 0.2.0); the tag after the
+    owner's OK.
+-   **17.2 Data export (plan):** `alpha export-data --out DIR` and a
+    button on Progress: one CSV row per track (kind, name, date, season,
+    distance, ascent, descent, times, speed factor, effort, conditions,
+    equipment, linked plan) and the JSON reports per track, with the
+    algorithm and format versions. No coordinates, start or end places,
+    or GPX text (a test checks every exported field); the original files
+    stay in `alpha backup`. Local file only, nothing sent.
+-   **17.3 Trips (plan, ADR-042):** a trip has a name and ordered days;
+    each day has a planned route, an activity, or both (the activity's
+    followed plan when linked). New tables (schema 8, with a backup
+    first), `alpha trip create/add/move/remove/show [--json]`, and
+    `GET/POST /trips`. A trip report: per day and in total, distance,
+    ascent, descent, the estimated moving time (standard or personal
+    speeds, the same assumptions for every day), clock times from each
+    day's start time, daylight on each date from the trip's first date,
+    and after the hike each day's plan against its activity. Days are
+    estimated independently: no fatigue across days (not modelled; say
+    so).
+-   **17.4 Trips on the page (plan):** a Trips view (list and detail):
+    the day table with totals, each day's timeline and daylight, links to
+    the day's tracks, editing the order; a printable trip sheet (one page
+    per trip with a block per day), English and German.
+-   **17.5 Activity report sheet (plan):** one printable page per
+    activity: the header and notes, distance, ascent, times, the profile,
+    climbs with their other walks, pacing, plan against activity when
+    linked, and weather when fetched. Built like the plan sheet (print
+    styles, no new library), English and German.
+-   **17.6 UX review (plan):** trips, the sheets, and the export, on a
+    laptop and a phone, in English and German; fixes; then the phase is
+    closed.
+-   **Not planned:** splitting one long route into days; fatigue or
+    recovery across days; huts, accommodation, or water sources; weather
+    forecasts; PDF files made by ALPHA (the browser prints to PDF).
+-   **Exit criteria:** 0.3.0 released and installable from a clean
+    clone; the export has every track with no coordinates (tested); a trip
+    of several days shows per-day and total values with the same
+    assumptions, clock times and daylight per date, and plan against
+    activity per day; the trip and activity sheets print on A4; the
+    review's findings are fixed; English and German for every new text;
+    ADR-042.
 
 ### Later (only when a real need appears)
 

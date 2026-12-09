@@ -44,6 +44,15 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **16.4 FIT import** (synthetic fixtures first, ADR-041)
 - [x] **16.5 UX review** of the changed views, then close the phase
 
+### Phase 17 --- Release, data export, multi-day trips, activity sheet (planned)
+
+- [ ] **17.1 Release 0.3.0** of Phases 13–16: version, CHANGELOG, clean-clone install, upgrade rehearsal, tag
+- [ ] **17.2 Data export:** CSV of every track's metrics and notes, plus the JSON reports; no coordinates
+- [ ] **17.3 Trips** (ADR-042): ordered days, one file per day; per-day and total values, clock times, daylight, plan against activity
+- [ ] **17.4 Trips on the page:** Trips view, day table, printable trip sheet
+- [ ] **17.5 Activity report sheet:** one printable page per activity
+- [ ] **17.6 UX review** of the new views, then close the phase
+
 ## High Priority
 
 - [x] **Segment-Level Pacing Analysis** (Phase 15.2, ADR-033)
@@ -70,7 +79,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
   - **Summary:** Side-by-side performance of activities on the same route.
   - **Done:** `alpha same-line` and "Walks of this line" on an activity's
     Overview; stretch by stretch, descriptive only.
-- [ ] **Exportable Activity Reports**
+- [ ] **Exportable Activity Reports** (planned: Phase 17.5)
   - **Summary:** One page per activity to print or save as PDF.
   - **Do together with:** the printable plan sheet (Phase 14).
 - [x] **FIT File Import** (Phase 16.4, ADR-041)
