@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **FIT import (16.4):** FIT activity files from watches are imported
+    like GPX (`alpha import`, folders, Strava and Garmin archives, the
+    page): position, elevation, and time only; timer pauses split the
+    track; damaged files are refused. ALPHA's own reader, no new
+    dependency (ADR-041; report format `39`).
 -   **Climb performance (16.3):** every walk up the same climb, on any
     activity: moving and elapsed time, m/h, speed factor, and the
     difference to this track's time, marked beyond 0.91–1.10. `alpha

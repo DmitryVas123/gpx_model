@@ -160,7 +160,10 @@ class TrackRecord(Strict):
     id: int
     source_file_id: int
     source_filename: str
-    gpx_element: Literal["trk", "rte"]
+    gpx_element: Literal["trk", "rte", "fit"] = Field(
+        description="where the track came from: a GPX <trk> or <rte>, or a FIT "
+        "activity file (16.4)"
+    )
     index_in_element: int
     name: str | None
     activity_type: str | None

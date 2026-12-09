@@ -39,7 +39,15 @@ from alpha.domain.track import (
     Track,
     TrackKind,
 )
-from alpha.gpx.reader import PARSER_NAME, PARSER_VERSION, read_gpx
+from alpha.fit import reader as fit_reader
+from alpha.gpx.reader import (
+    PARSER_NAME,
+    PARSER_VERSION,
+    GpxDocument,
+    GpxReadError,
+    ReadErrorCode,
+    read_gpx,
+)
 from alpha.persistence import (
     Database,
     DemProfileRecord,
@@ -165,10 +173,36 @@ def likely_duplicates(
     return tuple(found)
 
 
+@dataclass(frozen=True)
+class SourceRead:
+    document: GpxDocument
+    parser_name: str
+    parser_version: str
+    suffix: str  # of the stored original: ".gpx" or ".fit"
+
+
+def read_source(data: bytes, file_name: str = "") -> SourceRead:
+    """GPX or FIT bytes, told apart by the FIT header. The name only makes the
+    error clearer: a ".fit" file without a FIT header is not read as GPX.
+    Raises ``GpxReadError`` if the file cannot be read."""
+    if file_name.lower().endswith(".fit") and data and not fit_reader.is_fit(data):
+        raise GpxReadError(
+            ReadErrorCode.INVALID_FIT, "The file has no FIT header: not a FIT file."
+        )
+    if fit_reader.is_fit(data):
+        return SourceRead(
+            fit_reader.read_fit(data),
+            fit_reader.PARSER_NAME,
+            fit_reader.PARSER_VERSION,
+            ".fit",
+        )
+    return SourceRead(read_gpx(data), PARSER_NAME, PARSER_VERSION, ".gpx")
+
+
 def import_file(
     ws: Workspace, file_name: str, data: bytes, params: AnalysisParams | None = None
 ) -> ImportOutcome:
-    """Import GPX bytes. Idempotent: the same bytes are stored only once.
+    """Import GPX or FIT bytes. Idempotent: the same bytes are stored only once.
 
     Raises ``GpxReadError`` before anything is written if the file is unreadable.
     The original is copied to the file store first; if the database transaction
@@ -180,8 +214,9 @@ def import_file(
         if existing is not None:
             return ImportOutcome(existing, False, _records(repo, existing.track_ids))
 
-    doc = read_gpx(data)
-    stored_path, written = ws.files.put(sha, data)
+    read = read_source(data, file_name)
+    doc = read.document
+    stored_path, written = ws.files.put(sha, data, read.suffix)
     try:
         with ws.db.transaction() as repo:
             source = repo.add_source_file(
@@ -193,8 +228,8 @@ def import_file(
                     creator=doc.creator,
                     gpx_version=doc.gpx_version,
                     waypoint_count=doc.waypoint_count,
-                    parser_name=PARSER_NAME,
-                    parser_version=PARSER_VERSION,
+                    parser_name=read.parser_name,
+                    parser_version=read.parser_version,
                     warnings=doc.warnings,
                 ),
                 [

@@ -30,8 +30,8 @@
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 to 15 are unreleased.
-Versions: algorithm `0.3.0`, report format `38`, database schema `7`.
-The test suite has about 1,700 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `39`, database schema `7`.
+The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -992,6 +992,19 @@ list becomes a drawer.
     and `GET /tracks/{id}/climbs`. Descriptive, with the noise floor of
     one climb from the generated hikes; a report of its own (new format
     version).
+-   **16.4 built (2026-12-09):** `alpha.fit`, ALPHA's own FIT reader (no
+    library, chosen over fitdecode and Garmin's SDK, ADR-041): records'
+    position, elevation (enhanced, else plain), and time; the sport as
+    activity type; timer pauses as source segments; checksums checked and
+    damaged files refused. Told apart from GPX by the header; stored as
+    `files/<sha256>.fit`; imported by `alpha import` (files, folders,
+    archives with `.fit` and `.fit.gz`), `alpha inspect`/`analyse`, and
+    the page (picker and drop). Tested on synthetic FIT files from
+    `tests/fit_writer.py` (compressed timestamps, big-endian, developer
+    fields, chained files, damage) and a FIT/GPX twin with identical
+    analyses; the real-file test (`fit_a`) is skipped until a file is
+    there. Report format 39 (`gpx_element` `fit`). The page's texts about
+    "the GPX file" of a track now say "the file".
 -   **16.4 FIT import (plan, ADR-041):** `.fit` activity files read as
     bytes in a new adapter `alpha.fit` (the library only there, like
     gpxpy in `alpha.gpx`): position (semicircles to degrees), elevation

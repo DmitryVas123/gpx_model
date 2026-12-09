@@ -41,7 +41,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **16.1 Page fixes from the reviews:** phone layout (details first, list as a drawer), German map and screen-reader labels, Compare's hint with time differences, where a walk started on the line, shorter sheet notes
 - [x] **16.2 The same climb, by shape** (any activity, ADR-040)
 - [x] **16.3 Climb performance:** every attempt of a climb, on Map & profile and Progress
-- [ ] **16.4 FIT import** (synthetic fixtures first, ADR-041)
+- [x] **16.4 FIT import** (synthetic fixtures first, ADR-041)
 - [ ] **16.5 UX review** of the changed views, then close the phase
 
 ## High Priority
@@ -73,11 +73,11 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [ ] **Exportable Activity Reports**
   - **Summary:** One page per activity to print or save as PDF.
   - **Do together with:** the printable plan sheet (Phase 14).
-- [ ] **FIT File Import** (planned: Phase 16.4)
+- [x] **FIT File Import** (Phase 16.4, ADR-041)
   - **Summary:** Import `.fit` files (position, elevation, time). Most
     Garmin export files are FIT.
-  - **Needs first:** a decision record (new parser library). Sensor data
-    (heart rate, cadence, power) is not part of this item.
+  - **Done:** ALPHA's own reader, no library. Still open: a check with real
+    FIT files (`fit_a`); FIT courses as plans; sensor data stays out.
 - [x] **Where a walk started on the line** (Phase 15 UX review; done: 16.1)
   - **Summary:** In the walk comparison, say when a walk began elsewhere on
     a loop ("started at km 4.5 of this line"); mark start and end on the

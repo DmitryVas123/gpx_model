@@ -53,7 +53,7 @@ router = APIRouter(tags=["tracks"])
     "/files",
     response_model=schemas.ImportResult,
     responses={**ERROR_RESPONSES, 201: {"model": schemas.ImportResult}},
-    summary="Import a GPX file (raw body); idempotent by SHA-256",
+    summary="Import a GPX or FIT file (raw body); idempotent by SHA-256",
 )
 async def upload(
     request: Request,

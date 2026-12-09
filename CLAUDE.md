@@ -41,7 +41,9 @@ in MVP_ROADMAP.md.
 ## 3. Technology
 
 -   Python 3.12+, modern type hints, `src/alpha/` package layout.
--   gpxpy for parsing (only inside `alpha.gpx`).
+-   gpxpy for parsing (only inside `alpha.gpx`). FIT activity files:
+    ALPHA's own reader in `alpha.fit` (stdlib and NumPy, no library;
+    ADR-041).
 -   NumPy for domain calculations; pyproj for geodesic distance.
 -   pandas, plotly, seaborn: allowed only in `scripts/` for exploration.
 -   SQLAlchemy 2.x + SQLite (persistence); FastAPI + Pydantic v2 +

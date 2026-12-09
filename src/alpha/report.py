@@ -77,7 +77,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "38"
+REPORT_FORMAT_VERSION = "39"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:

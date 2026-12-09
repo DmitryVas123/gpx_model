@@ -89,7 +89,7 @@ def test_cli_imports_folders_with_one_summary(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
     code, text = run(data, "import", str(empty))
-    assert code == EXIT_READ_ERROR and "No GPX files found" in text
+    assert code == EXIT_READ_ERROR and "No GPX or FIT files found" in text
 
 
 def test_api_reports_likely_duplicates(tmp_path: Path) -> None:

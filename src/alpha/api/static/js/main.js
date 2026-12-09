@@ -91,7 +91,7 @@ function status(text, warn = false, notice = false) {
 // --- header: elevation series, profile, import ----------------------------------------
 function fillElevation() {
   const select = $("elevation");
-  select.replaceChildren(el("option", { value: "recorded" }, t("recorded (GPX)")),
+  select.replaceChildren(el("option", { value: "recorded" }, t("recorded (from the file)")),
     ...state.demInfo.datasets.map((ds) => el("option", { value: `dem:${ds.id}` }, `DEM: ${ds.name}`)));
   select.value = [...select.options].some((o) => o.value === state.elevation) ? state.elevation : "recorded";
   state.elevation = select.value;
@@ -133,14 +133,15 @@ $("profile-select").addEventListener("change", async (event) => {
 // Import (button or drag and drop): one file after the other, with a count,
 // then a summary; failures are listed by name.
 async function importFiles(files) {
-  const gpx = [...files].filter((f) => /\.gpx$/i.test(f.name));
+  // GPX and FIT (Phase 16.4); the server tells them apart by their content.
+  const gpx = [...files].filter((f) => /\.(gpx|fit)$/i.test(f.name));
   const archives = [...files].filter((f) => /\.zip$/i.test(f.name));
   const skipped = files.length - gpx.length - archives.length;
   // Data exports can be gigabytes (photos): they are read in place by the CLI.
   const archiveNote = archives.map((f) => " " + t("{name} is an archive: import it in a terminal with "
     + "alpha import \"{name}\" (Strava and Garmin exports are read in place).", { name: f.name })).join("");
   if (!gpx.length) {
-    status((archives.length ? "" : t("No GPX files among the dropped files.")) + archiveNote, true, archives.length > 0);
+    status((archives.length ? "" : t("No GPX or FIT files among the dropped files.")) + archiveNote, true, archives.length > 0);
     return;
   }
   let imported = 0, known = 0, firstNew = null;
@@ -149,7 +150,8 @@ async function importFiles(files) {
     status(t("Importing {n} of {all}: {name}", { n: n + 1, all: gpx.length, name: file.name }));
     try {
       const r = await api(`/files?filename=${encodeURIComponent(file.name)}`, {
-        method: "POST", body: file, headers: { "Content-Type": "application/gpx+xml" },
+        method: "POST", body: file,
+        headers: { "Content-Type": /\.fit$/i.test(file.name) ? "application/octet-stream" : "application/gpx+xml" },
       });
       if (r.created) imported += 1; else known += 1;
       if (r.created) added.push(...r.tracks);
@@ -170,7 +172,7 @@ async function importFiles(files) {
     parts.push(" ", link(d.track_id, `#${d.track_id}`), " " + t("looks like a duplicate of #{of} (same start and length): "
       + "keep both, or delete one (Delete… in its header).", { of: d.of_track_id }));
   }
-  if (skipped) parts.push(" " + t("{n} files were not GPX.", { n: skipped }));
+  if (skipped) parts.push(" " + t("{n} files were not GPX or FIT.", { n: skipped }));
   if (archiveNote) parts.push(archiveNote);
   if (failed.length) parts.push(" " + failed.join(" · "));
   status(parts, failed.length > 0 || openDuplicates.length > 0, true);
@@ -186,7 +188,7 @@ $("files").addEventListener("change", async (event) => {
 });
 
 // Drag and drop anywhere on the page.
-const dropzone = el("div", { class: "dropzone", hidden: true }, el("span", {}, t("Drop GPX files to import")));
+const dropzone = el("div", { class: "dropzone", hidden: true }, el("span", {}, t("Drop GPX or FIT files to import")));
 document.body.append(dropzone);
 let dragDepth = 0;
 const hasFiles = (event) => [...(event.dataTransfer?.types || [])].includes("Files");

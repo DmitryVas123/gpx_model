@@ -1326,7 +1326,8 @@ def backup_created(o: BackupOutcome, out: TextIO) -> None:
         file=out,
     )
     print(
-        f"Original GPX files: {o.files_total}, {o.files_copied} new in backups/files/",
+        f"Original GPX and FIT files: {o.files_total}, {o.files_copied} new in "
+        "backups/files/",
         file=out,
     )
 
@@ -1404,7 +1405,7 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
             for record in result.tracks:
                 print(f"  {member}: {record_line(record)}", file=out)
     print(
-        f"{name}: {len(o.imported) + len(o.failed)} GPX files: {o.new} new, "
+        f"{name}: {len(o.imported) + len(o.failed)} GPX and FIT files: {o.new} new, "
         f"{o.known} already stored, {len(o.failed)} failed",
         file=out,
     )
@@ -1415,7 +1416,7 @@ def archive_summary(name: str, o: ArchiveOutcome, out: TextIO) -> None:
     if o.unsupported:
         kinds = ", ".join(f"{n} {k.upper()}" for k, n in sorted(o.unsupported.items()))
         print(
-            f"  not read: {kinds} files (ALPHA reads GPX only; export these "
+            f"  not read: {kinds} files (ALPHA reads GPX and FIT only; export these "
             "activities as GPX, e.g. from the activity's page)",
             file=out,
         )

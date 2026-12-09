@@ -183,7 +183,7 @@ async function deleteTrack(record) {
     alert(e.message); return;
   }
   const names = plan.tracks.map((r) => `#${r.id} ${r.name || t("(unnamed)")}`).join("\n");
-  const ok = confirm(t("Delete {file}? This removes the stored GPX file and these tracks, with their notes:",
+  const ok = confirm(t("Delete {file}? This removes the stored file and these tracks, with their notes:",
     { file: plan.source_filename }) + "\n\n" + names + "\n\n"
     + t("This cannot be undone here; `alpha backup` keeps copies."));
   if (!ok) return;
@@ -255,7 +255,7 @@ function header(record, analysis, refresh) {
       t("Compare with activity #{id}", { id: i.record.id })));
   }
   edits.push(button(t("Delete…"), () => deleteTrack(record), { class: "danger",
-    title: t("Delete the GPX file of this track, with all its tracks") }));
+    title: t("Delete the file of this track, with all its tracks") }));
   const date = record.started_at_utc ? record.started_at_utc.slice(0, 10) : null;
   return el("div", { class: "detail-head" },
     el("h2", {}, trackName(record)),
@@ -299,8 +299,8 @@ function overview(body, item, analysis) {
       ...times),
     ...routeNote(analysis.route),
     el("p", { class: "muted" }, planned
-      ? t("All values calculated from the GPX file; a planned route has no times.")
-      : t("All values calculated from the GPX file.")),
+      ? t("All values calculated from the imported file; a planned route has no times.")
+      : t("All values calculated from the imported file.")),
     ...pictures(analysis),
     ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [pacingBlock(item.record.id)] : []),
     ...(item.record.kind.value === "activity" && item.record.has_timestamps ? [sameLineBlock(item.record.id)] : []),

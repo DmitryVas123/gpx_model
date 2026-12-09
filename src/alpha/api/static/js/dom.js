@@ -88,7 +88,7 @@ export function table(headers, rows) {
 // DEM-derived values are always shown with the dataset's attribution.
 export function seriesNote(series) {
   if (!series || series.source !== "dem") {
-    return el("p", { class: "muted" }, t("Elevation: recorded (from the GPX file)."));
+    return el("p", { class: "muted" }, t("Elevation: recorded (from the file)."));
   }
   return el("p", { class: "muted" }, t(
     "Elevation: DEM {name} ({resolution} m {surface} model, {datum}), sampled every {spacing} m. ",

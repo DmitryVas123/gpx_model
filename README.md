@@ -104,10 +104,11 @@ personal speed models against hikers who do not follow DIN 33466
 ### Import and look at tracks
 
 ``` bash
-alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings
+alpha inspect FILE.gpx        # tracks, guessed kind and elevation source, data-quality warnings (GPX or FIT)
 alpha analyse FILE.gpx        # analysis without storing; --json for the full report
 alpha import a.gpx b.gpx      # store; importing the same bytes again does nothing
-alpha import ~/exports/       # a folder: every *.gpx inside, with one summary
+alpha import watch.fit        # a FIT activity file from a watch (position, elevation, time only)
+alpha import ~/exports/       # a folder: every *.gpx and *.fit inside, with one summary
 alpha import export.zip       # a Strava or Garmin "download your data" archive
 alpha list                    # ID, kind (? = guessed), date, distance, ascent, moving time, DEM
 alpha show 3 [--json]         # analysis of a stored track, with time and m/h per climb

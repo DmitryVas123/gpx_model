@@ -106,6 +106,8 @@ gpx_model/
 │   │   ├── heights.py             # height bands, climbing stretches (ADR-039)
 │   │   └── progress.py            # months, bests, repeated routes (ADR-026)
 │   ├── gpx/reader.py              # bytes -> tracks + warnings
+│   ├── fit/reader.py              # FIT activity bytes -> one track (ADR-041;
+│   │                              #   own reader, no library)
 │   ├── gpx/writer.py              # track + waypoints -> GPX 1.1 (ADR-031)
 │   ├── persistence/
 │   │   ├── schema.py              # tables, SCHEMA_VERSION, additive upgrades

@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `38`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `39`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -40,7 +40,7 @@ is ambiguous.
 | Term | Meaning |
 |---|---|
 | **Source file** | One imported GPX file, identified by SHA-256 of its bytes. |
-| **Track** | One geometry extracted from a source file: a GPX `<trk>` or `<rte>`. A file can yield several tracks. |
+| **Track** | One geometry extracted from a source file: a GPX `<trk>` or `<rte>`, or the records of a FIT activity file (ADR-041). A file can yield several tracks. |
 | **Source segment** | A GPX `<trkseg>`. Boundaries usually mean a recording gap; distance is **never** summed across them. |
 | **Step** | The interval between two consecutive points in the same source segment. Internal calculation unit; too noisy to report directly. |
 | **Profile bin** | A fixed-length slice of horizontal distance (default 50 m) after resampling. Unit for the elevation profile, gradient, and comparison. |
@@ -140,7 +140,8 @@ class Track:
     lon_deg: npt.NDArray[np.float64]
     ele_raw_m: npt.NDArray[np.float64]    # NaN where missing
     time_utc_s: npt.NDArray[np.float64]   # POSIX seconds; NaN where missing
-    source_segment: npt.NDArray[np.int32] # index of <trkseg>; 0 for <rte>
+    source_segment: npt.NDArray[np.int32] # index of <trkseg>; 0 for <rte>;
+                                          # FIT: +1 after each timer pause
 
 class Effort(StrEnum):            # set by the user only, never inferred (ADR-018)
     EASY = "easy"
@@ -631,6 +632,8 @@ Format history:
 -   38 (Phase 16.3): climbs report (`alpha climbs`, `GET
     /tracks/{id}/climbs`, §7.18); the progress report gained
     `repeated_climbs[]`.
+-   39 (Phase 16.4): `gpx_element` of a stored track can be `fit` (a FIT
+    activity file, ADR-041).
 
 The report itself contains:
 
@@ -1673,8 +1676,8 @@ database in `backups/alpha-<UTC time>-before-schema-<n>.db` beside it.
 
 Backups (`alpha backup`): `<data dir>/backups/alpha-YYYYMMDD-HHMMSS-<reason>.db`
 (reason `manual`, `before-restore`, or `before-schema-<n>`), made with
-SQLite's online backup; original GPX files once each in
-`backups/files/<sha256>.gpx`. A restore checks the file (integrity, schema
+SQLite's online backup; original GPX and FIT files once each in
+`backups/files/<sha256>.gpx` (or `.fit`). A restore checks the file (integrity, schema
 not newer than this ALPHA), copies the current database first, and puts
 back the original files the restored database refers to.
 
@@ -1685,10 +1688,14 @@ back the original files the restored database refers to.
     `size_bytes`
 -   `creator`, `gpx_version`, `waypoint_count`, `parser_name`,
     `parser_version`, `warnings_json` (file-level), `imported_at_utc`
+-   FIT files (ADR-041): stored as `files/<sha256>.fit`; `creator` "FIT
+    (manufacturer)", `gpx_version` null, `waypoint_count` 0,
+    `parser_name` `alpha.fit`.
 
 ### `tracks`
 
--   `id`, `source_file_id` (cascade), `gpx_element` (`trk` | `rte`),
+-   `id`, `source_file_id` (cascade), `gpx_element` (`trk` | `rte` |
+    `fit`: a FIT activity file, ADR-041),
     `index_in_element`
 -   `name`, `activity_type`
 -   `kind`, `kind_inferred_by`, `elevation_source`,

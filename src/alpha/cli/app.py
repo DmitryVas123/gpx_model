@@ -61,6 +61,7 @@ from alpha.application.tracks import (
     edit_tracks,
     import_file,
     list_tracks,
+    read_source,
     show_track,
     track_records,
 )
@@ -103,7 +104,7 @@ from alpha.domain.track import (
     TrackKind,
 )
 from alpha.explain import LANGUAGES, TOPICS, explain
-from alpha.gpx.reader import GpxDocument, GpxReadError, read_gpx
+from alpha.gpx.reader import GpxDocument, GpxReadError
 from alpha.llm import DEFAULT_MODEL, OllamaRewriter, ollama_status
 from alpha.modelling import EFFORT_SELECTIONS, BaselineParams
 from alpha.osm import OsmDownloadError
@@ -211,18 +212,22 @@ def _parser() -> argparse.ArgumentParser:
         return sub
 
     sub = command(
-        "inspect", "read a GPX file and report tracks and data quality", _inspect
+        "inspect",
+        "read a GPX or FIT file and report tracks and data quality",
+        _inspect,
     )
     sub.add_argument("file", type=Path)
 
-    sub = command("analyse", "analyse a GPX file without storing it", _analyse_file)
+    sub = command(
+        "analyse", "analyse a GPX or FIT file without storing it", _analyse_file
+    )
     sub.add_argument("file", type=Path)
     _add_analysis_options(sub, elevation=False)
 
     sub = command(
         "import",
-        "store GPX files and analyse them (folders: every *.gpx inside; .zip: a "
-        "Strava or Garmin data export)",
+        "store GPX and FIT files and analyse them (folders: every *.gpx and "
+        "*.fit inside; .zip: a Strava or Garmin data export)",
         _import,
     )
     sub.add_argument("files", type=Path, nargs="+", metavar="FILE_OR_FOLDER")
@@ -768,7 +773,7 @@ def _load(path: Path, out: TextIO) -> tuple[bytes, GpxDocument] | None:
     if data is None:
         return None
     try:
-        return data, read_gpx(data)
+        return data, read_source(data, path.name).document
     except GpxReadError as exc:
         print(f"error: {path.name}: {exc.code}: {exc.message}", file=out)
         return None
@@ -1049,12 +1054,15 @@ def _weather(args: argparse.Namespace, out: TextIO) -> int:
 
 
 def _gpx_files(paths: list[Path]) -> list[Path]:
-    """Files as given; folders: every *.gpx inside (recursively, sorted)."""
+    """Files as given; folders: every *.gpx and *.fit inside (recursively,
+    sorted)."""
     found: list[Path] = []
     for path in paths:
         if path.is_dir():
             found += sorted(
-                p for p in path.rglob("*") if p.is_file() and p.suffix.lower() == ".gpx"
+                p
+                for p in path.rglob("*")
+                if p.is_file() and p.suffix.lower() in (".gpx", ".fit")
             )
         else:
             found.append(path)
@@ -1065,7 +1073,7 @@ def _import(args: argparse.Namespace, out: TextIO) -> int:
     archives = [p for p in args.files if p.is_file() and p.suffix.lower() == ".zip"]
     files = _gpx_files([p for p in args.files if p not in archives])
     if not files and not archives:
-        print("No GPX files found.", file=out)
+        print("No GPX or FIT files found.", file=out)
         return EXIT_READ_ERROR
 
     def action(ws: Workspace) -> int:
