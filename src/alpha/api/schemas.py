@@ -1071,6 +1071,27 @@ class PlanSuggestions(Strict):
     suggestions: list[PlanSuggestionItem]
 
 
+class ActivitySuggestionItem(Strict):
+    track_id: int
+    name: str | None
+    started_at_utc: str | None
+    activity_on_plan: float = Field(description="share of the activity near the plan")
+    plan_walked: float = Field(description="share of the plan near the activity")
+    linked_plan_id: int | None = Field(description="the plan it is linked to now")
+
+
+class ActivitySuggestions(Strict):
+    """Activities that seem to have followed a plan (Phase 15.4); nothing is
+    linked."""
+
+    format_version: str
+    plan_id: int
+    activities_compared: int
+    provenance: Literal["calculated"]
+    params: PlanSuggestionParams
+    suggestions: list[ActivitySuggestionItem]
+
+
 # --- pacing (Phase 15.2, ADR-033) -------------------------------------------------
 
 

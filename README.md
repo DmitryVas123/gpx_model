@@ -150,6 +150,7 @@ comparable only when both match.
 
 ``` bash
 alpha suggest-plan 3             # which stored plan activity 3 seems to have followed
+alpha suggest-activities 2       # which stored activities seem to have followed plan 2
 alpha edit 3 --planned-track 1   # activity 3 followed plan 1
 alpha compare 1 3 [--json]       # 3 against 1: metrics, gradient bands, steepest climbs
 ```

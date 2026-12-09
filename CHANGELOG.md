@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **Activities that follow a plan (15.4):** a planned route's page lists
+    the stored activities that seem to have followed it, with "Link" for
+    each. The command is `alpha suggest-activities PLAN [--json]`, and the
+    API is `GET /tracks/{id}/activity-suggestions` (report format `34`).
+    It is the reverse of the 13.3 suggestion, with the same 60 % both ways.
+    Nothing is linked automatically.
 -   **Walks of the same line (15.3):** `alpha same-line ID [--stretches
     N]`, `GET /tracks/{id}/same-line`, and "Walks of this line" on an
     activity's Overview put the activities that follow its line side by

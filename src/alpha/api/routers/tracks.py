@@ -12,7 +12,7 @@ from alpha.application.alternatives import compare_alternatives
 from alpha.application.check import check_data
 from alpha.application.pacing import pacing_of
 from alpha.application.paths import path_comparison, path_view
-from alpha.application.plans import suggest_plans
+from alpha.application.plans import suggest_activities, suggest_plans
 from alpha.application.same_line import same_line_of
 from alpha.application.tracks import (
     delete_source_of_track,
@@ -28,6 +28,7 @@ from alpha.domain.pacing import PacingParams
 from alpha.domain.paths import PathParams
 from alpha.gpx.reader import DEFAULT_MAX_BYTES
 from alpha.report import (
+    activity_suggestions_report,
     alternatives_report,
     data_check_report,
     geometry_report,
@@ -97,6 +98,16 @@ async def upload(
 )
 def plan_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
     return plan_suggestions_report(suggest_plans(ws, track_id))
+
+
+@router.get(
+    "/tracks/{track_id}/activity-suggestions",
+    response_model=schemas.ActivitySuggestions,
+    responses=ERROR_RESPONSES,
+    summary="Activities that seem to have followed this plan (nothing is linked)",
+)
+def activity_suggestions(track_id: int, ws: WorkspaceDep) -> dict[str, Any]:
+    return activity_suggestions_report(suggest_activities(ws, track_id))
 
 
 @router.get(

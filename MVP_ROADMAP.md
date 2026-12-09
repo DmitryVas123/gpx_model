@@ -27,11 +27,11 @@
 | 12 Activity context | ✅ | Conditions and equipment notes, season, Progress colouring and highlighting, notes in explanations (caveats), archived weather on request (`alpha weather`), context factors with a simulation study | 028–030 |
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
-| 15 Repeats and pacing | 15.1–15.3 ✅, 15.4 planned | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview) | 032–034 |
+| 15 Repeats and pacing | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`) | 032–034 |
 
 Release `0.2.0` (CHANGELOG.md); Phases 13 and 14 are unreleased.
-Versions: algorithm `0.3.0`, report format `33`, database schema `6`.
-The test suite has about 1,540 tests, including architecture rules,
+Versions: algorithm `0.3.0`, report format `34`, database schema `6`.
+The test suite has about 1,525 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -695,7 +695,7 @@ watch. Estimates only, never advice (PROJECT_VISION.md).
     alternatives, and give a printable sheet and a GPX with times; every
     time is labelled as an estimate; German for every new text.
 
-### Phase 15 --- Repeated routes and pacing (15.1–15.3 done, 2026-12-09)
+### Phase 15 --- Repeated routes and pacing (done, 2026-12-09)
 
 **Why:** most hikes have no linked plan, so repeats go unseen, and an
 activity shows its totals but not where along the way the time went.
@@ -744,9 +744,14 @@ answers can test them before real data arrives.
     -   its time landed in the right stretch to within about ±2 %;
     -   between walks without a slowdown, the noise floor was 0.90–1.12
         per stretch, which comes from the generator's pace noise.
--   **15.4 planned: activities that follow a plan, on the plan's page**
-    (backlog, UX review 2): the reverse of the 13.3 suggestion, with
-    "Link".
+-   **15.4 built (2026-12-09): activities that follow a plan, on the
+    plan's page** (backlog, UX review 2). The reverse of the 13.3
+    suggestion, with the same overlap and 60 % both ways. Every activity
+    that follows the plan is listed, best first, then by date, saying when
+    it is linked to another plan. Each has "Link" in the plan's header;
+    nothing is linked automatically. `alpha suggest-activities PLAN`,
+    `GET /tracks/{id}/activity-suggestions` (report format 34). No new
+    thresholds, so no ADR.
 -   **Next, gated:** normalise pacing with the fitted flat/vertical model
     once it is fitted on real data (removes the bias above; ADR-033).
 

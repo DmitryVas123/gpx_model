@@ -32,7 +32,7 @@ from alpha.application.paths import (
     path_comparison,
     path_view,
 )
-from alpha.application.plans import suggest_plans
+from alpha.application.plans import suggest_activities, suggest_plans
 from alpha.application.profiles import (
     DEFAULT_PROFILE,
     ProfileError,
@@ -102,6 +102,7 @@ from alpha.osm import fetch_index as osm_index
 from alpha.osm import file_size as osm_file_size
 from alpha.persistence import BackupError, SchemaMismatchError
 from alpha.report import (
+    activity_suggestions_report,
     alternatives_report,
     baseline_report,
     comparison_explanation_input,
@@ -628,6 +629,15 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--json", action="store_true", help="print a JSON report")
 
     sub = command(
+        "suggest-activities",
+        "which stored activities seem to have followed a planned route "
+        "(nothing is linked)",
+        _suggest_activities,
+    )
+    sub.add_argument("plan_id", type=int)
+    sub.add_argument("--json", action="store_true", help="print a JSON report")
+
+    sub = command(
         "backup",
         "copy the database and original GPX files of this profile into its "
         "backups/ folder; --list, --restore NAME --yes",
@@ -888,6 +898,18 @@ def _suggest_plan(args: argparse.Namespace, out: TextIO) -> int:
             out.write(to_json(plan_suggestions_report(view)))
         else:
             render.plan_suggestions(view, out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
+
+
+def _suggest_activities(args: argparse.Namespace, out: TextIO) -> int:
+    def action(ws: Workspace) -> int:
+        view = suggest_activities(ws, args.plan_id)
+        if args.json:
+            out.write(to_json(activity_suggestions_report(view)))
+        else:
+            render.activity_suggestions(view, out)
         return EXIT_OK
 
     return _with_workspace(args, out, action)

@@ -123,6 +123,35 @@ function planSuggestion(record, save) {
   return box;
 }
 
+// The same question from the plan (Phase 15.4): activities that seem to have
+// followed it and are not linked to it, each with "Link"; nothing is linked
+// automatically. An activity linked to another plan says so.
+function activitySuggestions(record, refresh) {
+  if (!state.tracks.some((i) => i.record.kind.value === "activity")) return null;
+  const box = el("div", { class: "suggestion" });
+  api(`/tracks/${record.id}/activity-suggestions`).then((r) => {
+    const open = r.suggestions.filter((s) => s.linked_plan_id !== record.id);
+    if (!open.length) return;
+    const link = async (s) => {
+      try {
+        await patchTrack(s.track_id, { planned_track_id: record.id });
+        invalidateDetail();
+        await loadTracks();
+        refresh();
+      } catch (e) { alert(e.message); }
+    };
+    box.append(icon("compare"), el("span", {}, t("Activities that seem to have followed this plan:")),
+      el("ul", { class: "notes", style: "width:100%;margin:0" }, ...open.map((s) => el("li", {},
+        el("a", { href: `#/track/${s.track_id}/overview` }, `#${s.track_id} ${s.name || t("(unnamed)")}`),
+        " ", el("span", { class: "muted" }, (s.started_at_utc ? s.started_at_utc.slice(0, 10) : t("undated")) + " · "
+          + t("{a} % of it on the plan, {b} % of the plan walked",
+            { a: Math.round(s.activity_on_plan * 100), b: Math.round(s.plan_walked * 100) })
+          + (s.linked_plan_id == null ? "" : " · " + t("now linked to #{id}", { id: s.linked_plan_id }))),
+        " ", button(t("Link"), () => link(s), {}, "check")))));
+  }).catch(() => {}); // a suggestion is optional
+  return box;
+}
+
 // UX review 2 (F1): delete from the page. Shows what the GPX file holds first
 // (a file can contain several tracks); the server deletes only after OK.
 async function deleteTrack(record) {
@@ -214,6 +243,7 @@ function header(record, analysis, refresh) {
       ...links),
     el("div", { class: "row", style: "margin-top:8px" }, ...edits),
     record.kind.value === "activity" && !record.planned_track_id ? planSuggestion(record, save) : null,
+    record.kind.value === "planned" ? activitySuggestions(record, refresh) : null,
     record.kind.value === "activity" ? contextPicker(record, saveNotes, { status: noteStatus(record.id) }) : null);
 }
 

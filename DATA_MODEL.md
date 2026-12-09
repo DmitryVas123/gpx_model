@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `33`, schema `6`.
+Current versions: algorithm `0.3.0`, report format `34`, schema `6`.
 
 ## 1. Modelling principles
 
@@ -593,6 +593,8 @@ Format history:
     `GET /tracks/{id}/pacing`; §7.15, ADR-033).
 -   33 added the same-line report (`alpha same-line --json`,
     `GET /tracks/{id}/same-line`; §7.16, ADR-034).
+-   34 added the activity-suggestions report (`alpha suggest-activities
+    --json`, `GET /tracks/{id}/activity-suggestions`; §7.12).
 
 The report itself contains:
 
@@ -1228,7 +1230,7 @@ def summarise(hourly, start_utc_s, end_utc_s) -> WeatherSummary
     `hourly[]` (the window with an hour on each side), and `notes`. No
     coordinates.
 
-### 7.12 Suggested plan (Phase 13.3)
+### 7.12 Suggested plan (Phase 13.3) and suggested activities (Phase 15.4)
 
 ``` python
 @dataclass(frozen=True)
@@ -1251,6 +1253,17 @@ def overlap(a: Track, b: Track, params) -> Overlap  # a_on_b, b_on_a, score = mi
 -   JSON: `track_id`, `linked_plan_id`, `plans_compared`, `provenance`
     (`calculated`), `params`, `suggestions[]` (`plan_id`, `name`,
     `activity_on_plan`, `plan_walked`, `linked`). No coordinates.
+-   `suggest_activities` (Phase 15.4): the same from a planned route. Every
+    stored activity with both shares at least `min_share`, linked to this
+    plan, to another, or to none; all of them (a plan can be walked many
+    times), best `score` first (to 3 decimals), then by date. Only for
+    planned routes (409 otherwise). Nothing is linked; the page's "Link"
+    sets the activity's plan, also when it was linked to another.
+-   JSON (`alpha suggest-activities PLAN --json`, `GET
+    /tracks/{id}/activity-suggestions`): `plan_id`, `activities_compared`,
+    `provenance` (`calculated`), `params`, `suggestions[]` (`track_id`,
+    `name`, `started_at_utc`, `activity_on_plan`, `plan_walked`,
+    `linked_plan_id`). No coordinates.
 
 ### 7.13 Data check (Phase 13.5)
 

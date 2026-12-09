@@ -131,7 +131,8 @@ gpx_model/
 │   │   ├── paths.py               # offline_osm_plan, fetch_osm, path_view (ADR-025)
 │   │   ├── weather.py             # weather_request, fetch_weather (ADR-029)
 │   │   ├── archive.py             # import_archive: Strava/Garmin export ZIPs
-│   │   ├── plans.py               # suggest_plans: the plan an activity followed
+│   │   ├── plans.py               # suggest_plans: the plan an activity followed;
+│   │   │                          #   suggest_activities: the reverse (15.4)
 │   │   ├── pacing.py              # pacing_of: where an activity's time went
 │   │   ├── same_line.py           # same_line_of: walks of an activity's line
 │   │   ├── check.py               # check_data: what to fix, what is not noted yet

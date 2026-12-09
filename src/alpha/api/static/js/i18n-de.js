@@ -588,4 +588,9 @@ export default {
   "The speed factor of a stretch is its DIN 33466 standard moving time, for the stretch's distance, ascent, and descent in the walk's direction, divided by the walk's moving time there; unknown where the walk covered less than 80 % of the stretch. Against this activity: moving time minus this activity's, for walks the same way round. It shows where a walk took longer, not why.": "Der Tempofaktor eines Teilstücks ist seine Gehzeit nach DIN 33466 (Standard) für Strecke, Auf- und Abstieg des Teilstücks in der Richtung der Begehung, geteilt durch die Gehzeit der Begehung dort; unbekannt, wo die Begehung weniger als 80 % des Teilstücks abdeckt. Gegenüber dieser Aktivität: Gehzeit minus die dieser Aktivität, für Begehungen in gleicher Richtung. Es zeigt, wo eine Begehung länger dauerte, nicht warum.",
   "On generated repeats by the same hiker, a stretch's moving time against the reference's ranged from about 0.90 to 1.12 in five stretches, wider in more (ADR-034): a difference in that range is not distinguishable from chance.": "Bei erzeugten Wiederholungen durch denselben Wanderer lag die Gehzeit eines Teilstücks gegenüber der der Referenz etwa zwischen 0,90 und 1,12 bei fünf Teilstücken, bei mehr breiter (ADR-034): Ein Unterschied in diesem Bereich ist vom Zufall nicht zu unterscheiden.",
   "no timestamps": "keine Zeitstempel",
+  // Phase 15.4: activities that follow a plan
+  "Activities that seem to have followed this plan:": "Aktivitäten, die diesem Plan gefolgt zu sein scheinen:",
+  "{a} % of it on the plan, {b} % of the plan walked": "{a} % davon auf dem Plan, {b} % des Plans gegangen",
+  "now linked to #{id}": "jetzt mit #{id} verknüpft",
+  "Link": "Verknüpfen",
 };

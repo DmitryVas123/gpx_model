@@ -1,12 +1,15 @@
-"""Which stored plan did an activity follow? (Phase 13.3)
+"""Which stored plan did an activity follow? (Phase 13.3) And which
+activities followed a plan? (Phase 15.4, the same question from the plan.)
 
-Every planned route is compared with the activity's line (``domain.overlap``);
-plans that both follow each other enough are suggested, best first. Nothing
-is linked here: the user confirms a suggestion (``edit_track``). Only IDs,
-names, and shares leave this module, never coordinates (ADR-022).
+Every planned route (or activity) is compared with the line
+(``domain.overlap``); those that both follow each other enough are
+suggested, best first. Nothing is linked here: the user confirms a
+suggestion (``edit_track``). Only IDs, names, dates, and shares leave this
+module, never coordinates (ADR-022).
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from alpha.application.tracks import InvalidEditError, Workspace, require_track
 from alpha.domain.overlap import OverlapParams, overlap
@@ -67,3 +70,62 @@ def suggest_plans(
         tuple(found[:MAX_SUGGESTIONS]),
         p,
     )
+
+
+@dataclass(frozen=True)
+class ActivitySuggestion:
+    track_id: int
+    name: str | None
+    started_at_utc: datetime | None
+    activity_on_plan: float  # share of the activity within reach of the plan
+    plan_walked: float  # share of the plan within reach of the activity
+    linked_plan_id: int | None  # the plan it is linked to now, if any
+
+
+@dataclass(frozen=True)
+class ActivitySuggestions:
+    plan_id: int
+    activities_compared: int
+    suggestions: tuple[ActivitySuggestion, ...]  # best first, then by date
+    params: OverlapParams
+
+
+def suggest_activities(
+    ws: Workspace, plan_id: int, params: OverlapParams | None = None
+) -> ActivitySuggestions:
+    """Every stored activity that follows the plan, and that the plan follows,
+    by at least ``min_share``: linked to it, to another plan, or to none.
+    All of them (a plan can be walked many times), best first."""
+    p = params or OverlapParams()
+    with ws.db.transaction() as repo:
+        record = require_track(repo, plan_id)
+        if record.kind is not TrackKind.PLANNED:
+            raise InvalidEditError(
+                f"track {plan_id} is a {record.kind}: activities are suggested "
+                "for planned routes"
+            )
+        plan = repo.load_track(plan_id)
+        activities = [r for r in repo.list_tracks() if r.kind is TrackKind.ACTIVITY]
+        found: list[ActivitySuggestion] = []
+        for activity in activities:
+            o = overlap(repo.load_track(activity.id), plan, p)
+            if o.score >= p.min_share:
+                found.append(
+                    ActivitySuggestion(
+                        activity.id,
+                        activity.name,
+                        activity.started_at_utc,
+                        o.a_on_b,
+                        o.b_on_a,
+                        activity.planned_track_id,
+                    )
+                )
+    found.sort(
+        key=lambda s: (
+            -round(min(s.activity_on_plan, s.plan_walked), 3),
+            s.started_at_utc is None,
+            s.started_at_utc.timestamp() if s.started_at_utc else 0.0,
+            s.track_id,
+        )
+    )
+    return ActivitySuggestions(plan_id, len(activities), tuple(found), p)

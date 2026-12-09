@@ -34,10 +34,10 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
   - **Summary:** Speed and pacing breakdown along an activity (climbs,
     descents, flat parts, first against last third).
   - **Done:** `alpha pacing` and the Overview; descriptive only.
-- [ ] **Activities that follow a plan, on the plan's page**
+- [x] **Activities that follow a plan, on the plan's page** (Phase 15.4)
   - **Summary:** On a planned route, list the activities that seem to
     follow it (13.3 does this from the activity's side), with "Link".
-  - **From:** UX review 2.
+  - **Done:** `alpha suggest-activities` and the plan's header on the page.
 - [x] **Automatic Repeated Route Detection** (Phase 15.1, ADR-032)
   - **Summary:** Group activities that follow the same line, with or
     without a plan.

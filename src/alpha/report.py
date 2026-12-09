@@ -17,7 +17,7 @@ from alpha.application.check import DataCheck
 from alpha.application.elevation import ElevationView
 from alpha.application.pacing import PacingView
 from alpha.application.paths import PathComparisonView, PathView
-from alpha.application.plans import PlanSuggestions
+from alpha.application.plans import ActivitySuggestions, PlanSuggestions
 from alpha.application.profiles import Profile
 from alpha.application.progress import ProgressView
 from alpha.application.same_line import SameLineView
@@ -65,7 +65,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "33"
+REPORT_FORMAT_VERSION = "34"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1486,6 +1486,33 @@ def plan_suggestions_report(v: PlanSuggestions) -> dict[str, Any]:
                 "activity_on_plan": round(s.activity_on_plan, 3),
                 "plan_walked": round(s.plan_walked, 3),
                 "linked": s.linked,
+            }
+            for s in v.suggestions
+        ],
+    }
+
+
+def activity_suggestions_report(v: ActivitySuggestions) -> dict[str, Any]:
+    """Activities that seem to have followed the plan (Phase 15.4); shares,
+    no coordinates."""
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "plan_id": v.plan_id,
+        "activities_compared": v.activities_compared,
+        "provenance": "calculated",
+        "params": {
+            "max_distance_m": v.params.max_distance_m,
+            "sample_spacing_m": v.params.sample_spacing_m,
+            "min_share": v.params.min_share,
+        },
+        "suggestions": [
+            {
+                "track_id": s.track_id,
+                "name": s.name,
+                "started_at_utc": _iso(s.started_at_utc),
+                "activity_on_plan": round(s.activity_on_plan, 3),
+                "plan_walked": round(s.plan_walked, 3),
+                "linked_plan_id": s.linked_plan_id,
             }
             for s in v.suggestions
         ],
