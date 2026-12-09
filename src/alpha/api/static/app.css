@@ -309,3 +309,4 @@ button.danger { color: var(--warn); border-color: var(--warn); }
 .scroll td.num { white-space: nowrap; }
 .walks td:first-child { min-width: 9.5em; }
 .nowrap { white-space: nowrap; }
+.export-data { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }

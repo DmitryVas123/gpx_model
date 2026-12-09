@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `39`, schema `7`.
+Current versions: algorithm `0.3.0`, report format `40`, schema `7`.
 
 ## 1. Modelling principles
 
@@ -634,6 +634,8 @@ Format history:
     `repeated_climbs[]`.
 -   39 (Phase 16.4): `gpx_element` of a stored track can be `fit` (a FIT
     activity file, ADR-041).
+-   40 (Phase 17.2): the data export (`alpha export-data`, `GET
+    /export.zip`; §7.19).
 
 The report itself contains:
 
@@ -1568,6 +1570,33 @@ def compare_line(reference, others, params) -> LineComparison | None
     `share`, `length_m`, `gain_m`, the times above), `left_out[]`,
     `notes`. Distances along each track and times; never coordinates.
 -   Descriptive only: how long a walk took on a climb, not why.
+
+### 7.19 Data export (Phase 17.2)
+
+-   `alpha export-data --out DIR|FILE.zip [analysis options]` and `GET
+    /export.zip?elevation=` (a ZIP with the folder `alpha_export_<date>/`).
+    A local file the user asked for; nothing is sent.
+-   `tracks.csv` (UTF-8 with a byte-order mark, comma-separated, a dot as
+    decimal mark, one header row), one row per stored track by id. Columns
+    (`report.DATA_EXPORT_COLUMNS`): `track_id`, `name`, `kind`,
+    `kind_inferred_by`, `activity_type`, `source_file`, `source_type`
+    (`trk`, `rte`, `fit`), `started_at_utc`, `season`, `effort`,
+    `conditions` and `equipment` (`;`-separated), `planned_track_id`,
+    `return_way`, `return_track_id`, `elevation_series`, `distance_m`,
+    `ascent_m`, `descent_m`, `min_elevation_m`, `max_elevation_m`,
+    `elapsed_time_s`, `moving_time_s`, `stopped_time_s` (§6 summary,
+    rounded to 0.1 m and 1 s), `speed_factor_din` (DIN 33466 standard
+    moving time / recorded moving time, as in Progress but always against
+    the standard speeds), `warnings` (count), `note`.
+-   Empty means unknown, never 0. A track without the chosen DEM series
+    keeps its row, without values and with the reason in `note`.
+-   `reports/track_<id>.json`: the stored track report (`alpha show
+    --json`) of each track with values. `manifest.json`: `format_version`,
+    `package_version`, `algorithm_version`, `created_at_utc`, `elevation`,
+    `params_hash`, `tracks`, `without_values[]`, `files`, `columns`,
+    `note`.
+-   Never coordinates, places, or GPX text (tested on every exported
+    file); the original files are kept by `alpha backup` (§10).
 
 ## 8. Data quality
 

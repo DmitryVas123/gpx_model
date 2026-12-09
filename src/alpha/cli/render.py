@@ -12,6 +12,7 @@ from alpha.application.baseline import BaselineView
 from alpha.application.basemap import BasemapResult, OfflinePlan
 from alpha.application.check import DataCheck
 from alpha.application.climbs import ClimbsView
+from alpha.application.data_export import DataExport
 from alpha.application.elevation import ElevationView, EnrichBatch, TilePlan
 from alpha.application.export import PlanExport
 from alpha.application.pacing import PacingView
@@ -1794,6 +1795,18 @@ def alternatives(v: Alternatives, out: TextIO) -> None:
         "decision.",
         file=out,
     )
+
+
+def data_export(v: DataExport, path: Path, files: int, out: TextIO) -> None:
+    """Counts only: no values, names, or coordinates are printed."""
+    missing = [t for t in v.tracks if t.view is None]
+    print(
+        f"Wrote {path}: {len(v.tracks)} tracks in tracks.csv, {files} files "
+        f"(elevation: {v.params.elevation}). No coordinates or places.",
+        file=out,
+    )
+    for t in missing:
+        print(f"  #{t.record.id} without values: {t.note}", file=out)
 
 
 def plan_export(v: PlanExport, path: Path, out: TextIO) -> None:

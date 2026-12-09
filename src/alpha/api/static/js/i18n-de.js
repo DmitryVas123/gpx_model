@@ -557,6 +557,8 @@ export default {
   "DIN": "DIN",
   "Recorded": "Aufgezeichnet",
   "Elapsed": "Gesamt",
+  "Download all values (ZIP: CSV and JSON)": "Alle Werte herunterladen (ZIP: CSV und JSON)",
+  "Every track, planned routes included, with the elevation chosen above; no coordinates or places. The original files are kept by alpha backup.": "Jede Tour, geplante Routen eingeschlossen, mit der oben gewählten Höhe; keine Koordinaten oder Orte. Die Originaldateien sichert alpha backup.",
   "m/h (elapsed)": "m/h (gesamt)",
   "{text} (beyond chance)": "{text} (außerhalb der Tagesform)",
   "not passed": "nicht passiert",

@@ -31,7 +31,7 @@
 | 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
 Release `0.3.0` (CHANGELOG.md) has Phases 0 to 16.
-Versions: algorithm `0.3.0`, report format `39`, database schema `7`.
+Versions: algorithm `0.3.0`, report format `40`, database schema `7`.
 The test suite has about 1,750 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
@@ -1069,6 +1069,13 @@ no coordinates.
     a clean clone installed and tested; a 0.2.0 database upgraded to
     schema 7 with its backup (rehearsal as for 0.2.0); the tag after the
     owner's OK.
+-   **17.2 done (2026-12-09):** `alpha export-data --out DIR|FILE.zip`
+    and "Download all values" at the end of Progress (`GET /export.zip`):
+    `tracks.csv` with one row per track (notes and values, empty for
+    unknown; a track without the chosen DEM keeps its row with a note),
+    `reports/track_<id>.json`, and `manifest.json` with the versions. A
+    test looks for every point's coordinates at 4–7 decimals in every
+    exported file. Report format 40 (DATA_MODEL §7.19).
 -   **17.2 Data export (plan):** `alpha export-data --out DIR` and a
     button on Progress: one CSV row per track (kind, name, date, season,
     distance, ascent, descent, times, speed factor, effort, conditions,

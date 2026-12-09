@@ -66,7 +66,7 @@ def test_cli_json_and_api(stored: Path) -> None:
     argv = ["--data-dir", str(stored), "same-line", "2", "--stretches", "4", "--json"]
     assert main(argv, out=out) == EXIT_OK
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "39"
+    assert report["format_version"] == "40"
     assert report["provenance"] == "calculated"
     assert report["params"]["stretches"] == 4 and len(report["stretches"]) == 4
     assert [w["track_id"] for w in report["walks"]] == [2, 1]

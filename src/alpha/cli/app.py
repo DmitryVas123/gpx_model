@@ -5,7 +5,7 @@ import io
 import os
 import sys
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -16,6 +16,7 @@ from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.check import check_data
 from alpha.application.climbs import climbs_of
+from alpha.application.data_export import export_data
 from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import (
     elevation_check,
@@ -120,6 +121,8 @@ from alpha.report import (
     comparison_explanation_input,
     comparison_report,
     data_check_report,
+    data_export_files,
+    data_export_zip,
     elevation_check_report,
     explanation_report,
     file_report,
@@ -587,6 +590,25 @@ def _parser() -> argparse.ArgumentParser:
     _add_analysis_options(sub)
 
     sub = command(
+        "export-data",
+        "write every track's values (CSV) and reports (JSON) to a folder or a "
+        ".zip; no coordinates",
+        _export_data,
+    )
+    sub.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="a new folder, or a file ending in .zip",
+    )
+    sub.add_argument(
+        "--force",
+        action="store_true",
+        help="write into an existing folder or overwrite the .zip",
+    )
+    _add_analysis_options(sub)
+
+    sub = command(
         "export-plan",
         "write a planned route as GPX with estimated moving times as waypoints "
         "(the file contains the route's coordinates)",
@@ -862,6 +884,39 @@ def _start_time(text: str) -> float:
         return parse_start_time(text)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _export_data(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+    target: Path = args.out
+    as_zip = target.suffix.lower() == ".zip"
+    occupied = target.exists() and (as_zip or any(target.iterdir()))
+    if occupied and not args.force:
+        print(f"error: {target} exists; add --force to write it anyway", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        export = export_data(ws, params)
+        files = data_export_files(export, datetime.now(UTC))
+        try:
+            if as_zip:
+                target.write_bytes(data_export_zip(files, target.stem))
+            else:
+                for name, data in files.items():
+                    path = target / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+        except OSError as exc:
+            print(f"error: cannot write {target}: {exc.strerror}", file=out)
+            return EXIT_INVALID
+        render.data_export(export, target, len(files), out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _export_plan(args: argparse.Namespace, out: TextIO) -> int:

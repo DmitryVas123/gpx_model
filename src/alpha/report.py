@@ -4,18 +4,23 @@ Output is deterministic: the same track and params give byte-identical JSON.
 Floats are rounded here, at the boundary, never inside calculations.
 """
 
+import csv
 import hashlib
+import io
 import json
 import math
+import zipfile
 from collections.abc import Sequence
 from dataclasses import fields
 from datetime import UTC, datetime
 from typing import Any
 
+from alpha import __version__
 from alpha.application.alternatives import Alternatives
 from alpha.application.baseline import BaselineView, PersonalAssumptions
 from alpha.application.check import DataCheck
 from alpha.application.climbs import ClimbsView
+from alpha.application.data_export import DataExport, ExportedTrack
 from alpha.application.elevation import ElevationView
 from alpha.application.pacing import PacingView
 from alpha.application.paths import PathComparisonView, PathView
@@ -77,7 +82,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "39"
+REPORT_FORMAT_VERSION = "40"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1937,3 +1942,152 @@ def climbs_report(view: ClimbsView) -> dict[str, Any]:
         ],
         "notes": list(CLIMB_NOTES),
     }
+
+
+# --- data export (Phase 17.2) ---------------------------------------------------
+
+# One CSV row per track. Units in the names; empty = unknown, never 0.
+DATA_EXPORT_COLUMNS = (
+    "track_id",
+    "name",
+    "kind",
+    "kind_inferred_by",
+    "activity_type",
+    "source_file",
+    "source_type",
+    "started_at_utc",
+    "season",
+    "effort",
+    "conditions",
+    "equipment",
+    "planned_track_id",
+    "return_way",
+    "return_track_id",
+    "elevation_series",
+    "distance_m",
+    "ascent_m",
+    "descent_m",
+    "min_elevation_m",
+    "max_elevation_m",
+    "elapsed_time_s",
+    "moving_time_s",
+    "stopped_time_s",
+    "speed_factor_din",
+    "warnings",
+    "note",
+)
+
+DATA_EXPORT_NOTE = (
+    "One row per stored track, values with the elevation series named in "
+    "elevation_series. Empty means unknown (never 0); time values of a planned "
+    "route are unknown. speed_factor_din is the DIN 33466 moving time at the "
+    "standard speeds divided by the recorded moving time: above 1 is faster "
+    "than the standard hiker. Calculated from the stored files; no coordinates "
+    "or places are exported (the original files are in alpha backup)."
+)
+
+
+def _export_row(t: ExportedTrack) -> dict[str, Any]:
+    r = t.record
+    row: dict[str, Any] = {
+        "track_id": r.id,
+        "name": r.name,
+        "kind": str(r.kind),
+        "kind_inferred_by": str(r.kind_inferred_by),
+        "activity_type": r.activity_type,
+        "source_file": r.source_filename,
+        "source_type": r.gpx_element,
+        "started_at_utc": _iso(r.started_at_utc),
+        "season": None if r.season is None else str(r.season),
+        "effort": None if r.effort is None else str(r.effort),
+        "conditions": ";".join(str(c) for c in r.conditions),
+        "equipment": ";".join(str(e) for e in r.equipment),
+        "planned_track_id": r.planned_track_id,
+        "return_way": None if r.return_way is None else str(r.return_way),
+        "return_track_id": r.return_track_id,
+        "elevation_series": None,
+        "speed_factor_din": _round(t.speed_factor, 3),
+        "warnings": None,
+        "note": t.note,
+    }
+    if t.view is not None:
+        s = t.view.analysis.summary
+        row |= {
+            "elevation_series": t.view.analysis.params.elevation,
+            "distance_m": _round(s.distance_m, 1),
+            "ascent_m": _round(s.ascent_m, 1),
+            "descent_m": _round(s.descent_m, 1),
+            "min_elevation_m": _round(s.min_elevation_m, 1),
+            "max_elevation_m": _round(s.max_elevation_m, 1),
+            "elapsed_time_s": _round(s.elapsed_time_s, 0),
+            "moving_time_s": _round(s.moving_time_s, 0),
+            "stopped_time_s": _round(s.stopped_time_s, 0),
+            "warnings": len(t.view.analysis.warnings),
+        }
+    return {c: row.get(c) for c in DATA_EXPORT_COLUMNS}
+
+
+def data_export_csv(export: DataExport) -> str:
+    """``tracks.csv``: comma-separated, a dot as decimal mark, one header row."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(DATA_EXPORT_COLUMNS)
+    for t in export.tracks:
+        row = _export_row(t)
+        writer.writerow("" if row[c] is None else row[c] for c in DATA_EXPORT_COLUMNS)
+    return buffer.getvalue()
+
+
+def data_export_manifest(
+    export: DataExport, created_at_utc: datetime
+) -> dict[str, Any]:
+    p = export.params
+    return {
+        "format_version": REPORT_FORMAT_VERSION,
+        "package_version": __version__,
+        "algorithm_version": ALGORITHM_VERSION,
+        "created_at_utc": _iso(created_at_utc),
+        "elevation": p.elevation,
+        "params_hash": params_hash(p),
+        "tracks": len(export.tracks),
+        "without_values": [
+            {"track_id": t.record.id, "note": t.note}
+            for t in export.tracks
+            if t.view is None
+        ],
+        "files": {
+            "tracks.csv": "one row per track (columns: see columns)",
+            "reports/track_<id>.json": "the stored track report (alpha show --json)",
+        },
+        "columns": list(DATA_EXPORT_COLUMNS),
+        "note": DATA_EXPORT_NOTE,
+    }
+
+
+def data_export_files(export: DataExport, created_at_utc: datetime) -> dict[str, bytes]:
+    """The exported files by name. The CSV starts with a byte-order mark so
+    spreadsheet programs read it as UTF-8."""
+    files = {
+        "manifest.json": to_json(data_export_manifest(export, created_at_utc)).encode(
+            "utf-8"
+        ),
+        "tracks.csv": data_export_csv(export).encode("utf-8-sig"),
+    }
+    for t in export.tracks:
+        if t.view is not None:
+            files[f"reports/track_{t.record.id}.json"] = to_json(
+                stored_track_report(t.view)
+            ).encode("utf-8")
+    return files
+
+
+def data_export_zip(files: dict[str, bytes], folder: str) -> bytes:
+    """The files in one ZIP under ``folder/``, with a fixed date on every
+    entry, so the same data gives the same bytes."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(f"{folder}/{name}", date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, files[name])
+    return buffer.getvalue()

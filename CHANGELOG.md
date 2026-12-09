@@ -4,6 +4,13 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
+## Unreleased
+
+-   **Data export (17.2):** `alpha export-data --out DIR` (or `.zip`) and
+    "Download all values" on Progress: one CSV row per track with your
+    notes and its values, each track's JSON report, and a manifest with
+    the versions; no coordinates or places (report format `40`).
+
 ## 0.3.0 --- 2026-12-09
 
 Phases 13 to 16: easier data and clearer feedback, planning a hike,

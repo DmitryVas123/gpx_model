@@ -47,7 +47,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 ### Phase 17 --- Release, data export, multi-day trips, activity sheet (planned)
 
 - [x] **17.1 Release 0.3.0** of Phases 13–16: version, CHANGELOG, clean-clone install, upgrade rehearsal, tag
-- [ ] **17.2 Data export:** CSV of every track's metrics and notes, plus the JSON reports; no coordinates
+- [x] **17.2 Data export:** CSV of every track's metrics and notes, plus the JSON reports; no coordinates
 - [ ] **17.3 Trips** (ADR-042): ordered days, one file per day; per-day and total values, clock times, daylight, plan against activity
 - [ ] **17.4 Trips on the page:** Trips view, day table, printable trip sheet
 - [ ] **17.5 Activity report sheet:** one printable page per activity
