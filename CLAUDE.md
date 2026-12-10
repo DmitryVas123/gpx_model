@@ -11,8 +11,8 @@ Read these before non-trivial work:
     contracts, schema. **Authoritative for names, units, and formulas.**
 -   [ARCHITECTURE.md](ARCHITECTURE.md): modules, dependency rules,
     source tree by phase.
--   [MVP_ROADMAP.md](MVP_ROADMAP.md): current state, phases, exit
-    criteria.
+-   [MVP_ROADMAP.md](MVP_ROADMAP.md): current state, the next phase,
+    exit criteria, open items.
 -   [docs/adr/README.md](docs/adr/README.md): index of the decision
     records with their reasoning and measurements.
 
@@ -257,9 +257,16 @@ limitations. Keep the documentation current:
     format, or table changes;
 -   a new ADR (with a row in `docs/adr/README.md` and a line in the
     `mkdocs.yml` nav) for a decision with alternatives or measurements;
--   MVP_ROADMAP.md "Current state" and "Open items" when a phase step is
-    done;
+-   CHANGELOG.md "Unreleased" for what a step delivered;
+-   MVP_ROADMAP.md: the open phase's steps (replace a step's plan with
+    one "done" line, no second copy), "Current state", and "Open items".
+    When a phase is done, move its record to PHASE_HISTORY.md and keep
+    its row in the table;
+-   Project_Backlog.md holds only unscheduled ideas: an idea that is
+    scheduled moves to the roadmap and leaves the backlog;
 -   README.md when a command or setup step changes.
+
+Each fact lives in one place; link to it instead of repeating it.
 
 If a requirement is ambiguous, ask one focused question or state a
 conservative assumption.

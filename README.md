@@ -34,7 +34,7 @@ local language model.
     that works on a phone (Phase 16).
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md), [Project_Backlog.md](Project_Backlog.md),
-and [CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md), and [PHASE_HISTORY.md](PHASE_HISTORY.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -46,8 +46,9 @@ a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
 | [PROJECT_VISION.md](PROJECT_VISION.md) | Why ALPHA exists, user journeys, principles, scope |
 | [DATA_MODEL.md](DATA_MODEL.md) | Every metric, formula, contract, report format, and table. **Authoritative for calculations.** |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Packages, dependency rules, data flows, API, security |
-| [MVP_ROADMAP.md](MVP_ROADMAP.md) | What is done, what is open, phase exit criteria |
-| [Project_Backlog.md](Project_Backlog.md) | Planned steps and open ideas, short |
+| [MVP_ROADMAP.md](MVP_ROADMAP.md) | Status per phase, the next phase in full, open items |
+| [Project_Backlog.md](Project_Backlog.md) | Ideas not scheduled yet, short |
+| [PHASE_HISTORY.md](PHASE_HISTORY.md) | The detailed record of every finished phase |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/adr/](docs/adr/README.md) | The reasoning and measurements behind each decision |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI coding assistants in this repository |
