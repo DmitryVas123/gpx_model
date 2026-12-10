@@ -4,6 +4,7 @@
 
 const SHAPES = {
   tracks: [["path", "M4 18c3 0 4-4 7-5s5 2 8-2"], ["circle", 4, 18, 2], ["circle", 19, 11, 2]],
+  trips: [["path", "M3 19l5-8 3 4 3-6 7 10z"], ["path", "M8 6v-2"], ["path", "M15 4v-1"]],
   compare: [["path", "M4 8h14l-3-3"], ["path", "M20 16H6l3 3"]],
   progress: [["path", "M3 20h18"], ["path", "M5 16l4-5 4 3 6-8"]],
   speeds: [["path", "M4.5 17a8.5 8.5 0 1 1 15 0"], ["path", "M12 14l4-5"], ["circle", 12, 14, 1.2]],

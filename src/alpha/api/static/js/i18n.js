@@ -13,6 +13,11 @@ export const LANGUAGE_NAMES = { en: "English", de: "Deutsch" };
 // Keys passed to t() through variables (tab names, kinds, efforts, categories,
 // labels). Listed so the test can check that every language has them.
 export const INDIRECT_KEYS = [
+  // the trip notes (report.TRIP_NOTES)
+  "Each day is estimated on its own, with the same assumptions: tiredness or recovery from earlier days is not in the estimate.",
+  "Day n is on the trip's first date plus n - 1 days; without a first date there are no dates and no daylight.",
+  "Totals add up the days that have the value and say how many days they cover.",
+  "Estimates are not schedules: daylight, weather, and conditions are yours to check.",
   "Overview", "Map & profile", "Paths", "Elevation", "Scenarios",
   "planned", "activity", "unknown", "easy", "normal", "hard", "all", "not stated",
   "up", "down", "same way", "other way round", "unclear",

@@ -1093,6 +1093,18 @@ no coordinates.
     with the number of days they cover; a missing DEM series named per
     day. A deleted track empties its slot and keeps the day. Report format
     41 (DATA_MODEL §7.20, ADR-042).
+-   **17.4 done (2026-12-10):** a Trips view on the page (`#/trips`,
+    `#/trips/ID`): the list and "New trip"; one trip with its name and
+    first date (editable), the speeds for every day (DIN standard or
+    yours), and a day table: date, start time, planned route and activity
+    (chosen in place), distance, ascent and descent, estimated moving time
+    with its range, end time with the light and the sunset, recorded
+    moving time and the difference to the estimate, moving a day up or
+    down, removing it; totals with the number of days they cover; adding
+    a day; the trip notes. A printable trip sheet (`#/trip-sheet/ID`, a
+    block per day with its daylight). English and German ("Mehrtagestour",
+    since "Tour" is already a track). Each day's timeline stays on its
+    plan's Scenarios tab, linked from the day. No report change.
 -   **17.3 Trips (plan, ADR-042):** a trip has a name and ordered days;
     each day has a planned route, an activity, or both (the activity's
     followed plan when linked). New tables (schema 8, with a backup

@@ -5,6 +5,8 @@
 //   #/progress, #/speeds, #/check (what to check in the data, Phase 13.5)
 //   #/plans[/1,2,3]           routes side by side (Phase 14.3)
 //   #/sheet/ID                printable plan sheet (Phase 14.4)
+//   #/trips[/ID]              trips of several days (Phase 17.4)
+//   #/trip-sheet/ID           printable trip sheet
 
 import { api, loadDemInfo, loadPreviews, loadTracks, state } from "./api.js";
 import { $, el } from "./dom.js";
@@ -18,8 +20,9 @@ import { renderSpeeds } from "./views.js";
 import { renderCheck } from "./check.js";
 import { renderPlans } from "./plans.js";
 import { renderSheet } from "./sheet.js";
+import { renderTripSheet, renderTrips } from "./trips.js";
 
-const VIEWS = ["tracks", "compare", "progress", "speeds", "check", "plans", "sheet"];
+const VIEWS = ["tracks", "compare", "progress", "speeds", "check", "plans", "sheet", "trips", "tripsheet"];
 
 function parse() {
   const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -27,6 +30,8 @@ function parse() {
   if (head === "track") return { view: "tracks", id: num(rest[0]), tab: rest[1] || "overview" };
   if (head === "compare") return { view: "compare", a: num(rest[0]), b: num(rest[1]) };
   if (head === "sheet") return { view: "sheet", id: num(rest[0]) };
+  if (head === "trips") return { view: "trips", id: num(rest[0]) };
+  if (head === "trip-sheet") return { view: "tripsheet", id: num(rest[0]) };
   if (head === "plans") return { view: "plans", ids: (rest[0] || "").split(",").map(num).filter((x) => x != null) };
   return { view: VIEWS.includes(head) ? head : "tracks", id: null, tab: "overview" };
 }
@@ -45,7 +50,7 @@ async function render() {
   }
   for (const view of VIEWS) $(`view-${view}`).hidden = view !== route.view;
   for (const link of document.querySelectorAll("nav.views a")) {
-    link.classList.toggle("active", link.dataset.view === (route.view === "plans" ? "compare" : route.view === "sheet" ? "tracks" : route.view));
+    link.classList.toggle("active", link.dataset.view === (route.view === "plans" ? "compare" : route.view === "sheet" ? "tracks" : route.view === "tripsheet" ? "trips" : route.view));
   }
   $("main").classList.toggle("fill", route.view === "tracks");
   if (route.view === "tracks") {
@@ -64,6 +69,10 @@ async function render() {
     renderCheck($("view-check"));
   } else if (route.view === "sheet") {
     renderSheet($("view-sheet"), route.id);
+  } else if (route.view === "trips") {
+    renderTrips($("view-trips"), route.id);
+  } else if (route.view === "tripsheet") {
+    renderTripSheet($("view-tripsheet"), route.id);
   } else if (route.view === "plans") {
     renderPlans($("view-plans"), route.ids);
   } else {

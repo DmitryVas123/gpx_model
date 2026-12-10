@@ -6,6 +6,11 @@ with each release.
 
 ## Unreleased
 
+-   **Trips on the page (17.4):** a "Trips" view: create a trip, choose
+    each day's planned route and activity, set start times, reorder or
+    remove days, and see each day's estimate, end time, sunset, and what
+    you walked, with totals; a printable trip sheet with a block per day.
+    In German the view is "Mehrtagestouren".
 -   **Trips (17.3, ADR-042):** a hike of several days as an ordered list
     of days, each with a planned route, an activity, or both: `alpha trip
     create/add/show/…` and `/trips`. Every day is estimated on its own

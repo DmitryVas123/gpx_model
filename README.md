@@ -238,7 +238,8 @@ A hike of several days is a **trip**: one planned route per day (one GPX
 file each) and, afterwards, the activity of each day. ALPHA estimates
 every day with the same speeds and on its own (tiredness from earlier
 days is not in it), adds up the days, gives each day its date and
-daylight, and shows each day's plan beside what you walked.
+daylight, and shows each day's plan beside what you walked. On the
+page: "Trips" in the top bar, with a printable trip sheet.
 
 ``` bash
 alpha trip create "Hut tour" --first-date 2027-07-10
