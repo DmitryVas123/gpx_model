@@ -6,6 +6,12 @@ with each release.
 
 ## Unreleased
 
+-   **Activity sheet (17.5):** "Printable sheet" now also on an
+    activity: your notes, distance, ascent, elapsed, moving, and stopped
+    time, the profile, the climb sections with the other walks up them,
+    pacing, the followed plan against what you walked (per point, open
+    for paper), and the stored weather. Nothing is looked up or
+    calculated for it.
 -   **Trips on the page (17.4):** a "Trips" view: create a trip, choose
     each day's planned route and activity, set start times, reorder or
     remove days, and see each day's estimate, end time, sunset, and what

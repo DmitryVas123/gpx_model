@@ -10,17 +10,18 @@ import { noteText } from "./notes.js";
 
 const BAND_LABEL = Object.fromEntries(GRADIENT_BANDS.map(([key, label]) => [key, label]));
 
-export function pacingBlock(id) {
+// brief: on a printed sheet, without the notes (they stay on the Overview tab).
+export function pacingBlock(id, { brief = false } = {}) {
   const box = el("div", {}, el("p", { class: "muted" }, t("Loading…")));
   const q = new URLSearchParams({ elevation: state.elevation });
   api(`/tracks/${id}/pacing?${q}`).then((r) => {
     if (r.unknown_reason != null) { box.replaceChildren(); return; } // nothing to show
-    box.replaceChildren(
+    box.replaceChildren(...[
       el("h3", {}, t("Pace by gradient") + " ", el("span", { class: "tag" }, t("calculated"))),
       bands(r),
       el("h3", {}, t("Along the way") + " ", el("span", { class: "tag" }, t("calculated"))),
       parts(r),
-      el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, noteText(n)))));
+      brief ? null : el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, noteText(n))))].filter(Boolean));
   }).catch((e) => showError(box, e));
   return box;
 }
@@ -79,7 +80,7 @@ function factorBars(list, max) {
   const W = 1000, H = 180, B = 34, top = Math.max(max, 1) * 1.2, FONT = 24;
   const LABEL = 190; // room right of the bars for the ×1 label
   const slot = (W - LABEL) / list.length, bar = slot * 0.6;
-  const image = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": t("Speed factor by part") });
+  const image = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", class: "factor-bars", "aria-label": t("Speed factor by part") });
   const y1 = H - B - ((H - B) * 1) / top;
   const ref = svgEl("line", { x1: 0, x2: W, y1, y2: y1, stroke: "var(--line)", "stroke-dasharray": "6 4" });
   const refLabel = svgEl("text", { x: W - LABEL + 12, y: y1 + FONT / 3, "text-anchor": "start", style: `font-size:${FONT}px`, fill: "var(--muted)" });

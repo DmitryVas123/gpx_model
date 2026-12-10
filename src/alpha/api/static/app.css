@@ -279,6 +279,7 @@ tr.total td { border-top: 2px solid var(--line); }
 td.actions { white-space: nowrap; }
 td.actions button { padding: 2px 8px; }
 .sheet-day { break-inside: avoid; }
+.sheet svg.factor-bars { max-width: 560px; display: block; }
 .pick { display: flex; gap: 6px; align-items: center; }
 .pick select { max-width: 13em; }
 td.nowrap { white-space: nowrap; }

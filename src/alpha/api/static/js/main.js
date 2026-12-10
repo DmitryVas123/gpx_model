@@ -4,7 +4,7 @@
 //   #/compare[/A/B]           B against A
 //   #/progress, #/speeds, #/check (what to check in the data, Phase 13.5)
 //   #/plans[/1,2,3]           routes side by side (Phase 14.3)
-//   #/sheet/ID                printable plan sheet (Phase 14.4)
+//   #/sheet/ID                printable sheet: a plan (Phase 14.4) or an activity (17.5)
 //   #/trips[/ID]              trips of several days (Phase 17.4)
 //   #/trip-sheet/ID           printable trip sheet
 

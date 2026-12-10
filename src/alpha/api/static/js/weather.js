@@ -56,6 +56,19 @@ function notStored(id, w, box) {
 }
 
 function stored(id, w, box) {
+  return [...facts(w), el("div", { class: "row" }, button(t("Look up again…"), () => lookUp(id, w, box, true), {}, "reword"))];
+}
+
+// For the activity sheet (17.5): the stored weather, or nothing. Reading is
+// offline; the sheet never looks anything up.
+export async function storedWeather(id) {
+  let w;
+  try { w = await api(`/tracks/${id}/weather`); } catch { return null; }
+  if (!w.stored) return null;
+  return el("div", {}, el("h3", {}, t("Weather (archive)") + " ", el("span", { class: "tag" }, t("estimated"))), ...facts(w));
+}
+
+function facts(w) {
   const s = w.summary;
   const wet = s.wet_hours == null ? "" : " " + t("({n} h with ≥ 0.1 mm)", { n: s.wet_hours });
   const parts = [
@@ -79,8 +92,7 @@ function stored(id, w, box) {
       el("a", { href: src.url, target: "_blank", rel: "noopener noreferrer" }, "Open-Meteo.com"), " (",
       el("a", { href: src.licence_url, target: "_blank", rel: "noopener noreferrer" }, "CC BY 4.0"), "), ",
       t("from the Copernicus Climate Change Service (ERA5, ERA5-Land) and ECMWF IFS; summarised by ALPHA; looked up {date}.",
-        { date: (src.retrieved_at_utc || "").slice(0, 10) })),
-    el("div", { class: "row" }, button(t("Look up again…"), () => lookUp(id, w, box, true), {}, "reword")));
+        { date: (src.retrieved_at_utc || "").slice(0, 10) })));
   return parts;
 }
 

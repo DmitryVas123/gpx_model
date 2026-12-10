@@ -212,7 +212,10 @@ a descent of more than 50 m, with their ascent and estimated time.
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the
 timeline, and space for your notes on one page. Print it, or save it as a
-PDF from the browser's print dialog.
+PDF from the browser's print dialog. An activity's header links to its
+own sheet: your notes, the recorded values and times, the profile, the
+climbs with their other walks, pacing, the plan it followed against
+what you walked, and the weather if you looked it up.
 
 ``` bash
 alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …

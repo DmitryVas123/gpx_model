@@ -125,8 +125,13 @@ function summary(c, a) {
   const box = el("p", { class: "context-line" }, parts.join(" "));
   const p = c.plan_against_activity;
   if (!p) return box;
-  // Phase 14.2: the plan's estimated moving time next to the recorded one.
-  const plan = el("div", { class: "plan-vs" },
+  return el("div", {}, box, planBlock(p));
+}
+
+// Phase 14.2: the plan's estimated moving time next to the recorded one; also
+// on the activity sheet (17.5), with the per-point table open for paper.
+export function planBlock(p, { open = false } = {}) {
+  return el("div", { class: "plan-vs" },
     el("h3", {}, t("Plan against activity") + " "),
     el("div", { class: "metrics" },
       metric(t("Recorded moving time (#{id})", { id: p.activity_id }), hm(p.recorded.moving_time_s),
@@ -136,8 +141,7 @@ function summary(c, a) {
         `${hm(e.moving_s)} (${hm(e.range_s[0])}–${hm(e.range_s[1])})`))),
     el("p", { class: "muted" }, noteText(p.note), " ",
       el("a", { href: `#/track/${p.plan_id}/scenarios` }, t("Timeline of the plan"))),
-    ...planPoints(p));
-  return el("div", {}, box, plan);
+    ...planPoints(p, open));
 }
 
 // Recorded minus estimated, in minutes ("+10 min", "−5 min").
@@ -148,7 +152,7 @@ function minutesDiff(s) {
 
 // Phase 15.10: the plan's timeline points where the activity passed them, folded
 // away so the comparison stays short.
-function planPoints(p) {
+function planPoints(p, open = false) {
   if (!p.points?.length) return [];
   const head = [[t("km"), true], [t("Point")],
     ...p.estimates.map((e) => [e.source === "fitted" ? t("Your speeds") : t("DIN"), true]),
@@ -168,6 +172,6 @@ function planPoints(p) {
     + "minus estimated) and recorded (moving time) where the activity passed the point. Elapsed: recorded time including stops.")];
   if (!p.start_passed) notes.push(t("The activity did not pass the plan's start: recorded times count from "
     + "the activity's own start."));
-  return [el("details", {}, el("summary", {}, t("Per point of the plan's timeline")),
+  return [el("details", open ? { open: true } : {}, el("summary", {}, t("Per point of the plan's timeline")),
     el("div", { class: "scroll" }, table(head, rows)), el("p", { class: "muted" }, notes.join(" ")))];
 }

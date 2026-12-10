@@ -1093,6 +1093,17 @@ no coordinates.
     with the number of days they cover; a missing DEM series named per
     day. A deleted track empties its slot and keeps the day. Report format
     41 (DATA_MODEL §7.20, ADR-042).
+-   **17.5 done (2026-12-10):** an activity's "Printable sheet"
+    (`#/sheet/ID`, the same address as a plan's): the header with season,
+    effort, conditions, and equipment; distance, ascent and descent,
+    elevation range, elapsed, moving, and stopped time; the profile; the
+    climb sections with the other walks up them (open, shown only when
+    there are any); pacing by gradient and along the way; the followed
+    plan against the activity with the per-point table open; the weather
+    when it was looked up (the sheet never looks it up); space for notes.
+    The explanation lists stay on the track's tabs; one line points
+    there. Built from the existing endpoints and page blocks; no report
+    change. English and German.
 -   **17.4 done (2026-12-10):** a Trips view on the page (`#/trips`,
     `#/trips/ID`): the list and "New trip"; one trip with its name and
     first date (editable), the speeds for every day (DIN standard or

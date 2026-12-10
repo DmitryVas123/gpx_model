@@ -760,4 +760,7 @@ export default {
   "Day n is on the trip's first date plus n - 1 days; without a first date there are no dates and no daylight.": "Tag n liegt n − 1 Tage nach dem ersten Datum der Mehrtagestour; ohne erstes Datum gibt es keine Daten und kein Tageslicht.",
   "Totals add up the days that have the value and say how many days they cover.": "Summen zählen die Tage zusammen, die den Wert haben, und sagen, wie viele Tage sie umfassen.",
   "Estimates are not schedules: daylight, weather, and conditions are yours to check.": "Schätzungen sind keine Zeitpläne: Tageslicht, Wetter und Verhältnisse prüfst du selbst.",
+  // Activity sheet (Phase 17.5)
+  "Effort not stated": "Anstrengung nicht angegeben",
+  "Measured values describe this walk, not why it went as it did. The explanations are on the track's tabs.": "Die gemessenen Werte beschreiben diesen Gang, nicht warum er so verlief. Die Erklärungen stehen auf den Reitern der Tour.",
 };

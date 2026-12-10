@@ -9,6 +9,7 @@ import { t } from "./i18n.js";
 import { PATH_TYPES, climbTable, loadPaths } from "./paths.js";
 import { renderProfile } from "./profile.js";
 import { routeNote } from "./route.js";
+import { renderActivitySheet } from "./activity_sheet.js";
 import {
   TIMELINE_KINDS, dateInput, daylightLine, endLine, gpxLink, heightsBlock, planInputs, planQuery, startInput, timeCell,
 } from "./scenarios.js";
@@ -19,6 +20,8 @@ export async function renderSheet(view, id) {
     view.replaceChildren(el("p", { class: "empty" }, t("Track #{id} not found.", { id: id ?? "?" })));
     return;
   }
+  // An activity gets its own sheet (17.5): what was walked, not an estimate.
+  if (item.record.kind.value === "activity") { renderActivitySheet(view, item); return; }
   const again = () => renderSheet(view, id);
   const breaks = el("input", { type: "number", step: "5", min: "0", value: planInputs.breakMin,
     "aria-label": t("Breaks (min)") });

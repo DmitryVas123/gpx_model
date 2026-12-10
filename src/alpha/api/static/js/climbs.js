@@ -54,11 +54,14 @@ function attemptsTable(climb, plan) {
       el("td", {}, a.effort ? t(a.effort) : "–")))));
 }
 
-// Under the climb table: one folded block per climb walked on other occasions.
-export function climbWalks(report) {
+// Under the climb table: one folded block per climb walked on other occasions
+// (open on a printed sheet, where a folded block would print empty; brief: the
+// sheet leaves out the notes, and the block when no other walk went up).
+export function climbWalks(report, { open = false, brief = false } = {}) {
   if (!report) return null;
   if (report.error) { const box = el("div", {}); showError(box, report.error); return box; }
   const walked = report.climbs.filter((c) => c.attempts.length > 1);
+  if (brief && !walked.length) return null;
   const parts = [el("h3", {}, t("The same climb on other walks") + " ", el("span", { class: "tag" }, t("calculated")))];
   if (!walked.length) {
     parts.push(el("p", { class: "muted" }, report.climbs.length
@@ -74,7 +77,7 @@ export function climbWalks(report) {
         : "Climb at km {from}–{to}, +{gain}: walked up on {n} occasions")
       : (others === 1 ? "Climb at km {from}–{to}, +{gain}: walked up on 1 other occasion"
         : "Climb at km {from}–{to}, +{gain}: walked up on {n} other occasions");
-    parts.push(el("details", {}, el("summary", {}, t(key,
+    parts.push(el("details", open ? { open: true } : {}, el("summary", {}, t(key,
       { from: num(c.start_distance_m / 1000, 1), to: num(c.end_distance_m / 1000, 1), gain: metres(c.gain_m), n: others })),
     attemptsTable(c, plan)));
   }
@@ -82,7 +85,7 @@ export function climbWalks(report) {
     parts.push(el("h4", {}, t("Not included")), el("ul", { class: "notes" }, ...report.left_out.map((x) =>
       el("li", {}, `#${x.track_id} ${x.name || t("(unnamed)")}: ${noteText(x.reason)}`))));
   }
-  parts.push(el("ul", { class: "notes" }, ...report.notes.map((n) => el("li", {}, noteText(n)))));
+  if (!brief) parts.push(el("ul", { class: "notes" }, ...report.notes.map((n) => el("li", {}, noteText(n)))));
   return el("div", {}, ...parts);
 }
 
