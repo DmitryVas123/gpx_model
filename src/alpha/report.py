@@ -13,7 +13,7 @@ import math
 import zipfile
 from collections.abc import Sequence
 from dataclasses import fields
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from alpha import __version__
@@ -84,7 +84,7 @@ from alpha.weather import SOURCE_URL as WEATHER_SOURCE_URL
 # 9: track records gained "effort"; baseline report gained "effort"
 # 10: scenario report gained "personal" (fitted assumptions, ADR-019)
 # 11: explanation report (ADR-020)
-REPORT_FORMAT_VERSION = "41"
+REPORT_FORMAT_VERSION = "42"
 
 
 def elevation_series_report(dem: DemProfileRecord | None) -> dict[str, Any]:
@@ -1974,9 +1974,21 @@ DATA_EXPORT_COLUMNS = (
     "elapsed_time_s",
     "moving_time_s",
     "stopped_time_s",
+    "recording_gap_s",
     "speed_factor_din",
-    "warnings",
-    "note",
+    "warning_count",
+    "values_missing_reason",
+)
+
+TRIP_EXPORT_COLUMNS = (
+    "trip_id",
+    "trip_name",
+    "first_date",
+    "day",
+    "date",
+    "start_time",
+    "planned_track_id",
+    "activity_track_id",
 )
 
 DATA_EXPORT_NOTE = (
@@ -1984,8 +1996,11 @@ DATA_EXPORT_NOTE = (
     "elevation_series. Empty means unknown (never 0); time values of a planned "
     "route are unknown. speed_factor_din is the DIN 33466 moving time at the "
     "standard speeds divided by the recorded moving time: above 1 is faster "
-    "than the standard hiker. Calculated from the stored files; no coordinates "
-    "or places are exported (the original files are in alpha backup)."
+    "than the standard hiker. elapsed_time_s is moving + stopped + "
+    "recording_gap_s. values_missing_reason says why a row has no values. "
+    "trips.csv has one row per trip day, with track ids. Calculated from the "
+    "stored files; no coordinates or places are exported (the original files "
+    "are in alpha backup)."
 )
 
 
@@ -2009,8 +2024,8 @@ def _export_row(t: ExportedTrack) -> dict[str, Any]:
         "return_track_id": r.return_track_id,
         "elevation_series": None,
         "speed_factor_din": _round(t.speed_factor, 3),
-        "warnings": None,
-        "note": t.note,
+        "warning_count": None,
+        "values_missing_reason": t.note,
     }
     if t.view is not None:
         s = t.view.analysis.summary
@@ -2024,7 +2039,8 @@ def _export_row(t: ExportedTrack) -> dict[str, Any]:
             "elapsed_time_s": _round(s.elapsed_time_s, 0),
             "moving_time_s": _round(s.moving_time_s, 0),
             "stopped_time_s": _round(s.stopped_time_s, 0),
-            "warnings": len(t.view.analysis.warnings),
+            "recording_gap_s": _round(s.recording_gap_s, 0),
+            "warning_count": len(t.view.analysis.warnings),
         }
     return {c: row.get(c) for c in DATA_EXPORT_COLUMNS}
 
@@ -2040,6 +2056,30 @@ def data_export_csv(export: DataExport) -> str:
     return buffer.getvalue()
 
 
+def trips_export_csv(export: DataExport) -> str:
+    """``trips.csv``: one row per trip day; days refer to tracks by id."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(TRIP_EXPORT_COLUMNS)
+    for trip in export.trips:
+        for d in trip.days:
+            day = None
+            if trip.first_date is not None:
+                day = (trip.first_date + timedelta(days=d.position - 1)).isoformat()
+            row = (
+                trip.id,
+                trip.name,
+                None if trip.first_date is None else trip.first_date.isoformat(),
+                d.position,
+                day,
+                None if d.start_s is None else format_clock(d.start_s),
+                d.planned_track_id,
+                d.activity_track_id,
+            )
+            writer.writerow("" if v is None else v for v in row)
+    return buffer.getvalue()
+
+
 def data_export_manifest(
     export: DataExport, created_at_utc: datetime
 ) -> dict[str, Any]:
@@ -2052,6 +2092,7 @@ def data_export_manifest(
         "elevation": p.elevation,
         "params_hash": params_hash(p),
         "tracks": len(export.tracks),
+        "trips": len(export.trips),
         "without_values": [
             {"track_id": t.record.id, "note": t.note}
             for t in export.tracks
@@ -2059,9 +2100,12 @@ def data_export_manifest(
         ],
         "files": {
             "tracks.csv": "one row per track (columns: see columns)",
-            "reports/track_<id>.json": "the stored track report (alpha show --json)",
+            "trips.csv": "one row per trip day (columns: see trip_columns)",
+            "reports/track_<id>.json": "the stored track report (alpha show "
+            "--json); none for a track without values",
         },
         "columns": list(DATA_EXPORT_COLUMNS),
+        "trip_columns": list(TRIP_EXPORT_COLUMNS),
         "note": DATA_EXPORT_NOTE,
     }
 
@@ -2074,6 +2118,7 @@ def data_export_files(export: DataExport, created_at_utc: datetime) -> dict[str,
             "utf-8"
         ),
         "tracks.csv": data_export_csv(export).encode("utf-8-sig"),
+        "trips.csv": trips_export_csv(export).encode("utf-8-sig"),
     }
     for t in export.tracks:
         if t.view is not None:

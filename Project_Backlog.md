@@ -51,7 +51,7 @@ Phases and exit criteria are in [MVP_ROADMAP.md](MVP_ROADMAP.md).
 - [x] **17.3 Trips** (ADR-042): ordered days, one file per day; per-day and total values, clock times, daylight, plan against activity
 - [x] **17.4 Trips on the page:** Trips view, day table, printable trip sheet
 - [x] **17.5 Activity report sheet:** one printable page per activity
-- [ ] **17.6 UX review** of the new views, then close the phase
+- [x] **17.6 UX review** of the new views, then close the phase
 
 ## High Priority
 

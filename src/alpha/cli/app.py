@@ -679,8 +679,8 @@ def _parser() -> argparse.ArgumentParser:
 
     sub = command(
         "export-data",
-        "write every track's values (CSV) and reports (JSON) to a folder or a "
-        ".zip; no coordinates",
+        "write every track's values and the trip days (CSV) and reports (JSON) "
+        "to a folder or a .zip; no coordinates",
         _export_data,
     )
     sub.add_argument(
@@ -692,7 +692,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument(
         "--force",
         action="store_true",
-        help="write into an existing folder or overwrite the .zip",
+        help="replace an earlier export in that folder, or overwrite the .zip",
     )
     _add_analysis_options(sub)
 
@@ -851,7 +851,8 @@ def _add_analysis_options(
             dest=attr,
             type=float,
             default=getattr(defaults, attr),
-            help=f"default {getattr(defaults, attr):g} {unit}",
+            # argparse formats help with %: a "%" unit must be doubled.
+            help=f"default {getattr(defaults, attr):g} {unit}".replace("%", "%%"),
         )
 
 
@@ -982,9 +983,16 @@ def _export_data(args: argparse.Namespace, out: TextIO) -> int:
         return EXIT_BAD_PARAMS
     target: Path = args.out
     as_zip = target.suffix.lower() == ".zip"
+    if target.is_file() and not as_zip:
+        print(f"error: {target} is a file; give a folder or a .zip file", file=out)
+        return EXIT_BAD_PARAMS
     occupied = target.exists() and (as_zip or any(target.iterdir()))
     if occupied and not args.force:
         print(f"error: {target} exists; add --force to write it anyway", file=out)
+        return EXIT_BAD_PARAMS
+    if occupied and not as_zip and not (target / "manifest.json").is_file():
+        # --force replaces an earlier export, never a folder of other files.
+        print(f"error: {target} has other files; give an empty folder", file=out)
         return EXIT_BAD_PARAMS
 
     def action(ws: Workspace) -> int:
@@ -995,6 +1003,10 @@ def _export_data(args: argparse.Namespace, out: TextIO) -> int:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data_export_zip(files, target.stem))
             else:
+                # Reports of tracks that now have no values must not stay
+                # behind from the earlier export.
+                for old in (target / "reports").glob("track_*.json"):
+                    old.unlink()
                 for name, data in files.items():
                     path = target / name
                     path.parent.mkdir(parents=True, exist_ok=True)

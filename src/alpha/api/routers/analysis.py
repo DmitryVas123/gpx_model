@@ -216,7 +216,7 @@ def baseline(
 def export_zip(ws: WorkspaceDep, params: ParamsDep) -> Response:
     export = export_data(ws, params)
     now = datetime.now(UTC)
-    folder = f"alpha_export_{now:%Y%m%d}"
+    folder = f"alpha_export_{now:%Y%m%d-%H%M}"
     files = data_export_files(export, now)
     return Response(
         data_export_zip(files, folder),

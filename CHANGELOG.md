@@ -6,6 +6,25 @@ with each release.
 
 ## Unreleased
 
+-   **UX review (17.6), three independent reviews (trips, sheets, export):**
+    -   `alpha <command> --help` crashed for every command with analysis
+        options (a `%` in a help text); fixed and tested for all commands.
+    -   Export: `trips.csv` (one row per trip day); `tracks.csv` columns
+        `warning_count`, `values_missing_reason` (were `warnings`, `note`)
+        and `recording_gap_s`; `--out` refuses a file and a folder of
+        other files, and `--force` replaces an earlier export's reports;
+        the link is at the top of Progress and says the file holds your
+        names, dates, and notes. Report format `42`.
+    -   Trips: the sheet carries every caveat, the synthetic-data label,
+        the elevation series, a notes box, and the disclaimer; totals say
+        "estimated over n days"; a missing DEM series is a short note
+        with a link; "1:56 h faster" instead of a signed time; activities
+        by date; focus stays after an edit; errors next to their form;
+        removing a day asks first.
+    -   Sheets: no heading alone at a page end, no screen link or marker
+        on paper, recording gaps shown so elapsed time adds up, the
+        estimate range on its own line, "this activity" in the climb
+        table; German "Begehung" instead of "Gang".
 -   **Activity sheet (17.5):** "Printable sheet" now also on an
     activity: your notes, distance, ascent, elapsed, moving, and stopped
     time, the profile, the climb sections with the other walks up them,

@@ -86,7 +86,7 @@ def test_analyse_json() -> None:
     assert code == EXIT_OK
     data = json.loads(text)
     (track,) = data["tracks"]
-    assert data["format_version"] == "41"
+    assert data["format_version"] == "42"
     assert track["source"] == {"element": "trk", "index": 0}
     assert track["summary"]["distance_m"]["unit"] == "m"
     assert track["analysis"]["params"]["profile_bin_m"] == 50.0
@@ -258,3 +258,18 @@ def test_scenarios_need_elevation(tmp_path: Path) -> None:
     code, text = run_in(tmp_path / "data", "scenarios", "1")
     assert code == EXIT_INVALID
     assert "ascent and descent are unknown" in text
+
+
+def test_help_of_every_command() -> None:
+    """argparse formats help text with %: a unit like "%" must not break it."""
+    import argparse
+
+    from alpha.cli.app import _parser
+
+    parser = _parser()
+    commands = next(
+        a for a in parser._actions if isinstance(a, argparse._SubParsersAction)
+    )
+    assert commands.choices
+    for name, sub in commands.choices.items():
+        assert sub.format_help(), name

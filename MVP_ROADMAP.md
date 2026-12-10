@@ -28,11 +28,12 @@
 | 13 Easier data, clearer feedback | ✅ | Folder and export-archive import, likely duplicates, plan suggestions, editing many at once, data check and "what would help", local model status, `alpha backup`, two independent UX reviews | — |
 | 14 Planning a hike | ✅ | Timeline per planned route, plan against activity in Compare, routes side by side, printable sheet, plan as GPX with times (`export-plan`) | 031 |
 | 15 Repeats, pacing, round trips, and planning | ✅ | Same line by shape (Progress, `alpha progress`); pacing by gradient band and along the way (`alpha pacing`, Overview); walks of one line stretch by stretch (`alpha same-line`, Overview); activities that follow a plan, on its page (`alpha suggest-activities`); Way back of a plan (the same way or another plan), snow or ice as one context note, clock times from a start time, daylight at the start, plan against activity per point, elevation along the way, UX review of the planning views | 032–039 |
+| 17 Release 0.3.0, data export, trips, activity sheet | ✅ | Release 0.3.0; `alpha export-data` and the ZIP download (tracks, trip days, reports; no coordinates); trips of several days (`alpha trip`, the Trips view, a trip sheet); the activity sheet; three independent UX reviews | 042 |
 | 16 Page fixes, climb performance, FIT import | ✅ | Phone layout (details first, list as a drawer), German labels; the same climb by shape on any activity, every walk up it (`alpha climbs`, Map & profile, Progress); FIT activity files with ALPHA's own reader; UX review of the changed views | 040, 041 |
 
 Release `0.3.0` (CHANGELOG.md) has Phases 0 to 16.
 Versions: algorithm `0.3.0`, report format `41`, database schema `8`.
-The test suite has about 1,750 tests, including architecture rules,
+The test suite has about 1,790 tests, including architecture rules,
 golden outputs, and the adversarial explanation set.
 
 Reference data:
@@ -65,7 +66,7 @@ laptops: part 1 (repeats and pacing, 15.1–15.4) is merged (PR #12); part
 `ph-15`, renumbered (ADR-035 to ADR-039, report format 36). Phase 16
 (page fixes from the reviews, climb performance, FIT import) is merged (PR #14).
 Phase 17 (release 0.3.0, data export, multi-day trips, activity sheet)
-is planned.
+is done on the branch `ph-17`.
 
 ## Open items
 
@@ -1046,7 +1047,7 @@ list becomes a drawer.
     analyses like its GPX twin; the review's findings are fixed; English
     and German for every new text; ADR-040 and ADR-041.
 
-### Phase 17 --- Release, data export, multi-day trips, activity sheet (planned)
+### Phase 17 --- Release, data export, multi-day trips, activity sheet (done)
 
 **Why:** Phases 13 to 16 are unreleased; there is no way to take the
 analysed data out except a database backup; hut-to-hut hikes are
@@ -1136,6 +1137,21 @@ no coordinates.
     climbs with their other walks, pacing, plan against activity when
     linked, and weather when fetched. Built like the plan sheet (print
     styles, no new library), English and German.
+-   **17.6 done (2026-12-10):** three independent reviews, run in
+    parallel on separate copies of the demo data: trips (15 findings),
+    the printed sheets (15, with A4 PDFs: activity sheets 2 pages, plan and
+    trip sheets 1 page each), and the export (14, including every exported
+    file searched for coordinates: none). Fixed: the `--help` crash of
+    every command with analysis options (a `%` in a help text, older than
+    Phase 17), the trip sheet's missing caveats and synthetic-data label,
+    the "planned" totals that meant "estimated", the export's misleading
+    `note` column, its leftover reports after `--force`, the missing
+    `trips.csv`, recording gaps on the sheet, print leftovers, and the
+    wording and layout items (CHANGELOG). Left: server error messages
+    stay English on the German page; on a phone the wide tables scroll
+    sideways and the top bar is wider than the screen (site-wide); a
+    German-locale CSV for Excel (the README says how to import).
+    Report format 42.
 -   **17.6 UX review (plan):** trips, the sheets, and the export, on a
     laptop and a phone, in English and German; fixes; then the phase is
     closed.

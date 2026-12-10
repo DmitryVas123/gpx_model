@@ -6,7 +6,7 @@ import io
 import json
 import math
 import zipfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -15,11 +15,13 @@ from fastapi.testclient import TestClient
 from alpha.api import create_app
 from alpha.application.data_export import export_data
 from alpha.application.tracks import Workspace, edit_track, import_file, show_track
+from alpha.application.trips import add_day, create_trip
 from alpha.cli import EXIT_BAD_PARAMS, EXIT_OK, main
 from alpha.domain.track import Condition, Effort, Equipment, TrackKind
 from alpha.report import (
     DATA_EXPORT_COLUMNS,
     REPORT_FORMAT_VERSION,
+    TRIP_EXPORT_COLUMNS,
     data_export_files,
     data_export_zip,
 )
@@ -95,6 +97,7 @@ def test_one_row_per_track_with_notes_and_values(stored: Path) -> None:
     assert walk.moving_time_s is not None
     assert int(activity["moving_time_s"]) == round(walk.moving_time_s)
     assert float(activity["speed_factor_din"]) > 0
+    assert activity["recording_gap_s"] == "0" and activity["warning_count"] != ""
     # Unknown is empty, never 0: a planned route has no times.
     for column in ("elapsed_time_s", "moving_time_s", "speed_factor_din", "effort"):
         assert plan[column] == ""
@@ -108,6 +111,7 @@ def test_reports_and_manifest(stored: Path) -> None:
     assert set(files) == {
         "manifest.json",
         "tracks.csv",
+        "trips.csv",
         "reports/track_1.json",
         "reports/track_2.json",
     }
@@ -151,9 +155,9 @@ def test_a_track_without_the_chosen_dem_keeps_its_row(stored: Path) -> None:
         )
         == EXIT_OK
     ), out.getvalue()
-    assert "#1 without values: no cop30 elevation stored" in out.getvalue()
+    assert "No track has values: no cop30 elevation stored" in out.getvalue()
     plan, activity = rows((stored / "out" / "tracks.csv").read_bytes())
-    assert plan["note"] == "no cop30 elevation stored (alpha enrich)"
+    assert plan["values_missing_reason"] == "no cop30 elevation stored (alpha enrich)"
     assert plan["distance_m"] == "" and activity["kind"] == "activity"
     assert not (stored / "out" / "reports").exists()
     manifest = json.loads((stored / "out" / "manifest.json").read_text("utf-8"))
@@ -164,7 +168,7 @@ def test_cli_folder_zip_and_no_silent_overwrite(stored: Path) -> None:
     folder, archive = stored / "export", stored / "export.zip"
     args = ["--data-dir", str(stored), "export-data", "--out"]
     assert main([*args, str(folder)], out := io.StringIO()) == EXIT_OK
-    assert "2 tracks in tracks.csv, 4 files" in out.getvalue()
+    assert "2 tracks in tracks.csv, 0 trips in trips.csv, 5 files" in out.getvalue()
     assert (folder / "reports" / "track_2.json").is_file()
     assert main([*args, str(folder)], out := io.StringIO()) == EXIT_BAD_PARAMS
     assert "add --force" in out.getvalue()
@@ -199,3 +203,52 @@ def test_api_download(stored: Path) -> None:
         assert (plan["track_id"], activity["track_id"]) == ("1", "2")
         bad = client.get("/export.zip", params={"elevation": "nonsense"})
         assert bad.status_code == 422
+
+
+def test_trip_days_in_trips_csv(stored: Path) -> None:
+    ws = Workspace(stored)
+    trip = create_trip(ws, "Hüttentour", date(2027, 7, 10))
+    add_day(ws, trip.id, planned_track_id=1, start_s=8 * 3600)
+    add_day(ws, trip.id, activity_track_id=2)
+    files = data_export_files(export_data(ws), CREATED)
+    ws.close()
+    first, second = rows(files["trips.csv"])
+    assert list(first) == list(TRIP_EXPORT_COLUMNS)
+    assert first == {
+        "trip_id": "1",
+        "trip_name": "Hüttentour",
+        "first_date": "2027-07-10",
+        "day": "1",
+        "date": "2027-07-10",
+        "start_time": "08:00",
+        "planned_track_id": "1",
+        "activity_track_id": "",
+    }
+    assert (second["date"], second["activity_track_id"]) == ("2027-07-11", "2")
+    assert json.loads(files["manifest.json"])["trips"] == 1
+
+
+def test_cli_refuses_a_file_and_a_folder_of_other_files(stored: Path) -> None:
+    args = ["--data-dir", str(stored), "export-data", "--force", "--out"]
+    (stored / "notes.txt").write_text("mine", encoding="utf-8")
+    assert (
+        main([*args, str(stored / "notes.txt")], out := io.StringIO())
+        == EXIT_BAD_PARAMS
+    )
+    assert "is a file" in out.getvalue()
+    other = stored / "other"
+    other.mkdir()
+    (other / "mine.txt").write_text("mine", encoding="utf-8")
+    assert main([*args, str(other)], out := io.StringIO()) == EXIT_BAD_PARAMS
+    assert "other files" in out.getvalue() and (other / "mine.txt").is_file()
+
+
+def test_force_replaces_the_reports_of_an_earlier_export(stored: Path) -> None:
+    folder = stored / "export"
+    args = ["--data-dir", str(stored), "export-data", "--out", str(folder)]
+    assert main(args, io.StringIO()) == EXIT_OK
+    assert (folder / "reports" / "track_1.json").is_file()
+    assert (
+        main([*args, "--force", "--elevation", "dem:cop30"], io.StringIO()) == EXIT_OK
+    )
+    assert not list((folder / "reports").glob("*.json"))

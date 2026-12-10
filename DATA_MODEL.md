@@ -14,7 +14,7 @@ the code wins, and this document is corrected (CLAUDE.md).
 | §8–9 | Data quality, provenance |
 | §10 | Database tables |
 
-Current versions: algorithm `0.3.0`, report format `41`, schema `8`.
+Current versions: algorithm `0.3.0`, report format `42`, schema `8`.
 
 ## 1. Modelling principles
 
@@ -638,6 +638,10 @@ Format history:
     /export.zip`; §7.19).
 -   41 (Phase 17.3): the trip reports (`alpha trip list|show --json`, `GET
     /trips`, `GET /trips/{id}`; §7.20, ADR-042).
+-   42 (Phase 17.6): the data export's `tracks.csv` renames `warnings` to
+    `warning_count` and `note` to `values_missing_reason` and gains
+    `recording_gap_s`; a new `trips.csv`; the manifest gains `trips` and
+    `trip_columns` (§7.19).
 
 The report itself contains:
 
@@ -1576,8 +1580,11 @@ def compare_line(reference, others, params) -> LineComparison | None
 ### 7.19 Data export (Phase 17.2)
 
 -   `alpha export-data --out DIR|FILE.zip [analysis options]` and `GET
-    /export.zip?elevation=` (a ZIP with the folder `alpha_export_<date>/`).
-    A local file the user asked for; nothing is sent.
+    /export.zip?elevation=` (a ZIP with the folder
+    `alpha_export_<YYYYMMDD-HHMM>/`). A local file the user asked for;
+    nothing is sent. `--out` must be a new or empty folder, a folder with
+    an earlier export (`--force` replaces it, its old reports included),
+    or a `.zip` file.
 -   `tracks.csv` (UTF-8 with a byte-order mark, comma-separated, a dot as
     decimal mark, one header row), one row per stored track by id. Columns
     (`report.DATA_EXPORT_COLUMNS`): `track_id`, `name`, `kind`,
@@ -1586,17 +1593,23 @@ def compare_line(reference, others, params) -> LineComparison | None
     `conditions` and `equipment` (`;`-separated), `planned_track_id`,
     `return_way`, `return_track_id`, `elevation_series`, `distance_m`,
     `ascent_m`, `descent_m`, `min_elevation_m`, `max_elevation_m`,
-    `elapsed_time_s`, `moving_time_s`, `stopped_time_s` (§6 summary,
-    rounded to 0.1 m and 1 s), `speed_factor_din` (DIN 33466 standard
+    `elapsed_time_s`, `moving_time_s`, `stopped_time_s`,
+    `recording_gap_s` (§6 summary, rounded to 0.1 m and 1 s; elapsed =
+    moving + stopped + gaps), `speed_factor_din` (DIN 33466 standard
     moving time / recorded moving time, as in Progress but always against
-    the standard speeds), `warnings` (count), `note`.
+    the standard speeds), `warning_count`, `values_missing_reason`.
 -   Empty means unknown, never 0. A track without the chosen DEM series
-    keeps its row, without values and with the reason in `note`.
+    keeps its row, without values and with the reason in
+    `values_missing_reason`.
+-   `trips.csv` (same format, `report.TRIP_EXPORT_COLUMNS`): one row per
+    trip day: `trip_id`, `trip_name`, `first_date`, `day`, `date`,
+    `start_time`, `planned_track_id`, `activity_track_id`. Track ids
+    only; the values are in `tracks.csv`.
 -   `reports/track_<id>.json`: the stored track report (`alpha show
     --json`) of each track with values. `manifest.json`: `format_version`,
     `package_version`, `algorithm_version`, `created_at_utc`, `elevation`,
-    `params_hash`, `tracks`, `without_values[]`, `files`, `columns`,
-    `note`.
+    `params_hash`, `tracks`, `trips`, `without_values[]`, `files`,
+    `columns`, `trip_columns`, `note`.
 -   Never coordinates, places, or GPX text (tested on every exported
     file); the original files are kept by `alpha backup` (§10).
 

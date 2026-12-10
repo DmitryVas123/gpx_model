@@ -138,9 +138,9 @@ export function planBlock(p, { open = false } = {}) {
         p.recorded.moving_time_s == null),
       ...p.estimates.map((e) => metric(
         e.source === "fitted" ? t("Estimated, your speeds") : t("Estimated, DIN 33466 standard"),
-        `${hm(e.moving_s)} (${hm(e.range_s[0])}–${hm(e.range_s[1])})`))),
+        el("span", {}, hm(e.moving_s), el("div", { class: "label" }, `${hm(e.range_s[0])} – ${hm(e.range_s[1])}`))))),
     el("p", { class: "muted" }, noteText(p.note), " ",
-      el("a", { href: `#/track/${p.plan_id}/scenarios` }, t("Timeline of the plan"))),
+      el("a", { href: `#/track/${p.plan_id}/scenarios`, class: "no-print" }, t("Timeline of the plan"))),
     ...planPoints(p, open));
 }
 

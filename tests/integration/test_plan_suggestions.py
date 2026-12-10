@@ -150,7 +150,7 @@ def test_activities_cli_and_api(tmp_path: Path) -> None:
     out = io.StringIO()
     main([*argv, str(same), "--json"], out=out)
     report = json.loads(out.getvalue())
-    assert report["format_version"] == "41"
+    assert report["format_version"] == "42"
     assert report["suggestions"][0]["track_id"] == activity
     assert '"lat' not in out.getvalue() and "46.0" not in out.getvalue()
 

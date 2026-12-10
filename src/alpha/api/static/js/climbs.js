@@ -8,7 +8,7 @@ import { t } from "./i18n.js";
 import { noteText } from "./notes.js";
 
 const date = (a) => (a.started_at_utc ? a.started_at_utc.slice(0, 10) : t("undated"));
-const factor = (a) => (a.speed_factor == null ? "–" : "x" + num(a.speed_factor, 2));
+const factor = (a) => (a.speed_factor == null ? "–" : "×" + num(a.speed_factor, 2));
 const rate = (a) => (a.ascent_rate_m_h == null ? "–" : num(a.ascent_rate_m_h, 0));
 const walkLink = (a) => el("a", { href: `#/track/${a.track_id}/map` }, `#${a.track_id} ${a.name || t("(unnamed)")}`);
 
@@ -39,12 +39,13 @@ function versus(a, first) {
 }
 
 function attemptsTable(climb, plan) {
+  const self = plan ? t("this plan") : t("this activity");
   const first = climb.attempts[0];
   return el("div", { class: "scroll" }, table(
     [[t("Activity")], [t("Date")], [t("Moving time"), true], [t("Elapsed"), true], [t("m/h"), true],
-      [t("Speed factor"), true], [t("Against this track"), true], [t("Effort")]],
+      [t("Speed factor"), true], [plan ? t("Against this plan") : t("Against this activity"), true], [t("Effort")]],
     climb.attempts.map((a) => el("tr", {},
-      el("td", {}, a.reference ? el("strong", {}, plan ? t("this plan") : t("this track")) : walkLink(a)),
+      el("td", {}, a.reference ? el("strong", {}, self) : walkLink(a)),
       el("td", {}, a.reference && plan ? "–" : date(a)),
       el("td", { class: "num" }, a.moving_time_s == null ? "–" : hm(a.moving_time_s)),
       el("td", { class: "num" }, a.elapsed_time_s == null ? "–" : hm(a.elapsed_time_s)),

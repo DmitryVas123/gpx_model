@@ -198,6 +198,7 @@ svg.profile text.readout { fill: var(--text); font-size: 13px; font-weight: 600;
 .year-title { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
 .year-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .year-grid .metric .value { font-size: 15px; }
+@media (max-width: 480px) { .year-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* small profiles in the track list */
 .spark-slot { height: 20px; margin-top: 4px; }
@@ -279,6 +280,7 @@ tr.total td { border-top: 2px solid var(--line); }
 td.actions { white-space: nowrap; }
 td.actions button { padding: 2px 8px; }
 .sheet-day { break-inside: avoid; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sheet svg.factor-bars { max-width: 560px; display: block; }
 .pick { display: flex; gap: 6px; align-items: center; }
 .pick select { max-width: 13em; }
@@ -301,7 +303,10 @@ td.nowrap { white-space: nowrap; }
   .sheet h2 { margin-bottom: 2px; }
   .sheet h3 { margin: 8px 0 3px; }
   .sheet p { margin: 4px 0; }
-  .sheet .metrics { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .sheet .metrics { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+  .sheet h3, .sheet summary { break-after: avoid; }
+  .sheet summary { list-style: none; font-weight: 600; }
+  .sheet summary::-webkit-details-marker { display: none; }
   .sheet .metric { padding: 3px 8px; }
   .sheet .metric .value { font-size: 14px; }
   .sheet .metric .label, .sheet .legend { font-size: 10px; }
@@ -322,4 +327,4 @@ td.nowrap { white-space: nowrap; }
 .scroll td.num { white-space: nowrap; }
 .walks td:first-child { min-width: 9.5em; }
 .nowrap { white-space: nowrap; }
-.export-data { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.export-data { margin: 4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }

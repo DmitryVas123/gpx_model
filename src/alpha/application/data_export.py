@@ -21,7 +21,7 @@ from alpha.domain.scenarios import (
     implied_speed_multiplier,
     scenario_inputs,
 )
-from alpha.persistence import TrackRecord
+from alpha.persistence import TrackRecord, TripRecord
 
 
 @dataclass(frozen=True)
@@ -36,12 +36,14 @@ class ExportedTrack:
 class DataExport:
     tracks: tuple[ExportedTrack, ...]  # by id
     params: AnalysisParams
+    trips: tuple[TripRecord, ...] = ()  # by id; days name track ids only
 
 
 def export_data(ws: Workspace, params: AnalysisParams | None = None) -> DataExport:
     p = params or AnalysisParams()
     with ws.db.transaction() as repo:
         records = sorted(repo.list_tracks(), key=lambda r: r.id)
+        trips = tuple(repo.list_trips())
     tracks: list[ExportedTrack] = []
     for record in records:
         try:
@@ -62,4 +64,4 @@ def export_data(ws: Workspace, params: AnalysisParams | None = None) -> DataExpo
                 scenario_inputs(s), DIN_33466_STANDARD, s.moving_time_s
             )
         tracks.append(ExportedTrack(record, view, factor, None))
-    return DataExport(tuple(tracks), p)
+    return DataExport(tuple(tracks), p, trips)
