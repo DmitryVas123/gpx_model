@@ -81,7 +81,7 @@ export function metric(label, value, unknown = false) {
 }
 
 export function table(headers, rows) {
-  const head = el("tr", {}, ...headers.map(([text, num]) => el("th", num ? { class: "num" } : {}, text)));
+  const head = el("tr", {}, ...headers.map(([text, num]) => el("th", num ? { class: "num", scope: "col" } : { scope: "col" }, text)));
   return el("table", {}, head, ...rows);
 }
 

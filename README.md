@@ -34,7 +34,7 @@ local language model.
     that works on a phone (Phase 16).
 
 See [MVP_ROADMAP.md](MVP_ROADMAP.md), [Project_Backlog.md](Project_Backlog.md),
-and [CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md), and [PHASE_HISTORY.md](PHASE_HISTORY.md).
 
 ALPHA is not a navigation system, guide, or safety service. It never says
 a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
@@ -46,8 +46,9 @@ a route is safe or that you should go (see [Safety boundary](#safety-boundary)).
 | [PROJECT_VISION.md](PROJECT_VISION.md) | Why ALPHA exists, user journeys, principles, scope |
 | [DATA_MODEL.md](DATA_MODEL.md) | Every metric, formula, contract, report format, and table. **Authoritative for calculations.** |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Packages, dependency rules, data flows, API, security |
-| [MVP_ROADMAP.md](MVP_ROADMAP.md) | What is done, what is open, phase exit criteria |
-| [Project_Backlog.md](Project_Backlog.md) | Planned steps and open ideas, short |
+| [MVP_ROADMAP.md](MVP_ROADMAP.md) | Status per phase, the next phase in full, open items |
+| [Project_Backlog.md](Project_Backlog.md) | Ideas not scheduled yet, short |
+| [PHASE_HISTORY.md](PHASE_HISTORY.md) | The detailed record of every finished phase |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 | [docs/adr/](docs/adr/README.md) | The reasoning and measurements behind each decision |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI coding assistants in this repository |
@@ -212,7 +213,10 @@ a descent of more than 50 m, with their ascent and estimated time.
 A planned route's header on the page links to a **printable sheet**
 (`#/sheet/ID`): profile, climb sections, path types, estimated times, the
 timeline, and space for your notes on one page. Print it, or save it as a
-PDF from the browser's print dialog.
+PDF from the browser's print dialog. An activity's header links to its
+own sheet: your notes, the recorded values and times, the profile, the
+climbs with their other walks, pacing, the plan it followed against
+what you walked, and the weather if you looked it up.
 
 ``` bash
 alpha export-plan 1 --out plan_times.gpx              # waypoints "Top of climb 1, about 2:40 h", …
@@ -233,6 +237,23 @@ alpha edit 8 --return none    # one way again
 ```
 
 On the page: "Way back" in a planned route's header.
+
+A hike of several days is a **trip**: one planned route per day (one GPX
+file each) and, afterwards, the activity of each day. ALPHA estimates
+every day with the same speeds and on its own (tiredness from earlier
+days is not in it), adds up the days, gives each day its date and
+daylight, and shows each day's plan beside what you walked. On the
+page: "Trips" in the top bar, with a printable trip sheet.
+
+``` bash
+alpha trip create "Hut tour" --first-date 2027-07-10
+alpha trip add 1 --plan 15 --start 08:00     # day 1
+alpha trip add 1 --plan 16 --start 07:30     # day 2
+alpha trip add 1 --plan 17 --at 2            # insert as day 2
+alpha trip day 1 1 --activity 3              # after the hike: what you walked on day 1
+alpha trip show 1                            # every day and the totals (--personal: your speeds)
+alpha trip move 1 3 --to 1                   # reorder; 'remove', 'edit', 'delete --yes', 'list'
+```
 
 The exported GPX has the planned route and a waypoint at each timeline
 point, named with the estimated moving time, for a watch or a phone app.
@@ -495,6 +516,28 @@ Backups go to `backups/` inside each profile's folder (in `data/local/`):
 `backups/files/`. A schema upgrade copies the database there by itself
 first (`before-schema-<n>`). Terrain tiles, the map, and OSM files are not
 copied: they can be downloaded again. Stop `alpha serve` before a restore.
+
+### Taking your values out
+
+``` bash
+alpha export-data --out data/local/exports/hikes      # a new folder: tracks.csv, trips.csv, manifest.json, reports/
+alpha export-data --out data/local/exports/hikes.zip  # the same as one ZIP
+alpha export-data --out data/local/exports/cop30 --elevation dem:COP30  # on the terrain model
+```
+
+`tracks.csv` has one row per track (planned routes included): your notes
+(kind, effort, conditions, equipment, linked plan) and the values
+(distance, ascent, descent, elevation range, elapsed and moving time,
+speed factor against DIN 33466). An empty cell means unknown, never 0.
+It is UTF-8 with a comma between columns and a dot as the decimal mark:
+in Excel with German settings, use Data > From Text/CSV with the
+delimiter "comma" and the locale "English (United States)". `trips.csv`
+has one row per trip day with its track ids. `reports/track_<id>.json` is each track's full report (`alpha show
+--json`); `manifest.json` names the versions and columns. The export has
+no coordinates or places (the original files are in `alpha backup`), but
+it has your track names, dates, and notes: keep it in `data/local/`
+(git-ignored), not elsewhere in the project folder. On the
+page: "Download all values" at the top of Progress.
 
 ## Safety boundary
 

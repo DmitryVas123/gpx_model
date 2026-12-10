@@ -5,7 +5,7 @@ import io
 import os
 import sys
 from collections.abc import Callable, Sequence
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -16,6 +16,7 @@ from alpha.application.baseline import BaselineNotFittedError, personal_baseline
 from alpha.application.basemap import BasemapResult, fetch_basemap, offline_plan
 from alpha.application.check import check_data
 from alpha.application.climbs import climbs_of
+from alpha.application.data_export import export_data
 from alpha.application.daylight import daylight_at_start
 from alpha.application.elevation import (
     elevation_check,
@@ -64,6 +65,19 @@ from alpha.application.tracks import (
     read_source,
     show_track,
     track_records,
+)
+from alpha.application.trips import (
+    TripDayNotFoundError,
+    TripNotFoundError,
+    add_day,
+    create_trip,
+    delete_trip,
+    edit_day,
+    edit_trip,
+    list_trips,
+    move_day,
+    remove_day,
+    trip_view,
 )
 from alpha.application.weather import (
     WeatherNotPossibleError,
@@ -120,6 +134,8 @@ from alpha.report import (
     comparison_explanation_input,
     comparison_report,
     data_check_report,
+    data_export_files,
+    data_export_zip,
     elevation_check_report,
     explanation_report,
     file_report,
@@ -134,6 +150,8 @@ from alpha.report import (
     stored_track_report,
     to_json,
     track_explanation_input,
+    trip_report,
+    trips_report,
     weather_report,
 )
 from alpha.weather import WeatherDownloadError, fetch_hourly
@@ -546,6 +564,79 @@ def _parser() -> argparse.ArgumentParser:
     )
     _add_analysis_options(sub)
 
+    sub = command(
+        "trip",
+        "trips of several days: one planned route and/or activity per day (ADR-042)",
+        _trip,
+    )
+    trip_actions = sub.add_subparsers(dest="trip_action", required=True)
+    tp = trip_actions.add_parser("list", help="every trip")
+    tp.add_argument("--json", action="store_true", help="print a JSON report")
+    tp = trip_actions.add_parser("create", help="a new trip without days")
+    tp.add_argument("name")
+    tp.add_argument(
+        "--first-date",
+        metavar="YYYY-MM-DD",
+        type=date.fromisoformat,
+        help="date of day 1 (dates and daylight of every day)",
+    )
+    tp = trip_actions.add_parser(
+        "show", help="every day and the totals, estimated with the same speeds"
+    )
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument(
+        "--personal",
+        action="store_true",
+        help="your fitted speeds for every day (default: DIN 33466 standard)",
+    )
+    tp.add_argument(
+        "--effort",
+        choices=sorted(EFFORT_SELECTIONS),
+        default=BaselineParams().effort,
+        help="with --personal: which efforts the speeds are fitted on",
+    )
+    _add_analysis_options(tp)
+    tp = trip_actions.add_parser("edit", help="rename, or set the first date")
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("--name")
+    dates = tp.add_mutually_exclusive_group()
+    dates.add_argument("--first-date", metavar="YYYY-MM-DD", type=date.fromisoformat)
+    dates.add_argument("--clear-first-date", action="store_true")
+    tp = trip_actions.add_parser(
+        "delete", help="delete a trip (its tracks stay; needs --yes)"
+    )
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("--yes", action="store_true", help="really delete")
+    tp = trip_actions.add_parser(
+        "add", help="add a day: a planned route, an activity, or both"
+    )
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("--plan", type=int, metavar="ID", help="planned route")
+    tp.add_argument("--activity", type=int, metavar="ID", help="activity")
+    tp.add_argument("--start", metavar="HH:MM", type=_start_time)
+    tp.add_argument(
+        "--at", type=int, metavar="N", help="insert as day N (default: at the end)"
+    )
+    tp = trip_actions.add_parser("day", help="change one day")
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("position", type=int, metavar="DAY")
+    plans = tp.add_mutually_exclusive_group()
+    plans.add_argument("--plan", type=int, metavar="ID")
+    plans.add_argument("--no-plan", action="store_true")
+    activities = tp.add_mutually_exclusive_group()
+    activities.add_argument("--activity", type=int, metavar="ID")
+    activities.add_argument("--no-activity", action="store_true")
+    starts = tp.add_mutually_exclusive_group()
+    starts.add_argument("--start", metavar="HH:MM", type=_start_time)
+    starts.add_argument("--no-start", action="store_true")
+    tp = trip_actions.add_parser("move", help="move a day to another position")
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("position", type=int, metavar="DAY")
+    tp.add_argument("--to", type=int, required=True, metavar="N")
+    tp = trip_actions.add_parser("remove", help="remove a day (its tracks stay)")
+    tp.add_argument("trip_id", type=int)
+    tp.add_argument("position", type=int, metavar="DAY")
+
     sub = command("profile", "list or create local profiles (ADR-021)", _profile)
     actions = sub.add_subparsers(dest="profile_action", required=True)
     actions.add_parser("list", help="list profiles")
@@ -584,6 +675,25 @@ def _parser() -> argparse.ArgumentParser:
         _alternatives,
     )
     sub.add_argument("track_ids", type=int, nargs="+", metavar="ID")
+    _add_analysis_options(sub)
+
+    sub = command(
+        "export-data",
+        "write every track's values and the trip days (CSV) and reports (JSON) "
+        "to a folder or a .zip; no coordinates",
+        _export_data,
+    )
+    sub.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="a new folder, or a file ending in .zip",
+    )
+    sub.add_argument(
+        "--force",
+        action="store_true",
+        help="replace an earlier export in that folder, or overwrite the .zip",
+    )
     _add_analysis_options(sub)
 
     sub = command(
@@ -741,7 +851,8 @@ def _add_analysis_options(
             dest=attr,
             type=float,
             default=getattr(defaults, attr),
-            help=f"default {getattr(defaults, attr):g} {unit}",
+            # argparse formats help with %: a "%" unit must be doubled.
+            help=f"default {getattr(defaults, attr):g} {unit}".replace("%", "%%"),
         )
 
 
@@ -862,6 +973,51 @@ def _start_time(text: str) -> float:
         return parse_start_time(text)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _export_data(args: argparse.Namespace, out: TextIO) -> int:
+    try:
+        params = _params(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_BAD_PARAMS
+    target: Path = args.out
+    as_zip = target.suffix.lower() == ".zip"
+    if target.is_file() and not as_zip:
+        print(f"error: {target} is a file; give a folder or a .zip file", file=out)
+        return EXIT_BAD_PARAMS
+    occupied = target.exists() and (as_zip or any(target.iterdir()))
+    if occupied and not args.force:
+        print(f"error: {target} exists; add --force to write it anyway", file=out)
+        return EXIT_BAD_PARAMS
+    if occupied and not as_zip and not (target / "manifest.json").is_file():
+        # --force replaces an earlier export, never a folder of other files.
+        print(f"error: {target} has other files; give an empty folder", file=out)
+        return EXIT_BAD_PARAMS
+
+    def action(ws: Workspace) -> int:
+        export = export_data(ws, params)
+        files = data_export_files(export, datetime.now(UTC))
+        try:
+            if as_zip:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data_export_zip(files, target.stem))
+            else:
+                # Reports of tracks that now have no values must not stay
+                # behind from the earlier export.
+                for old in (target / "reports").glob("track_*.json"):
+                    old.unlink()
+                for name, data in files.items():
+                    path = target / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(data)
+        except OSError as exc:
+            print(f"error: cannot write {target}: {exc.strerror}", file=out)
+            return EXIT_INVALID
+        render.data_export(export, target, len(files), out)
+        return EXIT_OK
+
+    return _with_workspace(args, out, action)
 
 
 def _export_plan(args: argparse.Namespace, out: TextIO) -> int:
@@ -1804,6 +1960,97 @@ def _report_for(
         sv.dem,
         sv.personal,
     )
+
+
+def _trip(args: argparse.Namespace, out: TextIO) -> int:
+    a = args.trip_action
+    params = None
+    if a == "show":
+        try:
+            params = _params(args)
+        except ValueError as exc:
+            print(f"error: {exc}", file=out)
+            return EXIT_BAD_PARAMS
+    if a == "delete" and not args.yes:
+        print(
+            f"Would delete trip #{args.trip_id} and its days; the tracks stay. "
+            "Add --yes to delete it.",
+            file=out,
+        )
+        return EXIT_OK
+
+    def action(ws: Workspace) -> int:
+        if a == "list":
+            trips = list_trips(ws)
+            if args.json:
+                out.write(to_json(trips_report(trips)))
+            else:
+                render.trip_list(trips, out)
+            return EXIT_OK
+        if a == "show":
+            try:
+                view = trip_view(
+                    ws,
+                    args.trip_id,
+                    params,
+                    personal=args.personal,
+                    baseline_params=BaselineParams(effort=args.effort),
+                )
+            except BaselineNotFittedError as exc:
+                print(f"error: {exc}", file=out)
+                return EXIT_INVALID
+            if args.json:
+                out.write(to_json(trip_report(view)))
+            else:
+                render.trip(view, out)
+            return EXIT_OK
+        if a == "create":
+            trip = create_trip(ws, args.name, args.first_date)
+        elif a == "edit":
+            trip = edit_trip(
+                ws,
+                args.trip_id,
+                name=args.name,
+                first_date=args.first_date,
+                clear_first_date=args.clear_first_date,
+            )
+        elif a == "delete":
+            delete_trip(ws, args.trip_id)
+            print(f"Deleted trip #{args.trip_id}; its tracks stay.", file=out)
+            return EXIT_OK
+        elif a == "add":
+            trip = add_day(
+                ws,
+                args.trip_id,
+                planned_track_id=args.plan,
+                activity_track_id=args.activity,
+                start_s=args.start,
+                position=args.at,
+            )
+        elif a == "day":
+            trip = edit_day(
+                ws,
+                args.trip_id,
+                args.position,
+                planned_track_id=args.plan,
+                clear_plan=args.no_plan,
+                activity_track_id=args.activity,
+                clear_activity=args.no_activity,
+                start_s=args.start,
+                clear_start=args.no_start,
+            )
+        elif a == "move":
+            trip = move_day(ws, args.trip_id, args.position, args.to)
+        else:
+            trip = remove_day(ws, args.trip_id, args.position)
+        render.trip_list([trip], out)
+        return EXIT_OK
+
+    try:
+        return _with_workspace(args, out, action)
+    except (TripNotFoundError, TripDayNotFoundError) as exc:
+        print(f"error: {exc}", file=out)
+        return EXIT_NOT_FOUND
 
 
 def _profile(args: argparse.Namespace, out: TextIO) -> int:

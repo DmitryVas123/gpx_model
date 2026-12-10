@@ -31,7 +31,7 @@ export async function renderProgress(container) {
     el("div", { class: "chart-head" },
       el("h2", {}, t("Progress")),
       el("label", {}, t("Fitted band from efforts") + " ", effort)),
-    body));
+    exportLink(), body));
   let r;
   try {
     const q = new URLSearchParams({ effort: view.effort, elevation: state.elevation });
@@ -65,6 +65,16 @@ export async function renderProgress(container) {
     el("h3", {}, t("Notes")),
     el("ul", { class: "notes" }, ...r.notes.map((n) => el("li", {}, noteText(n)))),
   ].filter((part) => part != null));
+}
+
+// Every track's values as one ZIP (Phase 17.2): GET /export.zip with the
+// elevation series chosen in the header.
+function exportLink() {
+  const q = new URLSearchParams({ elevation: state.elevation });
+  return el("p", { class: "export-data" },
+    el("a", { href: `/export.zip?${q}`, download: "" }, t("Download all values (ZIP: CSV and JSON)")), " ",
+    el("span", { class: "muted" },
+      t("Every track, planned routes included, and the trip days, with the elevation chosen above. It contains your track names, dates, and notes; no coordinates or places. The original files are kept by alpha backup.")));
 }
 
 // --- year in numbers (sums from the report, the two latest years) --------------------

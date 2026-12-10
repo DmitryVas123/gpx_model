@@ -103,7 +103,8 @@ def test_schema_upgrade_copies_the_database_first(tmp_path: Path) -> None:
     add(ws, "a", 1.0)
     ws.close()
     db = sqlite3.connect(path)
-    db.execute("drop table track_weather")
+    db.execute("drop table trip_days")  # the tables new in the last version
+    db.execute("drop table trips")
     db.execute(f"update meta set value = '{SCHEMA_VERSION - 1}'")
     db.commit()
     db.close()

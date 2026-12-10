@@ -9,7 +9,7 @@ import math
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, fields
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +53,8 @@ from alpha.persistence.schema import (
     TrackRow,
     TrackTagRow,
     TrackWeatherRow,
+    TripDayRow,
+    TripRow,
 )
 
 
@@ -176,6 +178,25 @@ def _enable_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
+
+@dataclass(frozen=True)
+class TripDayRecord:
+    """One day of a trip (Phase 17.3, ADR-042); None: that slot is empty."""
+
+    position: int  # 1, 2, ... without gaps
+    planned_track_id: int | None
+    activity_track_id: int | None
+    start_s: float | None  # seconds after local midnight
+
+
+@dataclass(frozen=True)
+class TripRecord:
+    id: int
+    name: str
+    first_date: date | None
+    created_at_utc: datetime
+    days: tuple[TripDayRecord, ...]  # by position
 
 
 class Database:
@@ -962,3 +983,145 @@ class Repository:
             gradient_distribution=json.loads(row.gradient_distribution_json),
             warnings=warnings_from_json(row.warnings_json),
         )
+
+    # --- trips (Phase 17.3, ADR-042) ------------------------------------------------
+
+    def _trip_days(self, trip_id: int) -> list[TripDayRow]:
+        return list(
+            self.session.scalars(
+                select(TripDayRow)
+                .where(TripDayRow.trip_id == trip_id)
+                .order_by(TripDayRow.position)
+            )
+        )
+
+    def _trip_record(self, row: TripRow) -> TripRecord:
+        return TripRecord(
+            id=row.id,
+            name=row.name,
+            first_date=row.first_date,
+            created_at_utc=row.created_at_utc.replace(tzinfo=UTC),
+            days=tuple(
+                TripDayRecord(
+                    d.position, d.planned_track_id, d.activity_track_id, d.start_s
+                )
+                for d in self._trip_days(row.id)
+            ),
+        )
+
+    def create_trip(self, name: str, first_date: date | None = None) -> int:
+        row = TripRow(name=name, first_date=first_date, created_at_utc=_now())
+        self.session.add(row)
+        self.session.flush()
+        return row.id
+
+    def list_trips(self) -> list[TripRecord]:
+        rows = self.session.scalars(select(TripRow).order_by(TripRow.id))
+        return [self._trip_record(r) for r in rows]
+
+    def get_trip(self, trip_id: int) -> TripRecord | None:
+        row = self.session.get(TripRow, trip_id)
+        return None if row is None else self._trip_record(row)
+
+    def update_trip(
+        self,
+        trip_id: int,
+        *,
+        name: str | None = None,
+        first_date: date | None = None,
+        clear_first_date: bool = False,
+    ) -> None:
+        row = self.session.get(TripRow, trip_id)
+        if row is None:
+            raise KeyError(trip_id)
+        if name is not None:
+            row.name = name
+        if clear_first_date:
+            row.first_date = None
+        elif first_date is not None:
+            row.first_date = first_date
+
+    def delete_trip(self, trip_id: int) -> None:
+        self.session.execute(delete(TripDayRow).where(TripDayRow.trip_id == trip_id))
+        self.session.execute(delete(TripRow).where(TripRow.id == trip_id))
+
+    def _renumber(self, trip_id: int, days: list[TripDayRow]) -> None:
+        """Positions 1..n in the given order (through negatives, so the unique
+        (trip, position) never clashes on the way)."""
+        for i, d in enumerate(days):
+            d.position = -(i + 1)
+        self.session.flush()
+        for i, d in enumerate(days):
+            d.position = i + 1
+        self.session.flush()
+
+    def add_trip_day(
+        self,
+        trip_id: int,
+        planned_track_id: int | None,
+        activity_track_id: int | None,
+        start_s: float | None = None,
+        position: int | None = None,
+    ) -> int:
+        """Insert a day at ``position`` (default: after the last); returns
+        its position."""
+        days = self._trip_days(trip_id)
+        at = len(days) + 1 if position is None else max(1, min(position, len(days) + 1))
+        row = TripDayRow(
+            trip_id=trip_id,
+            position=len(days) + 1,
+            planned_track_id=planned_track_id,
+            activity_track_id=activity_track_id,
+            start_s=start_s,
+        )
+        self.session.add(row)
+        self.session.flush()
+        days.insert(at - 1, row)
+        self._renumber(trip_id, days)
+        return at
+
+    def _trip_day(self, trip_id: int, position: int) -> TripDayRow:
+        for d in self._trip_days(trip_id):
+            if d.position == position:
+                return d
+        raise KeyError(position)
+
+    def update_trip_day(
+        self,
+        trip_id: int,
+        position: int,
+        *,
+        planned_track_id: int | None = None,
+        clear_plan: bool = False,
+        activity_track_id: int | None = None,
+        clear_activity: bool = False,
+        start_s: float | None = None,
+        clear_start: bool = False,
+    ) -> None:
+        day = self._trip_day(trip_id, position)
+        if clear_plan:
+            day.planned_track_id = None
+        elif planned_track_id is not None:
+            day.planned_track_id = planned_track_id
+        if clear_activity:
+            day.activity_track_id = None
+        elif activity_track_id is not None:
+            day.activity_track_id = activity_track_id
+        if clear_start:
+            day.start_s = None
+        elif start_s is not None:
+            day.start_s = start_s
+
+    def move_trip_day(self, trip_id: int, position: int, to: int) -> None:
+        days = self._trip_days(trip_id)
+        day = self._trip_day(trip_id, position)
+        days.remove(day)
+        days.insert(max(1, min(to, len(days) + 1)) - 1, day)
+        self._renumber(trip_id, days)
+
+    def remove_trip_day(self, trip_id: int, position: int) -> None:
+        day = self._trip_day(trip_id, position)
+        days = [d for d in self._trip_days(trip_id) if d.id != day.id]
+        self.session.delete(day)
+        self.session.flush()
+        self._renumber(trip_id, days)

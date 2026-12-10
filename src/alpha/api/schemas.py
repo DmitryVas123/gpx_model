@@ -6,6 +6,7 @@ makes any drift between the two fail in tests instead of silently changing the
 documented API.
 """
 
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -1458,3 +1459,158 @@ class Alternatives(Strict):
     osm_available: bool
     items: list[AlternativeItem]
     note: str
+
+
+# --- trips (Phase 17.3, ADR-042) -----------------------------------------------------
+
+
+class TripRef(Strict):
+    id: int
+    name: str
+    first_date: str | None
+    days: int
+    created_at_utc: str
+
+
+class TripDayTracks(Strict):
+    position: int
+    planned_track_id: int | None
+    activity_track_id: int | None
+
+
+class TripListItem(TripRef):
+    day_tracks: list[TripDayTracks]
+
+
+class TripList(Strict):
+    format_version: str
+    trips: list[TripListItem]
+
+
+class TripTrackRef(Strict):
+    track_id: int
+    name: str | None
+
+
+class TripEstimate(Strict):
+    provenance: Literal["estimated"]
+    distance_m: float | None
+    ascent_m: float | None
+    descent_m: float | None
+    moving_s: dict[str, float | None] = Field(description="by scenario label")
+    duration_s: dict[str, float | None]
+    end_clock_s: dict[str, float | None] | None = Field(
+        description="seconds after local midnight; null without a start time"
+    )
+    end_light: dict[str, str] | None
+    elevation_series: ElevationSeries
+    extrapolation: PersonalExtrapolation | None
+    uncertainty_notes: list[str]
+
+
+class TripRecorded(Strict):
+    provenance: Literal["observed"]
+    started_at_utc: str | None
+    distance_m: float | None
+    ascent_m: float | None
+    descent_m: float | None
+    moving_time_s: float | None
+    elapsed_time_s: float | None
+
+
+class TripDay(Strict):
+    position: int
+    date: str | None
+    start_time: str | None
+    start_s: float | None
+    plan: TripTrackRef | None
+    estimate: TripEstimate | None
+    estimate_problem: str | None
+    daylight: Daylight | None
+    activity: TripTrackRef | None
+    recorded: TripRecorded | None
+    recorded_problem: str | None
+    follows_plan: bool
+    recorded_minus_estimate_s: float | None
+
+
+class TripTotal(Strict):
+    value: float | None
+    days: int
+
+
+class TripEstimatedTotals(Strict):
+    provenance: Literal["estimated"]
+    days: int
+    distance_m: TripTotal
+    ascent_m: TripTotal
+    descent_m: TripTotal
+    moving_s: dict[str, float | None]
+    duration_s: dict[str, float | None]
+
+
+class TripRecordedTotals(Strict):
+    provenance: Literal["observed"]
+    days: int
+    distance_m: TripTotal
+    ascent_m: TripTotal
+    descent_m: TripTotal
+    moving_time_s: TripTotal
+    elapsed_time_s: TripTotal
+
+
+class TripTotals(Strict):
+    days: int
+    estimated: TripEstimatedTotals
+    recorded: TripRecordedTotals
+
+
+class TripAssumptions(Strict):
+    source: Literal["user", "preset", "fitted"]
+    label: str | None
+    horizontal_speed_m_h: float
+    ascent_rate_m_h: float
+    descent_rate_m_h: float
+
+
+class Trip(Strict):
+    format_version: str
+    trip: TripRef
+    elevation: str
+    assumptions: TripAssumptions | None
+    personal: PersonalInfo | None
+    days: list[TripDay]
+    totals: TripTotals
+    notes: list[str]
+
+
+class TripCreate(Strict):
+    name: str = Field(min_length=1, max_length=200)
+    first_date: date | None = Field(default=None, description="date of day 1")
+
+
+class TripEdit(Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    first_date: date | None = None
+    clear_first_date: bool = False
+
+
+class TripDayCreate(Strict):
+    planned_track_id: int | None = None
+    activity_track_id: int | None = None
+    start_time: str | None = Field(default=None, description="HH:MM, 24 h")
+    position: int | None = Field(default=None, description="default: at the end")
+
+
+class TripDayEdit(Strict):
+    planned_track_id: int | None = None
+    clear_plan: bool = False
+    activity_track_id: int | None = None
+    clear_activity: bool = False
+    start_time: str | None = Field(default=None, description="HH:MM, 24 h")
+    clear_start: bool = False
+
+
+class TripDeletion(Strict):
+    trip_id: int
+    deleted: bool

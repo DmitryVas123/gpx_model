@@ -1,9 +1,10 @@
 """SQLite schema (DATA_MODEL.md §10, ADR-002). The only module defining tables."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -18,7 +19,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 # Bump when tables change. Purely additive changes (new tables only) are
 # migrated automatically; anything else is rejected with an explanation
 # (ADR-002). 2: dem_profiles (ADR-012).
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 # Upgrades that only add tables: version -> tables new in version + 1.
 ADDITIVE_UPGRADES: dict[int, tuple[str, ...]] = {
     1: ("dem_profiles",),
@@ -27,6 +28,7 @@ ADDITIVE_UPGRADES: dict[int, tuple[str, ...]] = {
     4: ("track_tags",),
     5: ("track_weather",),
     6: ("plan_returns",),
+    7: ("trips", "trip_days"),
 }
 
 
@@ -270,3 +272,37 @@ class PlanReturnRow(Base):
         ForeignKey("tracks.id", ondelete="CASCADE"), nullable=True, index=True
     )
     updated_at_utc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TripRow(Base):
+    """A trip of several days (Phase 17.3, ADR-042): a name, and the date of
+    the first day when known."""
+
+    __tablename__ = "trips"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String)
+    first_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    created_at_utc: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TripDayRow(Base):
+    """One day of a trip, by position (1, 2, ...): a planned route, an
+    activity, or both, and an optional start time. A deleted track leaves
+    the day in place with that slot empty."""
+
+    __tablename__ = "trip_days"
+    __table_args__ = (UniqueConstraint("trip_id", "position"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+    planned_track_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    activity_track_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    start_s: Mapped[float | None] = mapped_column(Float, nullable=True)

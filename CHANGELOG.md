@@ -4,6 +4,50 @@ Versions of the `alpha-gpx` package. The algorithm, report format, and
 database schema have their own versions (DATA_MODEL.md); they are listed
 with each release.
 
+## Unreleased
+
+-   **UX review (17.6), three independent reviews (trips, sheets, export):**
+    -   `alpha <command> --help` crashed for every command with analysis
+        options (a `%` in a help text); fixed and tested for all commands.
+    -   Export: `trips.csv` (one row per trip day); `tracks.csv` columns
+        `warning_count`, `values_missing_reason` (were `warnings`, `note`)
+        and `recording_gap_s`; `--out` refuses a file and a folder of
+        other files, and `--force` replaces an earlier export's reports;
+        the link is at the top of Progress and says the file holds your
+        names, dates, and notes. Report format `42`.
+    -   Trips: the sheet carries every caveat, the synthetic-data label,
+        the elevation series, a notes box, and the disclaimer; totals say
+        "estimated over n days"; a missing DEM series is a short note
+        with a link; "1:56 h faster" instead of a signed time; activities
+        by date; focus stays after an edit; errors next to their form;
+        removing a day asks first.
+    -   Sheets: no heading alone at a page end, no screen link or marker
+        on paper, recording gaps shown so elapsed time adds up, the
+        estimate range on its own line, "this activity" in the climb
+        table; German "Begehung" instead of "Gang".
+-   **Activity sheet (17.5):** "Printable sheet" now also on an
+    activity: your notes, distance, ascent, elapsed, moving, and stopped
+    time, the profile, the climb sections with the other walks up them,
+    pacing, the followed plan against what you walked (per point, open
+    for paper), and the stored weather. Nothing is looked up or
+    calculated for it.
+-   **Trips on the page (17.4):** a "Trips" view: create a trip, choose
+    each day's planned route and activity, set start times, reorder or
+    remove days, and see each day's estimate, end time, sunset, and what
+    you walked, with totals; a printable trip sheet with a block per day.
+    In German the view is "Mehrtagestouren".
+-   **Trips (17.3, ADR-042):** a hike of several days as an ordered list
+    of days, each with a planned route, an activity, or both: `alpha trip
+    create/add/show/…` and `/trips`. Every day is estimated on its own
+    with the same speeds; dates, start and end times, and daylight per
+    day; totals; each day's plan beside its activity. Database schema `8`
+    (new tables `trips` and `trip_days`, upgraded automatically after a
+    backup); report format `41`.
+-   **Data export (17.2):** `alpha export-data --out DIR` (or `.zip`) and
+    "Download all values" on Progress: one CSV row per track with your
+    notes and its values, each track's JSON report, and a manifest with
+    the versions; no coordinates or places (report format `40`).
+
 ## 0.3.0 --- 2026-12-09
 
 Phases 13 to 16: easier data and clearer feedback, planning a hike,

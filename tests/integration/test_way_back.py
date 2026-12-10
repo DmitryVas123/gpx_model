@@ -23,6 +23,7 @@ from alpha.cli import EXIT_OK, main
 from alpha.domain.scenarios import din_assumptions
 from alpha.domain.track import ReturnWay, TrackKind
 from alpha.persistence import Database
+from alpha.persistence.schema import SCHEMA_VERSION
 from tests.helpers import DEG_PER_METRE, LAT0, LON0, gpx_doc, trk, trkpt
 
 LAT_TEXT = f"{LAT0:.3f}"
@@ -230,7 +231,7 @@ def test_version_6_database_gains_the_way_back_table(tmp_path: Path) -> None:
     version = connection.execute("select value from meta").fetchone()[0]
     tables = {r[0] for r in connection.execute("select name from sqlite_master")}
     connection.close()
-    assert version == "7" and "plan_returns" in tables
+    assert version == str(SCHEMA_VERSION) and "plan_returns" in tables
     assert any((tmp_path / "backups").iterdir())
     ws = Workspace(tmp_path)
     assert edit_track(ws, p, return_way=ReturnWay.SAME).return_way is ReturnWay.SAME

@@ -6,6 +6,7 @@ from alpha.api.routers import (
     explanations,
     meta,
     tracks,
+    trips,
     weather,
 )
 
@@ -16,6 +17,7 @@ ROUTERS = (
     elevation.router,
     explanations.router,
     weather.router,
+    trips.router,
 )
 
 __all__ = ["ROUTERS"]

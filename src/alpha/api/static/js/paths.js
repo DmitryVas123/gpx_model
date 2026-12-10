@@ -92,7 +92,7 @@ export function climbTable(climbs, paths, others = null) {
       ...(timed ? [el("td", { class: "num" }, hm(c.elapsed_s)),
         el("td", { class: "num" }, c.rate_m_h == null ? "–" : String(c.rate_m_h))] : []),
       ...(others ? [el("td", { class: "num" }, c.direction !== "up" ? ""
-        : String(others.get(Math.round(c.start_distance_m)) ?? "–"))] : []),
+        : (others.get(Math.round(c.start_distance_m)) || "–"))] : []),
       ...pathCells);
   });
   if (!climbs.length) rows.push(el("tr", {}, el("td", { colspan: String(headers.length), class: "muted" }, t("none"))));

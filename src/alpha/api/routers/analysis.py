@@ -1,6 +1,6 @@
 """Comparisons, duration scenarios, and the personal speed baseline."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Response
@@ -14,11 +14,12 @@ from alpha.api.context import (
 )
 from alpha.api.errors import ERROR_RESPONSES, invalid_params
 from alpha.api.reports import baseline_json, comparison_json, scenarios_json
+from alpha.application.data_export import export_data
 from alpha.application.export import export_plan
 from alpha.application.progress import progress
 from alpha.domain.progress import ProgressParams
 from alpha.domain.scenarios import din_assumptions, parse_start_time
-from alpha.report import progress_report
+from alpha.report import data_export_files, data_export_zip, progress_report
 
 router = APIRouter(tags=["analysis"])
 
@@ -196,6 +197,32 @@ def baseline(
     ] = DEFAULT_EFFORT,
 ) -> dict[str, Any]:
     return baseline_json(ws, params, baseline_params(effort))
+
+
+@router.get(
+    "/export.zip",
+    responses={
+        **ERROR_RESPONSES,
+        200: {"content": {"application/zip": {}}, "description": "ZIP"},
+    },
+    response_class=Response,
+    summary="Every track's values (CSV) and reports (JSON) as one ZIP",
+    description=(
+        "Phase 17.2: a download the user asked for on this computer, like "
+        "`alpha export-data`. No coordinates, places, or GPX text; tracks "
+        "without the chosen elevation get a row with a note."
+    ),
+)
+def export_zip(ws: WorkspaceDep, params: ParamsDep) -> Response:
+    export = export_data(ws, params)
+    now = datetime.now(UTC)
+    folder = f"alpha_export_{now:%Y%m%d-%H%M}"
+    files = data_export_files(export, now)
+    return Response(
+        data_export_zip(files, folder),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{folder}.zip"'},
+    )
 
 
 @router.get(
